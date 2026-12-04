@@ -68,7 +68,7 @@ module ArticlePromotion
 
   # A removed comment block, kept so the promotion can leave it behind with a
   # pointer to where it stood.
-  RemovedBlock = Struct.new(:line, :heading, :text, :delimiter, keyword_init: true)
+  RemovedBlock = Struct.new(:line, :heading, :text, :delimiter, :file, keyword_init: true)
 
   # One file of the candidate: where it goes, relative to the repository root,
   # and what it will contain. `binary` files are copied byte for byte.
@@ -179,6 +179,7 @@ module ArticlePromotion
     sidecar_rel = artifact.path.relative_path_from(private_root).to_s
 
     public_text, removed, split_errors = split_private_only(source.read(encoding: 'UTF-8'))
+    removed.each { |block| block.file = source_rel }
     errors.concat(split_errors.map { |error| "#{source_rel}: #{error}" })
 
     if sidecar_rel == source_rel
@@ -196,7 +197,10 @@ module ArticlePromotion
         rel = file.relative_path_from(private_root).to_s
         extension = file.extname.downcase
         if extension == '.adoc'
+          # An AsciiDoc fragment becomes article text through include::, so the
+          # article's rule applies: its comment blocks stay private.
           text, blocks, block_errors = split_private_only(file.read(encoding: 'UTF-8'))
+          blocks.each { |block| block.file = rel }
           removed.concat(blocks)
           errors.concat(block_errors.map { |error| "#{rel}: #{error}" })
           files << CandidateFile.new(path: rel, content: text, binary: false, origin: file)

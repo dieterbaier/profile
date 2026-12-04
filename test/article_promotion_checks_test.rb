@@ -244,4 +244,22 @@ class ArticlePromotionChecksTest < Minitest::Test
       assert(check.details.any? { |d| d.include?("ART-814-m/notes.docx: asset format '.docx' is not carried") && d.include?('.puml') })
     end
   end
+
+  def test_comment_blocks_in_an_asciidoc_fragment_stay_private
+    # Given: a private article whose AsciiDoc fragment holds a comment block
+    files = private_article('ART-815-n', 'n', "Text.\n",
+                            assets: { 'part.adoc' => "Public part.\n\n////\nBeleg: private\n////\n" })
+    with_trees(files) do |private_root, public_root|
+      # When: the promotion checks run
+      results, candidates = results_for(private_root, public_root, ['ART-815-n'])
+
+      # Then: the fragment is carried without the block, and the block is kept with the name of its file
+      refute results.fetch('private-only-material').failed?, results.fetch('private-only-material').details.inspect
+      fragment = candidates.first.files.find { |file| file.path.end_with?('ART-815-n/part.adoc') }
+      assert_includes fragment.content, 'Public part.'
+      refute_includes fragment.content, 'Beleg'
+      block = candidates.first.removed_blocks.find { |b| b.text.include?('Beleg: private') }
+      assert_equal "#{ARTICLE_DIR}/ART-815-n/part.adoc", block.file
+    end
+  end
 end

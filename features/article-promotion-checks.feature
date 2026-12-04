@@ -73,3 +73,8 @@ Feature: Article promotion checks
     Given a private article whose asset directory holds a file of an unsupported format
     When the promotion checks run
     Then private-only-material fails naming the file and the supported formats
+
+  Scenario: Comment blocks in an AsciiDoc fragment stay private
+    Given a private article whose AsciiDoc fragment holds a comment block
+    When the promotion checks run
+    Then the fragment is carried without the block, and the block is kept with the name of its file

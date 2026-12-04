@@ -17,7 +17,9 @@ an author does.
 
 ## The private-only rule
 
-**Every AsciiDoc comment block in an article source is private-only.**
+**Every AsciiDoc comment block in an article is private-only** — in its
+source and in every `.adoc` fragment of its own asset directory, because a
+fragment becomes article text through `include::`.
 
 ```asciidoc
 ////
@@ -35,12 +37,14 @@ taken from which manuscript, review findings, open questions.
 - There is no other marking. A private remark outside a comment block is
   published with the article — write it into a block, or do not write it in
   the article.
-- **Asset files are public, entirely.** Promotion carries an article's own
-  asset directory in these formats only: text `.adoc .puml .plantuml .iuml
-  .dot .svg .txt .csv .json .yaml .yml` and images `.webp .png .jpg .jpeg .gif
-  .avif .ico`. Text assets have no private-only marking: a comment in a
-  PlantUML or SVG file is published. They are checked for private markers and
-  terms like the article. A file in any other format stops the promotion.
+- **Every other asset is public, entirely.** Promotion carries an article's
+  own asset directory in these formats only: AsciiDoc fragments `.adoc`
+  (comment blocks removed, as above), other text `.puml .plantuml .iuml .dot
+  .svg .txt .csv .json .yaml .yml`, and images `.webp .png .jpg .jpeg .gif
+  .avif .ico`, which are carried unchanged. Text assets other than `.adoc` have
+  no private-only marking: a comment in a PlantUML or SVG file is published.
+  Every text asset is checked for private markers and terms like the article.
+  A file in any other format stops the promotion.
 - Repository-specific terms that must never appear in public source (a
   contract partner, a manuscript file, a private branch) are listed one per
   line in `promotion-private-terms.txt` at the root of the private repository.
