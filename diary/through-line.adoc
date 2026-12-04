@@ -118,6 +118,13 @@ die Stelle und war in der richtigen Konfiguration — sie zeigte nur in die ande
 Richtung. Eine Prüfung, die Referenz → Datei fragt, kann über eine Datei ohne
 Referenz nichts sagen, und beide Formulierungen klingen wie „die Assets stimmen".
 
+Der Fall vom 4. Dezember ist die Variante vom 15. August, nur selbst erzeugt. Die
+Promotion-Checks validierten die Kandidaten in einer Kopie des öffentlichen Baums,
+in die sie zuvor geschrieben worden waren. Ein öffentlicher Artikel am selben Pfad
+war dort schon überschrieben, die Kollision also per Konstruktion abwesend.
+Gefangen hätte es: die Frage an den unveränderten Baum, bevor er kopiert wird
+(#84, PR #142).
+
 Die drei Fälle sind auffällig billig zu finden gewesen, sobald die Frage gestellt
 war. Zwei davon fand ich, nicht der Prozess.
 

@@ -1,0 +1,91 @@
+== Day 15 — 4 December 2026: Was ein Zustand belegt
+
+Der Tag hat den Weg von privat nach öffentlich bis zur Promotion gebaut. Gemergt
+wurden PR #140 (#139, Diagramm-Cache aus den Targets), PR #141 (#91, Artikel ohne
+Metadaten), PR #142 (#84, Promotion-Checks), PR #143 (#94, Kollisionen) und PR #144
+(#85, Promotion-Skript), dazu `profile-private#145` mit der Regel, was privat
+bleibt. Der letzte Lauf auf `main` (`eeb2ff6`) hat gebaut und deployt. Jeder dieser
+PRs ging durch mindestens ein Review von mir, das einen Befund hatte, und mehrere
+Befunde hatten dieselbe Form: Eine Prüfung oder ein Zustand belegte weniger, als
+der Code daraus schloss.
+
+=== Die Kollisionsprüfung sah eine Kopie, in der die Kollision schon überschrieben war
+
+`check_contract` validierte die Kandidaten in einer temporären Kopie des
+öffentlichen Inhalts. `with_overlay` schrieb sie aber hinein, bevor jemand fragte,
+ob dort schon etwas lag. Ein öffentlicher Artikel am selben Pfad mit anderer ID war
+danach weg, und der Validator konnte nichts mehr melden. Plausibel war es, weil
+der Check gegen genau den Baum lief, in dem der Artikel landen würde, und weil der
+Fall „gleiche ID“ trotzdem auffiel.
+
+Gefunden habe ich es im Review von #142. Seit `6a0bbd1` fragt `targets-free` den
+unveränderten öffentlichen Checkout und den Batch, bevor die Kopie entsteht. Schlägt
+er fehl, laufen die Baumchecks nicht und melden `SKIP` statt eines PASS ohne
+Aussage.
+
+=== PlantUML und SVG galten als binär und blieben ungeprüft
+
+Der erste Stand von #84 las nur `.adoc` als Text. Alles andere wurde byte für byte
+kopiert, also auch PlantUML- und SVG-Dateien. Ein Kommentar mit einem privaten
+Begriff darin wäre ungeprüft öffentlich geworden. Plausibel war es, weil die
+Serie bei ihren Assets bis dahin nur Bilder kannte. Seit `6a0bbd1` übernimmt die
+Promotion benannte Formate, prüft jede Textdatei auf private Begriffe und lehnt
+jedes andere Format ab.
+
+=== Ein Fragment eines Preview-Artikels wurde eine eigene öffentliche Seite
+
+#91 schloss Dateien im Asset-Verzeichnis eines Artikels von der Metadatenpflicht
+aus. Gerendert wurde aber weiter `**/*.adoc`, und ein Fragment ohne eigenen Status
+fiel unter keine Statusregel. In einer Probe lagen
+`build/site/articles/documentation/ART-003-doc-as-code/probe-fragment.html` und
+`ART-990-probe-preview/part.html` im öffentlichen Target. Die Ausgabeprüfung
+meldete nichts, denn sie kannte nur Artikel. Plausibel war es, weil die Ausnahme in
+der Metadatenprüfung richtig war und die zweite Stelle, an der dieselbe Regel
+gebraucht wird, nicht daneben stand. Seit `460de92` gilt eine Regel für beide
+Stellen, und die Ausgabeprüfung findet eine hineingelegte Fragmentseite.
+
+=== Jede Regel für die Wiederaufnahme ließ eine Lücke, bis der Inhalt geprüft wurde
+
+Das Promotion-Skript in #144 brauchte drei Reviews:
+
+1. Ein Abbruch zwischen `git rm` und `git add` der Restnotiz ergab beim nächsten
+   Lauf `completed`. Seit `cde197b` wird die Notiz zuerst gestaged, und
+   `interrupted` gilt nur für eine öffentliche Kopie, die gestaged oder committet
+   ist.
+2. Der neue Zustand `remnant` löschte jede private Datei an einem öffentlichen Pfad
+   des Artikels, auch ohne Restnotiz. Seit `9d3ae6b` leitet sich die Löschliste nur
+   aus einer gestagten Notiz ab, die die verschobenen Dateien aufzählt.
+3. Die Notiz belegte, dass ein Pfad einmal zur Promotion gehörte, nicht, dass die
+   Datei dort noch dieselbe ist. Eine neu angelegte Grafik am alten Asset-Pfad wäre
+   gelöscht worden. Seit `1efa265` trägt die Notiz je Datei einen SHA-256, und
+   gelöscht wird nur, was ihn noch hat.
+
+Jede Korrektur war für den Fall richtig, für den sie geschrieben war, und jede
+nahm ein Merkmal als Beleg, das nur verwandt war: einen Dateinamen, dann eine
+Liste von Pfaden. Gefangen hat es jedes Mal ein Regressionstest aus meinem Review,
+der am vorherigen Stand fehlschlug: an `cde197b` und an `9d3ae6b` löschte der Lauf
+die Datei.
+
+=== Vertrag und Code sagten über `.adoc`-Fragmente Verschiedenes
+
+Der Vertrag in `ai-contracts/article-promotion.md` und die Autorenregel in
+`profile-private` nannten Assets vollständig öffentlich. `build_candidate` entfernte
+aber Kommentarblöcke aus `.adoc`-Assets. Beide Seiten waren am selben Tag
+entstanden, und keine las die andere. Festgelegt ist seit `edf1fb5` die Variante des
+Codes: Ein Fragment wird über `include::` Artikeltext, also bleiben seine
+Kommentarblöcke privat, und die Restnotiz nennt die Datei, aus der ein Block stammt.
+
+=== „Weiterhin rot“ war eine Vermutung, als es geschrieben wurde
+
+Der Assistent meldete `testPrivateCheckoutContract` als rot und schrieb die Ursache
+der Umgebung zu, ohne sie geprüft zu haben. Auf meine Rückfrage zeigte sich:
+Der Test startet ein eigenes `./gradlew`, und das hängt sich an einen freien
+Daemon. Der von IntelliJ gestartete Daemon hatte `PATH=/usr/bin:/bin:/usr/sbin:/sbin`
+und in seinem Log 6 Fehlschläge wegen fehlender Werkzeuge. Der aus der Shell
+gestartete hatte keinen. Die Vermutung stimmte, belegt war sie erst danach. Daraus
+ist #145 geworden.
+
+Bei derselben Rückfrage fiel auf, dass der Lauf auf `main` nach PR #140 in
+`build-docs` gescheitert war. Maven Central hatte mit `429 Too Many Requests`
+geantwortet, und `deploy-site` war übersprungen worden. Ein Neustart hätte in
+Produktion deployt, deshalb wartete der Lauf auf den nächsten Merge.

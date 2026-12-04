@@ -3,9 +3,11 @@
 Ein Artikel soll entstehen, reviewt und veröffentlicht werden können, ohne dass
 ein Entwurf allein dadurch öffentlich wird, dass er im Repository liegt.
 
-*Status:* in flight — beide Pfade sind angefangen. Der private Pfad rendert
-lokal, das private Repository hat Inhalt, und die erste Artikelserie liegt als
-Entwurf darin. Offen sind die Promotion und beide Deployments.
+*Status:* in flight. Die Promotion von privat nach öffentlich ist gebaut und
+gemergt. Die AI-Artikelserie wartet als erster Anwendungsfall auf den Merge von
+`profile-private#144` und Dieters Abgleich mit dem IT-SPEKTRUM-Manuskript. Offen
+sind der Preview-Pfad und beide Deployments; sie sind bewusst nach hinten
+gestellt, weil ein Preview lokal gerendert werden kann.
 
 == The plan
 
@@ -33,9 +35,10 @@ privates Repository; der private Pfad brauchte #83, das jetzt steht.
 Privater Pfad:
 
 [options="checklist"]
-* [ ] Kollisionen privat/öffentlich sofort als Fehler — #94
-* [ ] Erste Promotion-Checks — #84
-* [ ] Promotion-Skript, Saga aus ADR-009 — #85
+* [x] Kollisionen privat/öffentlich sofort als Fehler — #94, PR #143
+* [x] Erste Promotion-Checks — #84, PR #142
+* [x] Promotion-Skript, Saga aus ADR-009 — #85, PR #144
+* [ ] Erste echte Promotion: die AI-Artikelserie (ART-004 bis ART-006)
 * [ ] Deployment `private.dieterbaier.eu`, mit Basic Auth — #87
 
 Absicherung:
@@ -47,7 +50,9 @@ Nebenbefunde:
 
 [options="checklist"]
 * [x] Artikel tragen ihre Assets mit sich, Referenzen überleben die Promotion — PR #97
-* [ ] Artikelquelle ohne Metadaten wird stillschweigend veröffentlicht — #91
+* [x] Artikelquelle ohne Metadaten wird stillschweigend veröffentlicht — #91, PR #141
+* [x] Diagramm-Cache landet im Site-Output — #139, PR #140
+* [ ] `testPrivateCheckoutContract` hängt vom PATH eines fremden Daemons ab — #145
 * [ ] Generierte Traceability-Views werden nirgends inkludiert — #90
 
 Zwei Reihenfolgen sind weiterhin tragend. **#88 vor #79:** ADR-011 nimmt die
@@ -58,9 +63,26 @@ Schreiben ins öffentliche Repository bemerkt, findet sie im denkbar
 ungünstigsten Moment.
 
 Die dritte Reihenfolge aus dem ursprünglichen Plan ist erledigt: #83 war das Gate
-vor allem Privaten und ist zu.
+vor allem Privaten und ist zu. #94 vor #85 ist ebenfalls eingehalten. Für den
+Preview-Pfad gilt außerdem #95 vor #79.
 
 == Where we are
+
+Promotion: `./gradlew checkArticlePromotion -PpromoteArticles=<ids>` prüft,
+`./gradlew promoteArticles -PpromoteArticles=<ids>` verschiebt. Der Vertrag für
+Autoren und Agenten ist `ai-contracts/article-promotion.md`, die Gegenseite
+`README.md` und `AGENTS.md` in `profile-private`. Jeder Kommentarblock in einem
+Artikel und in seinen `.adoc`-Fragmenten bleibt privat. Übrige Assets sind
+öffentlich, in benannten Formaten, und jede Textdatei wird auf die Begriffe aus
+`promotion-private-terms.txt` geprüft. Die Promotion schreibt öffentlich, stagt,
+schreibt und stagt die Restnotiz `src-content/notes/promoted/<id>.adoc` im privaten
+Checkout, entfernt dann die privaten Dateien und committet nichts. Jeder Schritt
+ist wiederaufnehmbar. Gelöscht wird privat nur, was die gestagte Notiz mit
+unverändertem SHA-256 aufzählt.
+
+Die Probe gegen die echte Serie in Wegwerf-Klonen ist grün: alle Checks PASS,
+24 Kommentarblöcke bleiben privat. Nach Umstellen auf `published` war
+`buildSite` grün.
 
 `build/site` enthält nur Artikel mit
 `status: published`, fail-closed, mit zwei Checks dahinter
@@ -77,11 +99,9 @@ jeder Seite, kein Canonical, Theme und Includes aus diesem Repository. Der
 Checkout wird über `PROFILE_PRIVATE_DIR` oder den Geschwisterpfad gefunden; fehlt
 er, scheitert nur der Task, der ihn braucht. `./build.sh` mountet ihn ebenfalls.
 
-`dieterbaier/profile-private` ist nicht mehr leer. Es trägt die zweiteilige
-AI-Artikelserie aus `profile-private#7` plus einen Landing-Artikel, alle mit
-`status: private`, dazu Lizenz und README. `ai-als-assistent` ist in Arbeit und
-trägt Fließtext, `ai-harness` ist noch ein Gerüst aus Abschnitten und
-Stichpunkten. Beide markieren die offenen Stellen mit `TODO(dieter)`.
+`dieterbaier/profile-private` trägt auf `issue_7` (PR #144, noch nicht gemergt)
+die zweiteilige AI-Artikelserie plus Serienseite in Version 0.3, alle mit
+`status: private`.
 
 Geschrieben wird mit der Editor-Vorschau: `.asciidoctorconfig.adoc` im Wurzel-
 verzeichnis des privaten Checkouts setzt `basedir` und `includesdir` auf den
@@ -131,8 +151,6 @@ der ist für dieses Target der öffentliche.
 
 * Ob `reviewed` als Status bleibt. Seit #77 wählt er in keine Richtung mehr
   etwas aus.
-* Wie „private-only" an Inhalt markiert wird. #84 muss es entscheiden; ohne
-  Markierung ist der Check dafür nicht formulierbar.
 * Ob `build/site-preview` ein eigener Gradle-Task wird oder `buildSite` mit einer
   Statusmenge als Parameter. #78 entscheidet und begründet es dort.
 * Ob die Generatoren je gegen den privaten Baum laufen sollen. Steht als Thread
@@ -151,4 +169,5 @@ ruby scripts/validate-profile-metamodel.rb
 ./gradlew buildSitePrivate      # braucht den Geschwister-Checkout
 ./build.sh buildSitePrivate
 ruby scripts/verify-rendered-asset-references.rb --target-dir build/site --label build/site
+./gradlew checkArticlePromotion -PpromoteArticles=ART-004-ai-serie,ART-005-ai-als-assistent,ART-006-ai-harness
 ----

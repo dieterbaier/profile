@@ -291,3 +291,9 @@ beruht das auf einem einmaligen Scan.
 
 Auslöser wäre das nächste Fragment unter `site/` oder der nächste Eingriff in den
 Rechtstext.
+
+Seit #91 (PR #141, 4. Dezember 2026) ist ein Teil davon geschlossen: Eine `.adoc`
+im Asset-Verzeichnis eines Artikels wird in keinem Target gerendert, und die
+Ausgabeprüfung findet eine solche Seite im Ergebnis. Ein Fragment an anderer Stelle
+unter `site/` wird weiterhin eine eigene Seite. Die Prüfung auf externe Ressourcen
+bleibt offen.
