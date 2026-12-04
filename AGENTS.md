@@ -60,6 +60,12 @@ Locate the toolkit in this order:
 - Skills and automation that implement such work must reference the relevant contract.
 - Do not silently invent missing publication URLs, audience constraints, or article facts. Ask for missing high-impact inputs or mark them as placeholders.
 
+## Article Promotion
+
+- Articles move from `dieterbaier/profile-private` into this repository only through the promotion defined in `ai-contracts/article-promotion.md`. Read it before writing, reviewing, or promoting an article.
+- Every AsciiDoc comment block (`////`) in an article source is private-only and never reaches this repository; line comments (`//`) are public.
+- Run `./gradlew checkArticlePromotion -PpromoteArticles=<ids>` before any promotion. Never copy private article content here by hand.
+
 ## Article Summaries
 
 - Use the project-local `$article-summary-pack` skill for summaries, teasers, excerpts, or paste-ready publication drafts derived from articles in `src-content/profile/site/articles`.

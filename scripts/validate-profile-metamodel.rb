@@ -2099,6 +2099,9 @@ class ProfileArtifactValidator
 
     article.path.sub_ext('.adoc')
   end
+  # Promotion (scripts/article-promotion.rb) moves an article's source, so it
+  # asks the same question this validator answers rather than a second copy.
+  public :article_source_path
 
   def article_slug(article)
     article_source_path(article).basename('.adoc').to_s
