@@ -29,6 +29,8 @@ require 'set'
 require 'tmpdir'
 require 'yaml'
 require 'date'
+require 'digest'
+require 'open3'
 
 require_relative 'validate-profile-metamodel'
 
@@ -67,7 +69,7 @@ module ArticlePromotion
 
   # A removed comment block, kept so the promotion can leave it behind with a
   # pointer to where it stood.
-  RemovedBlock = Struct.new(:line, :heading, :text, :file, keyword_init: true)
+  RemovedBlock = Struct.new(:line, :heading, :text, :delimiter, :file, keyword_init: true)
 
   # One file of the candidate: where it goes, relative to the repository root,
   # and what it will contain. `binary` files are copied byte for byte.
@@ -124,7 +126,8 @@ module ArticlePromotion
       stripped = line.chomp
       if open_delimiter
         if stripped.rstrip == open_delimiter
-          removed << RemovedBlock.new(line: block_start, heading: heading, text: block_lines.join)
+          removed << RemovedBlock.new(line: block_start, heading: heading, text: block_lines.join,
+                                      delimiter: open_delimiter)
           open_delimiter = nil
           block_lines = []
           # A removed block leaves the blank lines around it; keep one.
@@ -287,8 +290,35 @@ module ArticlePromotion
       ids = owners.map(&:last).uniq
       details << "#{path} is written by #{ids.join(' and ')} in this batch" if ids.length > 1
     end
+    details.concat(output_collisions(public_root, candidates))
 
     result('targets-free', details.uniq, 'ids and paths checked against the unchanged public checkout and the batch')
+  end
+
+  # The output path is checked with the rule the private validation uses
+  # (validate-profile-metamodel.rb, #143): against every page the public build
+  # renders, and against the generated listing pages, which need not exist in
+  # the checkout yet.
+  def output_collisions(public_root, candidates)
+    validator = ProfileArtifactValidator.new(root: public_root, profile_dir: public_root.join('src-content', 'profile'))
+    rendered = validator.rendered_sources.to_h do |source|
+      [validator.source_output_path(source), source.relative_path_from(public_root).to_s]
+    end
+    details = []
+    outputs = candidates.map { |c| [c, validator.source_output_path(public_root.join(c.source_path))] }
+    outputs.each do |candidate, output|
+      next unless output
+
+      if output.match?(ProfileArtifactValidator::GENERATED_LISTING_OUTPUT)
+        details << "#{candidate.source_path} renders to #{output}, which is reserved for the generated listing pages"
+      elsif (page = rendered[output]) && page != candidate.source_path
+        details << "#{candidate.source_path} renders to #{output}, as #{page} in this repository does"
+      end
+    end
+    outputs.select(&:last).group_by(&:last).each do |output, group|
+      details << "#{output} is rendered by #{group.map { |c, _| c.id }.join(' and ')} in this batch" if group.length > 1
+    end
+    details
   end
 
   def public_artifacts_by_id(public_root)
@@ -419,6 +449,9 @@ module ArticlePromotion
     candidates = ids.map do |id|
       artifact = artifacts.find { |a| a.metadata['id'] == id && a.metadata['type'] == 'Article' }
       next(missing << id) && nil unless artifact
+      # A sidecar whose source is gone is what an interrupted private cleanup
+      # leaves behind. It is not a candidate; promotion finishes removing it.
+      next(missing << id) && nil unless validator.article_source_path(artifact).file?
 
       build_candidate(private_root, artifact, validator)
     end.compact
@@ -491,20 +524,354 @@ module ArticlePromotion
     io.puts '  MANUAL'
     MANUAL_STEPS.each { |step| io.puts "           - #{step}" }
   end
+
+  # --- promotion (issue #85) ---------------------------------------------
+  #
+  # The saga from ADR-009: validate, write public, remove private. The public
+  # repository leads from its first write. Nothing is committed or pushed; both
+  # checkouts are left with staged changes for the author to review.
+  #
+  # Every step is written so that a run stopped after it is recognized and
+  # finished by the next run:
+  #
+  #   1. public files written         -> refused until the author stages them
+  #   2. public files staged          -> interrupted: finish the private side
+  #   3. residual note staged         -> interrupted: finish the private side
+  #   4. private files removed        -> remnant: remove what is left, if any
+  #
+  # The residual note is staged before anything private is removed, so the
+  # private-only material is never only in a file that is already gone.
+
+  # Where the private-only material of a promoted article stays behind.
+  RESIDUAL_DIR = 'src-content/notes/promoted'
+
+  # What a public `id` means for the article being promoted. ADR-009 and #85:
+  #   fresh       — not public yet; check, then move.
+  #   interrupted — public copy is staged or committed and equals the
+  #                 candidate; finish the private side.
+  #   unrecorded  — public copy equals the candidate but is neither staged nor
+  #                 committed; refuse until the author records it.
+  #   collision   — public holds the id for something else; refuse.
+  #   remnant     — public holds it and has it staged or committed, the
+  #                 private source is gone, and the staged residual note lists
+  #                 files still in the private checkout; remove those only.
+  #   unsecured   — public holds it, the private source is gone, and files at
+  #                 its paths are privately present without that secured
+  #                 state; refuse, they may be unrelated.
+  #   completed   — public holds it and nothing of it is private; skip.
+  #   missing     — in neither repository.
+  State = Struct.new(:id, :kind, :candidate, :public_path, :remnants, :kept, keyword_init: true)
+
+  # A run stops after the named step when tests ask it to, so that every
+  # intermediate state can be resumed in a test rather than in production.
+  class Interrupted < StandardError; end
+  STEPS = %i[public_written public_staged residual_staged private_removed].freeze
+
+  def public_artifacts(public_root)
+    root = Pathname.new(public_root).expand_path
+    ProfileArtifactValidator.new(root: root, profile_dir: root.join('src-content', 'profile')).scan_artifacts
+  end
+
+  def classify(private_root, public_root, ids)
+    private_root = Pathname.new(private_root).expand_path
+    public_root = Pathname.new(public_root).expand_path
+    candidates, missing = candidates_for(private_root, ids)
+    published = public_artifacts(public_root).group_by { |artifact| artifact.metadata['id'] }
+
+    states = missing.map do |id|
+      counterpart = published[id]&.first
+      next State.new(id: id, kind: :missing) unless counterpart
+
+      public_path = counterpart.path.relative_path_from(public_root).to_s
+      moved = recorded_moved_paths(private_root, id)
+      if moved.nil?
+        # No secured promotion state: anything privately at a public path of
+        # this article may be unrelated. It is never removed.
+        clashes = public_files_of(counterpart, public_root).select { |path| private_root.join(path).exist? }
+        next State.new(id: id, kind: clashes.empty? ? :completed : :unsecured, public_path: public_path, remnants: clashes)
+      end
+
+      # The note proves that a path once belonged to the promotion, not that
+      # the file there now is the one that was moved. Only a file whose bytes
+      # still equal the recorded digest is a remnant; a different file at the
+      # same path was made afterwards and is kept (#144 review).
+      present = moved.keys.select { |path| private_root.join(path).file? }
+      remnants, kept = present.partition { |path| moved[path] && digest(private_root.join(path)) == moved[path] }
+      kind = if remnants.empty? then :completed
+             elsif paths_recorded_in_public?(moved.keys, public_root) then :remnant
+             else :unsecured
+             end
+      State.new(id: id, kind: kind, public_path: public_path, remnants: remnants, kept: kept)
+    end
+    candidates.each do |candidate|
+      counterpart = published[candidate.id]&.first
+      kind = if counterpart.nil? then :fresh
+             elsif !matches_public?(candidate, public_root) then :collision
+             elsif recorded_in_public?(candidate, public_root) then :interrupted
+             else :unrecorded
+             end
+      states << State.new(id: candidate.id, kind: kind, candidate: candidate,
+                          public_path: counterpart && counterpart.path.relative_path_from(public_root).to_s)
+    end
+    states.sort_by { |state| ids.index(state.id) || ids.length }
+  end
+
+  # The files a promoted article occupies, as paths relative to either root:
+  # the trees mirror each other.
+  def public_files_of(artifact, public_root)
+    validator = ProfileArtifactValidator.new(root: public_root, profile_dir: public_root.join('src-content', 'profile'))
+    source = validator.article_source_path(artifact)
+    files = [source, artifact.path].uniq.map { |path| path.relative_path_from(public_root).to_s }
+    asset_dir = validator.article_asset_dir(artifact)
+    if asset_dir.directory?
+      files += Pathname.glob(asset_dir.join('**', '*'), File::FNM_DOTMATCH).select(&:file?)
+                       .map { |path| path.relative_path_from(public_root).to_s }
+    end
+    files.sort
+  end
+
+  # The interrupted saga is recognized by content, not by id: two articles can
+  # share an id through a copy-paste, and trusting the id would overwrite public
+  # content with private content.
+  def matches_public?(candidate, public_root)
+    candidate.files.all? do |file|
+      target = Pathname.new(public_root).join(file.path)
+      next false unless target.file?
+
+      file.binary ? FileUtils.compare_file(file.origin, target) : target.read(encoding: 'UTF-8') == file.content
+    end
+  end
+
+  # The public write counts only once Git holds it: every file is in the index
+  # (staged or committed) and the working tree does not differ from it. A copy
+  # that exists only as untracked files can vanish with a `git clean`, and the
+  # private side must not be removed on the strength of it.
+  def recorded_in_public?(candidate, public_root)
+    paths_recorded_in_public?(candidate.files.map(&:path), public_root)
+  end
+
+  def paths_recorded_in_public?(paths, public_root)
+    tracked = git(public_root, 'ls-files', '--', *paths).lines.map(&:strip)
+    return false unless (paths - tracked).empty?
+
+    _, status = Open3.capture2e('git', '-C', public_root.to_s, 'diff', '--quiet', '--', *paths)
+    status.success?
+  end
+
+  def git(root, *args)
+    out, status = Open3.capture2e('git', '-C', root.to_s, *args)
+    raise "git #{args.join(' ')} failed in #{root}: #{out}" unless status.success?
+
+    out
+  end
+
+  def git_checkout?(root)
+    out, status = Open3.capture2e('git', '-C', root.to_s, 'rev-parse', '--show-toplevel')
+    status.success? && Pathname.new(out.strip).realpath == Pathname.new(root).realpath
+  end
+
+  MOVED_HEADING = '== Moved to the public repository'
+
+  def moved_paths(candidate)
+    (candidate.files.map(&:path) + [candidate.sidecar_path]).uniq
+  end
+
+  def digest(path)
+    Digest::SHA256.file(path).hexdigest
+  end
+
+  # The moved files a staged residual note records, as path => SHA-256 of the
+  # private file as it was moved, or nil when the note is missing, not recorded
+  # in Git, or has no list. Only such a note may decide what a resumed run
+  # removes from the private checkout.
+  def recorded_moved_paths(private_root, id)
+    residual = Pathname.new(RESIDUAL_DIR).join("#{id}.adoc").to_s
+    return nil unless private_root.join(residual).file?
+    return nil if git(private_root, 'ls-files', '--', residual).strip.empty?
+
+    _, status = Open3.capture2e('git', '-C', private_root.to_s, 'diff', '--quiet', '--', residual)
+    return nil unless status.success?
+
+    lines = private_root.join(residual).read(encoding: 'UTF-8').lines.map(&:chomp)
+    start = lines.index(MOVED_HEADING)
+    return nil unless start
+
+    lines[(start + 1)..].take_while { |line| !line.start_with?('== ') }.each_with_object({}) do |line, moved|
+      match = line.match(/\A\* `([^`]+)`(?: sha256 `(\h{64})`)?\z/)
+      moved[match[1]] = match[2] if match
+    end
+  end
+
+  def residual_text(candidate, public_root_name, date, private_root)
+    lines = ["= Private-only material of #{candidate.id}", '',
+             "Promoted on #{date} to `#{public_root_name}` as `#{candidate.source_path}` with status `#{PROMOTED_STATUS}`.",
+             'The comment blocks below were removed from the article during promotion, as',
+             '`ai-contracts/article-promotion.md` in the public repository defines. They stay here.', '']
+    candidate.removed_blocks.each do |block|
+      lines << "== #{block.file ? "`#{block.file}`, line" : 'Line'} #{block.line}#{block.heading ? ", under `#{block.heading.delete('`')}`" : ''}"
+      lines << ''
+      lines << block.delimiter
+      lines << block.text.chomp
+      lines << block.delimiter
+      lines << ''
+    end
+    lines << 'No comment blocks were removed.' << '' if candidate.removed_blocks.empty?
+    lines << MOVED_HEADING << ''
+    lines.push('Promotion removes exactly these files from this checkout. A resumed run removes only a file at one',
+               'of these paths whose content still has the digest recorded here; any other file there is kept.', '')
+    moved_paths(candidate).each { |path| lines << "* `#{path}` sha256 `#{digest(private_root.join(path))}`" }
+    lines << ''
+    lines.join("\n")
+  end
+
+  # The private repository's content root has to survive its last article: Git
+  # drops an empty directory, and a checkout without `src-content/profile/site`
+  # stops checkPrivateCheckout and buildSitePrivate. The rehearsal of the first
+  # real promotion found this.
+  CONTENT_ROOT_KEEP = 'src-content/profile/site/.gitkeep'
+
+  # Written before anything private is removed, so a run stopped at any later
+  # point already leaves a content root behind.
+  def keep_content_root(private_root, io)
+    return if private_root.join(CONTENT_ROOT_KEEP).file?
+
+    FileUtils.mkdir_p(private_root.join(CONTENT_ROOT_KEEP).dirname)
+    private_root.join(CONTENT_ROOT_KEEP).write('')
+    git(private_root, 'add', '--', CONTENT_ROOT_KEEP)
+    io.puts "KEPT: #{CONTENT_ROOT_KEEP}, so the private content root survives its last article."
+  end
+
+  # Removes paths from the private checkout and stages the removal, whether or
+  # not Git tracked them.
+  def remove_private(private_root, paths)
+    tracked = git(private_root, 'ls-files', '--', *paths).lines.map(&:strip)
+    git(private_root, 'rm', '-q', '-r', '--', *tracked) unless tracked.empty?
+    (paths - tracked).each { |path| FileUtils.rm_rf(private_root.join(path)) }
+  end
+
+  def step(name, stop_after)
+    raise Interrupted, "stopped after #{name}" if stop_after == name
+  end
+
+  # Returns true when the promotion was carried out (or finished), false when it
+  # was refused. A refusal changes nothing in either repository.
+  def promote(private_root, public_root, ids, io: $stdout, date: Date.today.iso8601, stop_after: nil)
+    private_root = Pathname.new(private_root).expand_path
+    public_root = Pathname.new(public_root).expand_path
+
+    unless private_root.directory?
+      io.puts "REFUSED: the private checkout was not found at #{private_root}. Nothing changed."
+      return false
+    end
+    [private_root, public_root].each do |root|
+      next if git_checkout?(root)
+
+      io.puts "REFUSED: #{root} is not the top of a Git checkout. Nothing changed."
+      return false
+    end
+
+    states = classify(private_root, public_root, ids)
+    refusals = states.select { |state| %i[collision unrecorded unsecured missing].include?(state.kind) }
+    unless refusals.empty?
+      refusals.each do |state|
+        io.puts case state.kind
+                when :collision then "REFUSED: #{state.id} is held by #{state.public_path} in the public repository, " \
+                                     'which is not this article.'
+                when :unsecured then "REFUSED: #{state.id} is public, but #{state.remnants.join(', ')} " \
+                                     'is still in the private checkout without a staged residual note listing it, or the public ' \
+                                     'copy is not staged or committed. Nothing is removed on that basis; check by hand.'
+                when :unrecorded then "REFUSED: #{state.id} is in the public checkout but neither staged nor committed. " \
+                                      'Stage it there (git add) and run again, or remove it.'
+                else "REFUSED: #{state.id} exists in neither repository."
+                end
+      end
+      io.puts 'Nothing changed in either repository.'
+      return false
+    end
+
+    completed = states.select { |state| state.kind == :completed }
+    completed.each do |state|
+      kept = state.kept.to_a.empty? ? '' : " #{state.kept.join(', ')} differs from the promoted file and is kept."
+      io.puts "SKIPPED: #{state.id} is already promoted (#{state.public_path}). Nothing to do.#{kept}"
+    end
+    if completed.length == states.length
+      io.puts 'REFUSED: every named article is already promoted. Nothing changed.'
+      return false
+    end
+
+    fresh = states.select { |state| state.kind == :fresh }
+    unless fresh.empty?
+      results, candidates = run_checks(private_root, public_root, fresh.map(&:id))
+      report(results, candidates, io: io)
+      if results.any?(&:failed?)
+        io.puts "REFUSED: #{results.select(&:failed?).map(&:name).join(', ')} failed. Nothing changed in either repository."
+        return false
+      end
+
+      # 1. Write public. From here on the public repository leads.
+      write_candidates(public_root, fresh.map(&:candidate))
+      step(:public_written, stop_after)
+      git(public_root, 'add', '--', *fresh.flat_map { |state| state.candidate.files.map(&:path) })
+      step(:public_staged, stop_after)
+    end
+    states.select { |state| state.kind == :interrupted }.each do |state|
+      io.puts "RESUMED: #{state.id} is already recorded in the public repository; finishing the private side only."
+    end
+
+    # 2. Remove private. The residual note is staged first, so the private-only
+    #    material is never only in a file that is already removed.
+    keep_content_root(private_root, io) if states.any? { |state| %i[fresh interrupted remnant].include?(state.kind) }
+    states.select { |state| %i[fresh interrupted].include?(state.kind) }.each do |state|
+      candidate = state.candidate
+      residual = Pathname.new(RESIDUAL_DIR).join("#{candidate.id}.adoc").to_s
+      FileUtils.mkdir_p(private_root.join(residual).dirname)
+      private_root.join(residual).write(residual_text(candidate, 'dieterbaier/profile', date, private_root), encoding: 'UTF-8')
+      git(private_root, 'add', '--', residual)
+      step(:residual_staged, stop_after)
+
+      remove_private(private_root, moved_paths(candidate))
+      asset_dir = private_root.join(candidate.source_path).dirname.join(candidate.id)
+      FileUtils.rm_rf(asset_dir) if asset_dir.directory? && asset_dir.children.empty?
+      step(:private_removed, stop_after)
+
+      io.puts "PROMOTED: #{candidate.id} -> #{candidate.source_path} (status #{PROMOTED_STATUS}); " \
+              "#{candidate.removed_blocks.length} comment block(s) kept in #{residual}"
+    end
+
+    states.select { |state| state.kind == :remnant }.each do |state|
+      residual = private_root.join(RESIDUAL_DIR, "#{state.id}.adoc")
+      remove_private(private_root, state.remnants)
+      io.puts "FINISHED: removed what was left of #{state.id} in the private checkout " \
+              "(#{state.remnants.join(', ')}); residual note #{residual.file? ? 'present' : 'MISSING — recover it from Git history'}."
+      next if state.kept.to_a.empty?
+
+      io.puts "KEPT: #{state.kept.join(', ')} differs from the file promoted as #{state.id}; it is not removed."
+    end
+
+    io.puts 'Nothing was committed or pushed. Review the staged changes in both checkouts:'
+    io.puts "  git -C #{public_root} diff --cached --stat"
+    io.puts "  git -C #{private_root} diff --cached --stat"
+    io.puts 'Commit and push the public side first: it leads.'
+    true
+  end
 end
 
 if $PROGRAM_NAME == __FILE__
   options = { private_root: nil, public_root: Pathname.new(__dir__).join('..').expand_path }
   parser = OptionParser.new do |opts|
-    opts.banner = 'Usage: article-promotion.rb check --private-root DIR ARTICLE_ID...'
+    opts.banner = 'Usage: article-promotion.rb check|promote --private-root DIR ARTICLE_ID...'
     opts.on('--private-root DIR') { |value| options[:private_root] = value }
     opts.on('--public-root DIR') { |value| options[:public_root] = Pathname.new(value).expand_path }
   end
   args = parser.parse(ARGV)
   command = args.shift
-  abort(parser.banner) unless command == 'check' && options[:private_root] && !args.empty?
+  abort(parser.banner) unless %w[check promote].include?(command) && options[:private_root] && !args.empty?
 
   ids = args.flat_map { |arg| arg.split(',') }.map(&:strip).reject(&:empty?)
+  if command == 'promote'
+    exit(ArticlePromotion.promote(options[:private_root], options[:public_root], ids) ? 0 : 1)
+  end
+
   results, candidates = ArticlePromotion.run_checks(options[:private_root], options[:public_root], ids)
   ArticlePromotion.report(results, candidates)
   exit(results.any?(&:failed?) ? 1 : 0)

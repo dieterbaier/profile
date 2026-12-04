@@ -262,4 +262,22 @@ class ArticlePromotionChecksTest < Minitest::Test
       assert_equal "#{ARTICLE_DIR}/ART-815-n/part.adoc", block.file
     end
   end
+
+  def test_an_article_in_the_place_of_the_generated_listing_pages_fails_before_the_overlay_is_written
+    # Given: a private article whose output path lies among the generated listing pages, which do not exist yet
+    listing_dir = 'src-content/profile/site/articles/lists'
+    files = private_article('ART-816-o', 'all', "Text.\n").to_h do |path, content|
+      [path.sub(ARTICLE_DIR, listing_dir), content.gsub(ARTICLE_DIR, listing_dir)]
+    end
+    with_trees(files) do |private_root, public_root|
+      # When: the promotion checks run
+      results, = results_for(private_root, public_root, ['ART-816-o'])
+
+      # Then: targets-free fails saying the path is reserved for the generated listing pages
+      check = results.fetch('targets-free')
+      assert check.failed?
+      assert(check.details.any? { |d| d.include?('reserved for the generated listing pages') }, check.details.inspect)
+      assert_equal 'SKIP', results.fetch('contract').status
+    end
+  end
 end

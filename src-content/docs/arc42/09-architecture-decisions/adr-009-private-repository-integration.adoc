@@ -188,7 +188,7 @@ The decision holds; the rules it accepts are at different stages, and this secti
 | Sibling checkout as the tooling access mechanism | implemented | `buildSitePrivate` in `build.gradle`, resolved from `PROFILE_PRIVATE_DIR` or the sibling path, https://github.com/dieterbaier/profile/issues/86[#86]
 | No second implementation in the private repository | implemented | `checkPrivateCheckout` stops the build when the checkout carries a schema, validator, generator, or build of its own, https://github.com/dieterbaier/profile/issues/86[#86]. The promotion checks depend on it, https://github.com/dieterbaier/profile/issues/84[#84]
 | `metadata_version` accepted-version set enforced | implemented | Declared in `metamodel/profile-artifact.schema.yaml`, enforced by `scripts/validate-profile-metamodel.rb`, https://github.com/dieterbaier/profile/issues/83[#83]
-| Promotion saga: validate, then public, then private | validation implemented, transfer not implemented | `checkArticlePromotion` and `scripts/article-promotion.rb`, rules for authors and agents in `ai-contracts/article-promotion.md`, https://github.com/dieterbaier/profile/issues/84[#84]; the transfer is https://github.com/dieterbaier/profile/issues/85[#85]
+| Promotion saga: validate, then public, then private | implemented | `checkArticlePromotion` and `promoteArticles` (`scripts/article-promotion.rb`), rules for authors and agents in `ai-contracts/article-promotion.md`, https://github.com/dieterbaier/profile/issues/84[#84] and https://github.com/dieterbaier/profile/issues/85[#85]
 | Private deployment runs locally | decided, not implemented | https://github.com/dieterbaier/profile/issues/87[#87]
 |===
 

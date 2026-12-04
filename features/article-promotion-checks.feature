@@ -78,3 +78,8 @@ Feature: Article promotion checks
     Given a private article whose AsciiDoc fragment holds a comment block
     When the promotion checks run
     Then the fragment is carried without the block, and the block is kept with the name of its file
+
+  Scenario: An article in the place of the generated listing pages fails before the overlay is written
+    Given a private article whose output path lies among the generated listing pages, which do not exist yet
+    When the promotion checks run
+    Then targets-free fails saying the path is reserved for the generated listing pages

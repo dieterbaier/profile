@@ -1058,6 +1058,27 @@ tasks.register('checkArticlePromotion') {
     }
 }
 
+// The promotion saga from ADR-009 (issue #85): runs the checks above, writes the
+// articles here with status preview, removes them from the private checkout and
+// leaves their comment blocks behind in src-content/notes/promoted/. Both sides
+// are staged, nothing is committed or pushed.
+tasks.register('promoteArticles') {
+    description = 'Moves the private articles named in -PpromoteArticles into this repository as preview.'
+    group = 'publishing'
+    dependsOn tasks.named('checkPrivateCheckout')
+
+    doLast {
+        def ids = (project.findProperty('promoteArticles') ?: '').toString()
+        if (ids.trim().isEmpty()) {
+            throw new GradleException('Name the articles to promote: -PpromoteArticles=ART-…[,ART-…]')
+        }
+        execOperations.exec {
+            commandLine 'ruby', 'scripts/article-promotion.rb', 'promote',
+                    '--private-root', privateCheckoutDir.absolutePath, ids
+        }
+    }
+}
+
 tasks.register('validateProfilePrivateMetamodel') {
     description = 'Validates the private content root against this repository\'s profile metamodel.'
     group = 'verification'
@@ -1262,6 +1283,19 @@ tasks.register('testArticlePromotionChecks') {
     doLast {
         execOperations.exec {
             commandLine 'ruby', '-Itest', 'test/article_promotion_checks_test.rb'
+        }
+    }
+}
+
+tasks.register('testArticlePromotion') {
+    description = 'Runs the article promotion saga behaviour tests.'
+    group = 'verification'
+    inputs.files('scripts/article-promotion.rb', 'test/article_promotion_test.rb',
+                 'features/article-promotion.feature')
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', '-Itest', 'test/article_promotion_test.rb'
         }
     }
 }
