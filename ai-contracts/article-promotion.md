@@ -35,6 +35,12 @@ taken from which manuscript, review findings, open questions.
 - There is no other marking. A private remark outside a comment block is
   published with the article — write it into a block, or do not write it in
   the article.
+- **Asset files are public, entirely.** Promotion carries an article's own
+  asset directory in these formats only: text `.adoc .puml .plantuml .iuml
+  .dot .svg .txt .csv .json .yaml .yml` and images `.webp .png .jpg .jpeg .gif
+  .avif .ico`. Text assets have no private-only marking: a comment in a
+  PlantUML or SVG file is published. They are checked for private markers and
+  terms like the article. A file in any other format stops the promotion.
 - Repository-specific terms that must never appear in public source (a
   contract partner, a manuscript file, a private branch) are listed one per
   line in `promotion-private-terms.txt` at the root of the private repository.
@@ -57,7 +63,8 @@ Articles that link to each other are promoted together, in one run.
 | Check | Reason |
 |---|---|
 | `no-second-implementation` | ADR-009: the private repository holds content only. `checkPrivateCheckout`, which the Gradle task depends on. |
-| `private-only-material` | Comment blocks are removed; afterwards no delimiter, no `TODO(`, no path into `src-content/notes/`, and no term from `promotion-private-terms.txt` may remain in the source, the sidecar, or the article's own asset files. An unclosed comment block fails, because it cannot be cleaned unambiguously. |
+| `private-only-material` | Comment blocks are removed; afterwards no delimiter, no `TODO(`, no path into `src-content/notes/`, and no term from `promotion-private-terms.txt` may remain in the source, the sidecar, or any text asset of the article. An unclosed comment block fails, because it cannot be cleaned unambiguously, and so does an asset in a format promotion does not carry. |
+| `targets-free` | Asked of the unchanged public checkout, before anything is placed in the temporary copy: no candidate reuses a public `id` or writes over an existing public path, and no two candidates of one batch share an `id` or a path. Writing the copy first would hide exactly these cases. When it fails, the tree checks below are skipped. |
 | `contract` | The cleaned article, placed next to the public content, validates against this repository's metamodel: accepted `metadata_version`, no `id` the public repository already uses, relations that resolve here. |
 | `references-resolve` | Every non-optional `include::`, every `image:` and every `xref:` resolves inside this repository, not only inside the private one. |
 | `status-preview-not-public` | After the move the article has `status: preview` and is excluded from `build/site`. |

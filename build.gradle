@@ -158,6 +158,32 @@ verifyAssetReferences('verifySiteAssetReferences', 'build/site', 'build/site',
 verifyAssetReferences('verifyPrivateSiteAssetReferences', 'build/site-private', 'build/site-private',
         ['buildSitePrivate', 'buildSitePrivateCopyAssets'])
 
+// Asked of a rendered target for the same reason as the asset references: build
+// state that lands in the output tree raises no error, and since the upload keeps
+// hidden files for .htaccess, a hidden directory there reaches the server with
+// the pages. Issue #139.
+def verifyNoBuildState = { taskName, targetDir, label, List<String> afterTasks ->
+    tasks.register(taskName) {
+        description = "Fails when ${label} contains build state such as a renderer cache."
+        group = 'verification'
+        inputs.file('scripts/verify-target-has-no-build-state.rb')
+        afterTasks.each { mustRunAfter tasks.named(it) }
+
+        doLast {
+            execOperations.exec {
+                commandLine 'ruby', 'scripts/verify-target-has-no-build-state.rb',
+                        '--target-dir', file(targetDir).absolutePath,
+                        '--label', label
+            }
+        }
+    }
+}
+
+verifyNoBuildState('verifySiteHasNoBuildState', 'build/site', 'build/site',
+        ['buildSite', 'buildSiteCopyAssets', 'buildCVSiteCopyAssets'])
+verifyNoBuildState('verifyPrivateSiteHasNoBuildState', 'build/site-private', 'build/site-private',
+        ['buildSitePrivate', 'buildSitePrivateCopyAssets'])
+
 // Asked of a rendered target for the same reason as the asset references above:
 // the mistake is not in producing the file but in how a page addresses it. A
 // stylesheet whose URL never changes is served from the reader's cache against
@@ -303,6 +329,13 @@ def asciidoctorBase = { taskName, taskDependsOnTask, sourceDir, outputDir, List<
                       'buildsite': 'true',
                       'skip-front-matter': '',
                       'theme_version': themeVersion,
+                      // asciidoctor-diagram keeps a cache next to every diagram it
+                      // renders, in a hidden directory of the output tree by
+                      // default. That is build state, and since the upload keeps
+                      // hidden files for .htaccess it was deployed with the
+                      // pages. One directory per task, so two targets rendered in
+                      // the same run do not share a cache. Issue #139.
+                      'diagram-cachedir': layout.buildDirectory.dir("asciidoctor-diagram-cache/${taskName}").get().asFile.absolutePath,
     ] + extraAttrs
 
     def taskProvider
@@ -871,6 +904,7 @@ tasks.named('buildSite') {
     finalizedBy tasks.named('verifyPublicTargetHasOnlyPublishedArticles')
     finalizedBy tasks.named('verifySiteAssetReferences')
     finalizedBy tasks.named('verifySiteThemeVersions')
+    finalizedBy tasks.named('verifySiteHasNoBuildState')
 }
 
 // ---------------------------------------------------------------------------
@@ -1124,6 +1158,7 @@ tasks.named('buildSitePrivate') {
     finalizedBy tasks.named('verifyPrivateTargetHasOnlyAllowedArticles')
     finalizedBy tasks.named('verifyPrivateSiteAssetReferences')
     finalizedBy tasks.named('verifyPrivateSiteThemeVersions')
+    finalizedBy tasks.named('verifyPrivateSiteHasNoBuildState')
 }
 
 // The web app manifest, put where the head that asks for it is rendered.
@@ -1218,6 +1253,19 @@ tasks.register('testRenderedAssetReferences') {
     doLast {
         execOperations.exec {
             commandLine 'ruby', '-Itest', 'test/rendered_asset_references_test.rb'
+        }
+    }
+}
+
+tasks.register('testTargetBuildState') {
+    description = 'Runs the rendered-target build-state behaviour tests.'
+    group = 'verification'
+    inputs.files('scripts/verify-target-has-no-build-state.rb', 'test/target_build_state_test.rb',
+                 'features/target-build-state.feature')
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', '-Itest', 'test/target_build_state_test.rb'
         }
     }
 }
