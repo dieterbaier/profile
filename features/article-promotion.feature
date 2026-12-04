@@ -20,6 +20,7 @@ Feature: Article promotion
     When it is promoted
     Then the public checkout stages the article with status preview and without the block
     And the private checkout stages its removal and keeps the block in a residual note
+    And the private content root survives its last article
     And nothing is committed in either checkout
 
   Scenario: An article that fails a check moves nothing

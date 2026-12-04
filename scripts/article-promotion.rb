@@ -510,6 +510,22 @@ module ArticlePromotion
     lines.join("\n")
   end
 
+  # The private repository's content root has to survive its last article: Git
+  # drops an empty directory, and a checkout without `src-content/profile/site`
+  # stops checkPrivateCheckout and buildSitePrivate. The rehearsal of the first
+  # real promotion found this.
+  CONTENT_ROOT_KEEP = 'src-content/profile/site/.gitkeep'
+
+  def keep_content_root(private_root, io)
+    site = private_root.join('src-content', 'profile', 'site')
+    return if site.directory? && !site.children.empty?
+
+    FileUtils.mkdir_p(site)
+    private_root.join(CONTENT_ROOT_KEEP).write('')
+    git(private_root, 'add', '--', CONTENT_ROOT_KEEP)
+    io.puts "KEPT: #{CONTENT_ROOT_KEEP}, so the private content root survives its last article."
+  end
+
   # Returns true when the promotion was carried out (or finished), false when it
   # was refused. A refusal changes nothing in either repository.
   def promote(private_root, public_root, ids, io: $stdout, date: Date.today.iso8601)
@@ -578,6 +594,8 @@ module ArticlePromotion
       io.puts "PROMOTED: #{candidate.id} -> #{candidate.source_path} (status #{PROMOTED_STATUS}); " \
               "#{candidate.removed_blocks.length} comment block(s) kept in #{residual}"
     end
+
+    keep_content_root(private_root, io)
 
     io.puts 'Nothing was committed or pushed. Review the staged changes in both checkouts:'
     io.puts "  git -C #{public_root} diff --cached --stat"

@@ -110,6 +110,10 @@ class ArticlePromotionTest < Minitest::Test
       assert_includes residual.read, 'Beleg: private'
       assert_includes sh(private_root, 'diff', '--cached', '--name-status'), "D\t#{DIR}/a.adoc"
 
+      # And: the private content root survives its last article
+      assert private_root.join('src-content/profile/site').directory?
+      assert_includes sh(private_root, 'diff', '--cached', '--name-only'), 'src-content/profile/site/.gitkeep'
+
       # And: nothing is committed in either checkout
       assert_equal heads, [head(private_root), head(public_root)]
     end
