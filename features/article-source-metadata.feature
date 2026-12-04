@@ -46,3 +46,8 @@ Feature: Article sources carry metadata
     Given an adoc fragment inside the asset directory of an article
     When the profile metadata is validated
     Then it is not reported as a source without metadata
+
+  Scenario: A fragment in an asset directory is rendered by no target
+    Given an adoc fragment inside the asset directory of a published and of a preview article
+    When the source selection of every target is computed
+    Then both fragments are excluded from every target, and the published article is not

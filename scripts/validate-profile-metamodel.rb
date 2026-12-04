@@ -278,7 +278,26 @@ class ProfileArtifactValidator
             "from the '#{target}' target:\n  #{named.join("\n  ")}"
     end
 
-    excluded.map { |article| relative(article_source_path(article)) }.uniq.sort
+    (excluded.map { |article| relative(article_source_path(article)) } + asset_fragment_sources).uniq.sort
+  end
+
+  # An `.adoc` inside a directory named like an artifact belongs to that
+  # article's own assets: a fragment that the article pulls in with include::.
+  # No target renders it as a page of its own, whatever the article's status,
+  # so it is excluded from every target here. Otherwise the `**/*.adoc` render
+  # source would turn a fragment of a preview article into a public page
+  # (#141 review). The same predicate exempts it from the metadata rule.
+  def asset_fragment_sources
+    site = profile_dir.join('site')
+    return [] unless site.directory?
+
+    Pathname.glob(site.join('**', '*.adoc'), File::FNM_DOTMATCH)
+            .select { |path| asset_fragment?(path.relative_path_from(site).to_s) }
+            .map { |path| relative(path) }
+  end
+
+  def asset_fragment?(relative_path)
+    relative_path.split('/')[0...-1].any? { |part| part =~ ARTIFACT_ID_PATTERN }
   end
 
   # An article's own assets live in a directory named after its ID, next to the
@@ -345,7 +364,8 @@ class ProfileArtifactValidator
   # one of the named exceptions. Without this, a file whose sidecar was forgotten
   # is not an artifact, falls under no status rule, and is rendered into the
   # public target like any other page. Files inside an article's own asset
-  # directory belong to that article and are judged by the asset rules.
+  # directory are fragments of that article: never rendered on their own, see
+  # `asset_fragment_sources`.
   def validate_article_sources_have_metadata(artifacts)
     articles = artifacts.select { |artifact| artifact.metadata['type'] == 'Article' }
     sources = articles.map { |article| article_source_path(article).expand_path }.to_set
@@ -354,7 +374,7 @@ class ProfileArtifactValidator
       Pathname.glob(tree.join('**', '*.adoc'), File::FNM_DOTMATCH).sort.each do |path|
         relative_path = path.relative_path_from(tree).to_s
         next if article_tree_non_article?(relative_path)
-        next if relative_path.split('/')[0...-1].any? { |part| part =~ ARTIFACT_ID_PATTERN }
+        next if asset_fragment?(relative_path)
         next if sources.include?(path.expand_path)
 
         errors << "#{relative(path)} lies in the article tree but no Article metadata names it as its source; " \

@@ -130,4 +130,37 @@ class ProfileArticleSourceMetadataTest < Minitest::Test
       assert_empty errors
     end
   end
+
+  def test_a_fragment_in_an_asset_directory_is_rendered_by_no_target
+    # Given: an adoc fragment inside the asset directory of a published and of a preview article
+    files = {
+      'site/articles/topic/live.adoc' => "= Live\n",
+      'site/articles/topic/live.profile.yaml' => metadata('ART-904-live', 'site/articles/topic/live.adoc'),
+      'site/articles/topic/ART-904-live/part.adoc' => "part\n",
+      'site/articles/topic/draft.adoc' => "= Draft\n",
+      'site/articles/topic/draft.profile.yaml' =>
+        metadata('ART-905-draft', 'site/articles/topic/draft.adoc').sub('status: published', 'status: preview'),
+      'site/articles/topic/ART-905-draft/part.adoc' => "part\n"
+    }
+
+    Dir.mktmpdir('profile-fragment-test') do |dir|
+      root = Pathname.new(dir)
+      files.each do |relative, body|
+        (root + relative).dirname.mkpath
+        (root + relative).write(body)
+      end
+      validator = ProfileArtifactValidator.new(root: root, profile_dir: root)
+      artifacts = validator.scan_artifacts
+
+      ProfileArtifactValidator::TARGET_STATUSES.each_key do |target|
+        # When: the source selection of every target is computed
+        excluded = validator.excluded_article_sources(artifacts, target: target)
+
+        # Then: both fragments are excluded from every target, and the published article is not
+        assert_includes excluded, 'site/articles/topic/ART-904-live/part.adoc', target
+        assert_includes excluded, 'site/articles/topic/ART-905-draft/part.adoc', target
+        refute_includes excluded, 'site/articles/topic/live.adoc', target
+      end
+    end
+  end
 end
