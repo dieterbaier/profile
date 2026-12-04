@@ -61,6 +61,20 @@ class ProfileArtifactValidator
   RELATION_STATUSES = %w[proposed reviewed accepted rejected].freeze
   RELATION_KEYS = %w[type target status rationale evidence reviewed].freeze
   ARTIFACT_ID_PATTERN = /\A[A-Z]+-[0-9]{3,}(-[a-z0-9]+)*\z/
+
+  # The article trees, relative to the profile root: one per site language.
+  # Every AsciiDoc source in them is an article and must say so through Article
+  # metadata, or it is rendered with no status rule covering it. Issue #91.
+  ARTICLE_TREE_GLOBS = ['site/articles', 'site/*/articles'].freeze
+
+  # What an article tree holds besides articles. This is the one place the
+  # exceptions are named, as fnmatch patterns relative to the article tree.
+  ARTICLE_TREE_NON_ARTICLES = {
+    'articles.adoc' => 'the article landing page of the tree',
+    'lists/*.adoc' => 'listing pages the listing generator writes into source',
+    '**/.asciidoctorconfig.adoc' => 'Asciidoctor configuration for the editor preview',
+    '**/generated/**/*' => 'generated includes, excluded from every target'
+  }.freeze
   TAG_PATTERN = /\A[A-Za-z0-9][A-Za-z0-9-]*\z/
 
   # Where the accepted metadata contract versions are declared.
@@ -136,6 +150,7 @@ class ProfileArtifactValidator
     validate_ui_terms(artifacts)
     validate_link_references(artifacts)
     validate_article_assets(artifacts)
+    validate_article_sources_have_metadata(artifacts)
     validate_fragment_languages
     artifacts
   end
@@ -323,6 +338,39 @@ class ProfileArtifactValidator
 
       errors << "#{relative(dir)} is named like an artifact but no article declares that id; " \
                 'no target publishes it'
+    end
+  end
+
+  # An `.adoc` in an article tree is either an article with Article metadata or
+  # one of the named exceptions. Without this, a file whose sidecar was forgotten
+  # is not an artifact, falls under no status rule, and is rendered into the
+  # public target like any other page. Files inside an article's own asset
+  # directory belong to that article and are judged by the asset rules.
+  def validate_article_sources_have_metadata(artifacts)
+    articles = artifacts.select { |artifact| artifact.metadata['type'] == 'Article' }
+    sources = articles.map { |article| article_source_path(article).expand_path }.to_set
+
+    article_trees.each do |tree|
+      Pathname.glob(tree.join('**', '*.adoc'), File::FNM_DOTMATCH).sort.each do |path|
+        relative_path = path.relative_path_from(tree).to_s
+        next if article_tree_non_article?(relative_path)
+        next if relative_path.split('/')[0...-1].any? { |part| part =~ ARTIFACT_ID_PATTERN }
+        next if sources.include?(path.expand_path)
+
+        errors << "#{relative(path)} lies in the article tree but no Article metadata names it as its source; " \
+                  'add a .profile.yaml sidecar or front matter, or it is published without a status rule'
+      end
+    end
+  end
+
+  def article_trees
+    ARTICLE_TREE_GLOBS.flat_map { |pattern| Pathname.glob(profile_dir.join(pattern)) }
+                      .select(&:directory?).sort
+  end
+
+  def article_tree_non_article?(relative_path)
+    ARTICLE_TREE_NON_ARTICLES.keys.any? do |pattern|
+      File.fnmatch?(pattern, relative_path, File::FNM_PATHNAME | File::FNM_DOTMATCH)
     end
   end
 
