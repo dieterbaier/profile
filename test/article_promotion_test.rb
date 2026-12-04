@@ -74,10 +74,17 @@ class ArticlePromotionTest < Minitest::Test
     end
   end
 
-  def promote(private_root, public_root, ids)
+  def promote(private_root, public_root, ids, stop_after: nil)
     io = StringIO.new
-    ok = ArticlePromotion.promote(private_root, public_root, ids, io: io, date: '2026-12-04')
+    ok = ArticlePromotion.promote(private_root, public_root, ids, io: io, date: '2026-12-04', stop_after: stop_after)
     [ok, io.string]
+  end
+
+  # What a finished promotion leaves: staged paths on both sides.
+  def outcome(private_root, public_root)
+    [sh(public_root, 'diff', '--cached', '--name-status').lines.sort,
+     sh(private_root, 'diff', '--cached', '--name-status').lines.sort,
+     status(public_root).lines.reject { |l| l.start_with?('A ', 'M ', 'D ') }.sort]
   end
 
   def status(root)
@@ -203,6 +210,85 @@ class ArticlePromotionTest < Minitest::Test
       assert_includes out, 'ART-606-f is already promoted'
       assert_empty status(private_root)
       assert_empty status(public_root)
+    end
+  end
+
+  def test_a_run_stopped_after_any_step_is_finished_by_the_next_run
+    body = "Text.\n\n////\nBeleg: private\n////\n"
+    expected = nil
+    with_repos(article_files('ART-607-g', 'g', body)) do |private_root, public_root|
+      promote(private_root, public_root, ['ART-607-g'])
+      expected = outcome(private_root, public_root)
+    end
+
+    %i[public_staged residual_staged private_removed].each do |stop|
+      # Given: a promotion that stopped after staging the public side, after staging the residual note, or after removing the private files
+      with_repos(article_files('ART-607-g', 'g', body)) do |private_root, public_root|
+        assert_raises(ArticlePromotion::Interrupted) { promote(private_root, public_root, ['ART-607-g'], stop_after: stop) }
+
+        # When: it is promoted again
+        ok, out = promote(private_root, public_root, ['ART-607-g'])
+
+        # Then: the article ends in the same state as after an uninterrupted run
+        assert ok || out.include?('already promoted'), "#{stop}: #{out}"
+        assert_equal expected, outcome(private_root, public_root), stop.to_s
+        assert_includes private_root.join('src-content/notes/promoted/ART-607-g.adoc').read, 'Beleg: private', stop.to_s
+      end
+    end
+  end
+
+  def test_an_unstaged_public_copy_does_not_let_the_private_side_be_removed
+    # Given: a promotion that stopped after writing the public files but before staging them
+    with_repos(article_files('ART-608-h', 'h', "Text.\n")) do |private_root, public_root|
+      assert_raises(ArticlePromotion::Interrupted) { promote(private_root, public_root, ['ART-608-h'], stop_after: :public_written) }
+
+      # When: it is promoted again
+      ok, out = promote(private_root, public_root, ['ART-608-h'])
+
+      # Then: it is refused until the public copy is staged, and the private article is still there
+      refute ok
+      assert_includes out, 'neither staged nor committed'
+      assert private_root.join("#{DIR}/h.adoc").file?
+      assert_empty status(private_root)
+
+      sh(public_root, 'add', '-A')
+      ok, out = promote(private_root, public_root, ['ART-608-h'])
+      assert ok, out
+      assert_includes out, 'RESUMED: ART-608-h'
+      refute private_root.join("#{DIR}/h.adoc").exist?
+    end
+  end
+
+  def test_files_left_in_the_private_checkout_after_the_source_is_gone_are_removed
+    # Given: a promoted article whose sidecar is still in the private checkout
+    with_repos(article_files('ART-609-i', 'i', "Text.\n")) do |private_root, public_root|
+      promote(private_root, public_root, ['ART-609-i'])
+      sh(private_root, 'checkout', 'HEAD', '--', "#{DIR}/i.profile.yaml")
+      assert private_root.join("#{DIR}/i.profile.yaml").file?
+
+      # When: it is promoted again
+      ok, out = promote(private_root, public_root, ['ART-609-i'])
+
+      # Then: the leftover file is removed and the removal is staged
+      assert ok, out
+      assert_includes out, 'FINISHED: removed what was left of ART-609-i'
+      refute private_root.join("#{DIR}/i.profile.yaml").exist?
+      assert_includes sh(private_root, 'diff', '--cached', '--name-status'), "D\t#{DIR}/i.profile.yaml"
+    end
+  end
+
+  def test_an_already_promoted_article_does_not_block_the_rest_of_a_batch
+    # Given: a batch of an already promoted article and a fresh one
+    public_files = article_files('ART-610-j', 'j', "Done.\n", status: 'preview')
+    with_repos(article_files('ART-611-k', 'k', "Fresh.\n"), public_files: public_files) do |private_root, public_root|
+      # When: it is promoted
+      ok, out = promote(private_root, public_root, %w[ART-610-j ART-611-k])
+
+      # Then: the fresh article is moved and the promoted one is reported as skipped
+      assert ok, out
+      assert_includes out, 'SKIPPED: ART-610-j is already promoted'
+      assert_includes out, 'PROMOTED: ART-611-k'
+      refute private_root.join("#{DIR}/k.adoc").exist?
     end
   end
 end

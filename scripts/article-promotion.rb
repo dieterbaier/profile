@@ -417,6 +417,9 @@ module ArticlePromotion
     candidates = ids.map do |id|
       artifact = artifacts.find { |a| a.metadata['id'] == id && a.metadata['type'] == 'Article' }
       next(missing << id) && nil unless artifact
+      # A sidecar whose source is gone is what an interrupted private cleanup
+      # leaves behind. It is not a candidate; promotion finishes removing it.
+      next(missing << id) && nil unless validator.article_source_path(artifact).file?
 
       build_candidate(private_root, artifact, validator)
     end.compact
@@ -495,17 +498,38 @@ module ArticlePromotion
   # The saga from ADR-009: validate, write public, remove private. The public
   # repository leads from its first write. Nothing is committed or pushed; both
   # checkouts are left with staged changes for the author to review.
+  #
+  # Every step is written so that a run stopped after it is recognized and
+  # finished by the next run:
+  #
+  #   1. public files written         -> refused until the author stages them
+  #   2. public files staged          -> interrupted: finish the private side
+  #   3. residual note staged         -> interrupted: finish the private side
+  #   4. private files removed        -> remnant: remove what is left, if any
+  #
+  # The residual note is staged before anything private is removed, so the
+  # private-only material is never only in a file that is already gone.
 
   # Where the private-only material of a promoted article stays behind.
   RESIDUAL_DIR = 'src-content/notes/promoted'
 
   # What a public `id` means for the article being promoted. ADR-009 and #85:
   #   fresh       — not public yet; check, then move.
-  #   interrupted — public copy equals the candidate; finish the private side.
+  #   interrupted — public copy is staged or committed and equals the
+  #                 candidate; finish the private side.
+  #   unrecorded  — public copy equals the candidate but is neither staged nor
+  #                 committed; refuse until the author records it.
   #   collision   — public holds the id for something else; refuse.
-  #   completed   — public holds it and the private side is gone; refuse.
+  #   remnant     — public holds it, the private source is gone, but files of
+  #                 the article are still in the private checkout; remove them.
+  #   completed   — public holds it and nothing of it is private; skip.
   #   missing     — in neither repository.
-  State = Struct.new(:id, :kind, :candidate, :public_path, keyword_init: true)
+  State = Struct.new(:id, :kind, :candidate, :public_path, :remnants, keyword_init: true)
+
+  # A run stops after the named step when tests ask it to, so that every
+  # intermediate state can be resumed in a test rather than in production.
+  class Interrupted < StandardError; end
+  STEPS = %i[public_written public_staged residual_staged private_removed].freeze
 
   def public_artifacts(public_root)
     root = Pathname.new(public_root).expand_path
@@ -513,25 +537,44 @@ module ArticlePromotion
   end
 
   def classify(private_root, public_root, ids)
+    private_root = Pathname.new(private_root).expand_path
     public_root = Pathname.new(public_root).expand_path
     candidates, missing = candidates_for(private_root, ids)
     published = public_artifacts(public_root).group_by { |artifact| artifact.metadata['id'] }
 
     states = missing.map do |id|
       counterpart = published[id]&.first
-      State.new(id: id, kind: counterpart ? :completed : :missing, candidate: nil,
-                public_path: counterpart && counterpart.path.relative_path_from(public_root).to_s)
+      next State.new(id: id, kind: :missing) unless counterpart
+
+      public_path = counterpart.path.relative_path_from(public_root).to_s
+      remnants = public_files_of(counterpart, public_root).select { |path| private_root.join(path).exist? }
+      State.new(id: id, kind: remnants.empty? ? :completed : :remnant, public_path: public_path, remnants: remnants)
     end
     candidates.each do |candidate|
       counterpart = published[candidate.id]&.first
       kind = if counterpart.nil? then :fresh
-             elsif matches_public?(candidate, public_root) then :interrupted
-             else :collision
+             elsif !matches_public?(candidate, public_root) then :collision
+             elsif recorded_in_public?(candidate, public_root) then :interrupted
+             else :unrecorded
              end
       states << State.new(id: candidate.id, kind: kind, candidate: candidate,
                           public_path: counterpart && counterpart.path.relative_path_from(public_root).to_s)
     end
     states.sort_by { |state| ids.index(state.id) || ids.length }
+  end
+
+  # The files a promoted article occupies, as paths relative to either root:
+  # the trees mirror each other.
+  def public_files_of(artifact, public_root)
+    validator = ProfileArtifactValidator.new(root: public_root, profile_dir: public_root.join('src-content', 'profile'))
+    source = validator.article_source_path(artifact)
+    files = [source, artifact.path].uniq.map { |path| path.relative_path_from(public_root).to_s }
+    asset_dir = validator.article_asset_dir(artifact)
+    if asset_dir.directory?
+      files += Pathname.glob(asset_dir.join('**', '*'), File::FNM_DOTMATCH).select(&:file?)
+                       .map { |path| path.relative_path_from(public_root).to_s }
+    end
+    files.sort
   end
 
   # The interrupted saga is recognized by content, not by id: two articles can
@@ -544,6 +587,19 @@ module ArticlePromotion
 
       file.binary ? FileUtils.compare_file(file.origin, target) : target.read(encoding: 'UTF-8') == file.content
     end
+  end
+
+  # The public write counts only once Git holds it: every file is in the index
+  # (staged or committed) and the working tree does not differ from it. A copy
+  # that exists only as untracked files can vanish with a `git clean`, and the
+  # private side must not be removed on the strength of it.
+  def recorded_in_public?(candidate, public_root)
+    paths = candidate.files.map(&:path)
+    tracked = git(public_root, 'ls-files', '--', *paths).lines.map(&:strip)
+    return false unless (paths - tracked).empty?
+
+    _, status = Open3.capture2e('git', '-C', public_root.to_s, 'diff', '--quiet', '--', *paths)
+    status.success?
   end
 
   def git(root, *args)
@@ -581,19 +637,32 @@ module ArticlePromotion
   # real promotion found this.
   CONTENT_ROOT_KEEP = 'src-content/profile/site/.gitkeep'
 
+  # Written before anything private is removed, so a run stopped at any later
+  # point already leaves a content root behind.
   def keep_content_root(private_root, io)
-    site = private_root.join('src-content', 'profile', 'site')
-    return if site.directory? && !site.children.empty?
+    return if private_root.join(CONTENT_ROOT_KEEP).file?
 
-    FileUtils.mkdir_p(site)
+    FileUtils.mkdir_p(private_root.join(CONTENT_ROOT_KEEP).dirname)
     private_root.join(CONTENT_ROOT_KEEP).write('')
     git(private_root, 'add', '--', CONTENT_ROOT_KEEP)
     io.puts "KEPT: #{CONTENT_ROOT_KEEP}, so the private content root survives its last article."
   end
 
+  # Removes paths from the private checkout and stages the removal, whether or
+  # not Git tracked them.
+  def remove_private(private_root, paths)
+    tracked = git(private_root, 'ls-files', '--', *paths).lines.map(&:strip)
+    git(private_root, 'rm', '-q', '-r', '--', *tracked) unless tracked.empty?
+    (paths - tracked).each { |path| FileUtils.rm_rf(private_root.join(path)) }
+  end
+
+  def step(name, stop_after)
+    raise Interrupted, "stopped after #{name}" if stop_after == name
+  end
+
   # Returns true when the promotion was carried out (or finished), false when it
   # was refused. A refusal changes nothing in either repository.
-  def promote(private_root, public_root, ids, io: $stdout, date: Date.today.iso8601)
+  def promote(private_root, public_root, ids, io: $stdout, date: Date.today.iso8601, stop_after: nil)
     private_root = Pathname.new(private_root).expand_path
     public_root = Pathname.new(public_root).expand_path
 
@@ -609,17 +678,25 @@ module ArticlePromotion
     end
 
     states = classify(private_root, public_root, ids)
-    refusals = states.reject { |state| %i[fresh interrupted].include?(state.kind) }
+    refusals = states.select { |state| %i[collision unrecorded missing].include?(state.kind) }
     unless refusals.empty?
       refusals.each do |state|
         io.puts case state.kind
-                when :completed then "REFUSED: #{state.id} is already promoted (#{state.public_path}). Nothing to do."
                 when :collision then "REFUSED: #{state.id} is held by #{state.public_path} in the public repository, " \
-                                     'which is not this article. Nothing changed in either repository.'
+                                     'which is not this article.'
+                when :unrecorded then "REFUSED: #{state.id} is in the public checkout but neither staged nor committed. " \
+                                      'Stage it there (git add) and run again, or remove it.'
                 else "REFUSED: #{state.id} exists in neither repository."
                 end
       end
       io.puts 'Nothing changed in either repository.'
+      return false
+    end
+
+    completed = states.select { |state| state.kind == :completed }
+    completed.each { |state| io.puts "SKIPPED: #{state.id} is already promoted (#{state.public_path}). Nothing to do." }
+    if completed.length == states.length
+      io.puts 'REFUSED: every named article is already promoted. Nothing changed.'
       return false
     end
 
@@ -634,33 +711,42 @@ module ArticlePromotion
 
       # 1. Write public. From here on the public repository leads.
       write_candidates(public_root, fresh.map(&:candidate))
+      step(:public_written, stop_after)
       git(public_root, 'add', '--', *fresh.flat_map { |state| state.candidate.files.map(&:path) })
+      step(:public_staged, stop_after)
     end
     states.select { |state| state.kind == :interrupted }.each do |state|
-      io.puts "RESUMED: #{state.id} is already in the public repository; finishing the private side only."
+      io.puts "RESUMED: #{state.id} is already recorded in the public repository; finishing the private side only."
     end
 
-    # 2. Remove private, leaving the private-only material behind.
-    states.each do |state|
+    # 2. Remove private. The residual note is staged first, so the private-only
+    #    material is never only in a file that is already removed.
+    keep_content_root(private_root, io) if states.any? { |state| %i[fresh interrupted remnant].include?(state.kind) }
+    states.select { |state| %i[fresh interrupted].include?(state.kind) }.each do |state|
       candidate = state.candidate
       residual = Pathname.new(RESIDUAL_DIR).join("#{candidate.id}.adoc").to_s
       FileUtils.mkdir_p(private_root.join(residual).dirname)
       private_root.join(residual).write(residual_text(candidate, 'dieterbaier/profile', date), encoding: 'UTF-8')
+      git(private_root, 'add', '--', residual)
+      step(:residual_staged, stop_after)
 
       moved = candidate.files.map(&:path)
       moved << candidate.sidecar_path unless moved.include?(candidate.sidecar_path)
-      tracked = git(private_root, 'ls-files', '--', *moved).lines.map(&:strip)
-      git(private_root, 'rm', '-q', '--', *tracked) unless tracked.empty?
-      (moved - tracked).each { |path| FileUtils.rm_f(private_root.join(path)) }
+      remove_private(private_root, moved)
       asset_dir = private_root.join(candidate.source_path).dirname.join(candidate.id)
       FileUtils.rm_rf(asset_dir) if asset_dir.directory? && asset_dir.children.empty?
-      git(private_root, 'add', '--', residual)
+      step(:private_removed, stop_after)
 
       io.puts "PROMOTED: #{candidate.id} -> #{candidate.source_path} (status #{PROMOTED_STATUS}); " \
               "#{candidate.removed_blocks.length} comment block(s) kept in #{residual}"
     end
 
-    keep_content_root(private_root, io)
+    states.select { |state| state.kind == :remnant }.each do |state|
+      residual = private_root.join(RESIDUAL_DIR, "#{state.id}.adoc")
+      remove_private(private_root, state.remnants)
+      io.puts "FINISHED: removed what was left of #{state.id} in the private checkout " \
+              "(#{state.remnants.join(', ')}); residual note #{residual.file? ? 'present' : 'MISSING — recover it from Git history'}."
+    end
 
     io.puts 'Nothing was committed or pushed. Review the staged changes in both checkouts:'
     io.puts "  git -C #{public_root} diff --cached --stat"

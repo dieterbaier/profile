@@ -86,10 +86,22 @@ The saga from ADR-009, in this order:
 2. **Write public.** The cleaned sources, sidecars with `status: preview` and
    asset directories are written here and staged. From now on this repository
    leads.
-3. **Remove private.** The articles are removed from the private checkout and
-   that removal is staged. Their comment blocks are kept in
-   `src-content/notes/promoted/<id>.adoc` there, each block with the line and
-   heading it stood under.
+3. **Remove private.** First the comment blocks are written to
+   `src-content/notes/promoted/<id>.adoc` in the private checkout, each with
+   the line and heading it stood under, and that note is staged. Only then are
+   the articles removed there and the removal staged. The private-only material
+   is therefore never only in a file that is already gone.
+
+A run that stops after any step is finished by running the same command again:
+
+| Stopped after | Next run |
+|---|---|
+| writing the public files, before staging them | refused: the copy is neither staged nor committed. Stage it (`git add`) or remove it, then run again. The private side is not touched on the strength of untracked files. |
+| staging the public files, or staging the residual note | recognized as interrupted; only the private side is finished |
+| removing the private files | already complete; files of the article still left privately are removed |
+
+In a batch, an article that is already promoted is reported and skipped; it
+does not block the others.
 
 Nothing is committed or pushed. Review the staged changes in both checkouts,
 then commit and push the public side first.
@@ -99,9 +111,9 @@ tells them apart by content, not by `id`:
 
 | State | Recognized by | Response |
 |---|---|---|
-| Interrupted promotion | The public files equal the cleaned candidate | Finish the private side; write nothing here again |
+| Interrupted promotion | The public files equal the cleaned candidate and are staged or committed | Finish the private side; write nothing here again |
 | Real collision | The public `id` belongs to different content | Refuse; nothing changes; the public artifact is named |
-| Already promoted | The `id` is here and no longer private | Refuse as already promoted |
+| Already promoted | The `id` is here and no longer private | Skip it; refuse when every named article is |
 
 A promotion is not undone by running it backwards. An article promoted by
 mistake is removed from this repository like any other public content.

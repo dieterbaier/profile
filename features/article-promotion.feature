@@ -47,3 +47,23 @@ Feature: Article promotion
     Given an article that is public and no longer private
     When it is promoted
     Then the promotion is refused as already promoted and neither checkout changes
+
+  Scenario: A run stopped after any step is finished by the next run
+    Given a promotion that stopped after staging the public side, after staging the residual note, or after removing the private files
+    When it is promoted again
+    Then the article ends in the same state as after an uninterrupted run
+
+  Scenario: An unstaged public copy does not let the private side be removed
+    Given a promotion that stopped after writing the public files but before staging them
+    When it is promoted again
+    Then it is refused until the public copy is staged, and the private article is still there
+
+  Scenario: Files left in the private checkout after the source is gone are removed
+    Given a promoted article whose sidecar is still in the private checkout
+    When it is promoted again
+    Then the leftover file is removed and the removal is staged
+
+  Scenario: An already promoted article does not block the rest of a batch
+    Given a batch of an already promoted article and a fresh one
+    When it is promoted
+    Then the fresh article is moved and the promoted one is reported as skipped
