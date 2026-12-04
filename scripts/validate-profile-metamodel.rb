@@ -326,6 +326,42 @@ class ProfileArtifactValidator
     end
   end
 
+  # Collisions between this content root and another one, reported as errors on
+  # this validator. Used by the private validation against the public root, so a
+  # draft that reuses a public id or output path stops the private build rather
+  # than surfacing during a promotion. Issue #94. `other` is a validator for the
+  # other root; it is only scanned, never validated or reported.
+  def validate_collisions_with(artifacts, other)
+    other_artifacts = other.scan_artifacts
+    by_id = other_artifacts.group_by { |artifact| artifact.metadata['id'] }
+    artifacts.each do |artifact|
+      (by_id[artifact.metadata['id']] || []).each do |counterpart|
+        errors << "id collision: #{labelled(self, artifact.path)} and #{labelled(other, counterpart.path)} " \
+                  "both declare #{artifact.metadata['id']}"
+      end
+    end
+
+    by_output = other_artifacts.each_with_object({}) do |artifact, index|
+      output = other.artifact_output_path(artifact)
+      index[output] = artifact if output
+    end
+    artifacts.each do |artifact|
+      output = artifact_output_path(artifact)
+      counterpart = output && by_output[output]
+      next unless counterpart
+      next if counterpart.metadata['id'] == artifact.metadata['id'] # already reported as an id collision
+
+      errors << "output path collision: #{labelled(self, article_source_path(artifact))} and " \
+                "#{labelled(other, other.article_source_path(counterpart))} both render to #{output}"
+    end
+  end
+
+  # The two trees mirror each other, so a path relative to its root is the same
+  # string on both sides. The root's directory name says which side it is.
+  def labelled(validator, path)
+    "#{validator.root.basename}/#{validator.relative(path)}"
+  end
+
   # Where a rendered target keeps the output of a given source tree.
   RENDER_ROOTS = [
     { source_dir: 'src-content/profile/site', output_dir: 'build/site', extension: '.html' }
@@ -2031,6 +2067,9 @@ class ProfileArtifactValidator
 
     article.path.sub_ext('.adoc')
   end
+  # Promotion (scripts/article-promotion.rb) moves an article's source, so it
+  # asks the same question this validator answers rather than a second copy.
+  public :article_source_path
 
   def article_slug(article)
     article_source_path(article).basename('.adoc').to_s
@@ -2098,6 +2137,8 @@ class ProfileArtifactValidator
   def relative(path)
     relative_to(path, root)
   end
+  # The collision report names a counterpart in another root by that root.
+  public :relative
 
   # Paths are reported relative to the tree they belong to. A rendered target may
   # live under a different root than the content that produced it, so the base is
@@ -2144,6 +2185,9 @@ if $PROGRAM_NAME == __FILE__
     parser.on('--target NAME') { |value| options[:target] = value }
     # Where the rendered target lives, when that is not the content root.
     parser.on('--output-root PATH') { |value| options[:output_root] = Pathname.new(value) }
+    # Another content root this one must not collide with: the private
+    # validation names the public root here. Issue #94.
+    parser.on('--compare-root PATH') { |value| options[:compare_root] = Pathname.new(value) }
   end.parse!
 
   root = options[:root]
@@ -2216,6 +2260,11 @@ if $PROGRAM_NAME == __FILE__
   end
 
   artifacts = validator.validate
+  if options[:compare_root]
+    compare_root = options[:compare_root].expand_path
+    other = ProfileArtifactValidator.new(root: compare_root, profile_dir: compare_root.join('src-content/profile'))
+    validator.validate_collisions_with(artifacts, other)
+  end
   validator.report(artifacts)
   exit(1) unless validator.errors.empty?
 

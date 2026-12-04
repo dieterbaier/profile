@@ -249,4 +249,66 @@ class ProfilePrivateTargetTest < Minitest::Test
       end
     end
   end
+
+  # A second content root shaped like the public repository, for the collision
+  # scenarios. Issue #94.
+  def with_public_content(specs)
+    Dir.mktmpdir('profile-public-content') do |content|
+      root = Pathname.new(content)
+      (root + 'src-content/profile/includes/i18n').mkpath
+      (root + 'src-content/profile/includes/i18n/ui-de.adoc').write(UI_TERMS)
+      specs.each do |spec|
+        dir = spec.fetch(:dir, 'src-content/profile/site/articles')
+        (root + dir).mkpath
+        source_rel = "#{dir}/#{spec.fetch(:slug)}.adoc"
+        (root + source_rel).write("= #{spec.fetch(:slug)}\n")
+        (root + "#{dir}/#{spec.fetch(:slug)}.profile.yaml").write(metadata_yaml(spec, source_rel))
+      end
+      yield(ProfileArtifactValidator.new(root: root, profile_dir: root + 'src-content/profile'))
+    end
+  end
+
+  def test_a_private_artifact_whose_id_exists_in_the_public_tree_fails_validation
+    # Given: a private article and a public article with the same id
+    with_private_content([{ id: 'ART-701-shared', slug: 'mine', status: 'private' }]) do |validator, artifacts, _root|
+      with_public_content([{ id: 'ART-701-shared', slug: 'theirs', status: 'published', dir: 'src-content/profile/site/articles/other' }]) do |public_validator|
+        # When: the private content root is validated against the public one
+        validator.validate_collisions_with(artifacts, public_validator)
+
+        # Then: validation fails naming both paths and the id
+        error = validator.errors.find { |e| e.start_with?('id collision') }
+        refute_nil error
+        assert_includes error, 'src-content/profile/site/articles/mine.profile.yaml'
+        assert_includes error, 'src-content/profile/site/articles/other/theirs.profile.yaml'
+        assert_includes error, 'ART-701-shared'
+      end
+    end
+  end
+
+  def test_a_private_article_whose_output_path_collides_with_a_public_one_fails_validation
+    # Given: a private article and a public article with different ids at the same source path
+    with_private_content([{ id: 'ART-702-mine', slug: 'same', status: 'private' }]) do |validator, artifacts, _root|
+      with_public_content([{ id: 'ART-703-theirs', slug: 'same', status: 'published' }]) do |public_validator|
+        # When: the private content root is validated against the public one
+        validator.validate_collisions_with(artifacts, public_validator)
+
+        # Then: validation fails naming both sources and the output path
+        error = validator.errors.find { |e| e.start_with?('output path collision') }
+        refute_nil error
+        assert_includes error, 'articles/same.html'
+        assert_equal 2, error.scan('src-content/profile/site/articles/same.adoc').length
+      end
+    end
+  end
+
+  def test_public_validation_needs_no_private_checkout
+    # Given: a public content root and no private checkout
+    with_public_content([{ id: 'ART-704-alone', slug: 'alone', status: 'published' }]) do |public_validator|
+      # When: the public content root is validated
+      public_validator.validate
+
+      # Then: no collision is reported and validation does not look for a private tree
+      assert(public_validator.errors.none? { |e| e.include?('collision') })
+    end
+  end
 end

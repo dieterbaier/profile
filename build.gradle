@@ -1011,10 +1011,14 @@ tasks.register('validateProfilePrivateMetamodel') {
 
     doLast {
         execOperations.exec {
+            // Compared against this repository's content root, so a private draft
+            // that reuses a public id or output path stops here, before
+            // rendering and long before a promotion. Issue #94.
             commandLine 'ruby', 'scripts/validate-profile-metamodel.rb',
                     '--root', privateCheckoutDir.absolutePath,
                     '--profile-dir', privateContentDir.absolutePath,
-                    '--includes-dir', publicIncludesDir.absolutePath
+                    '--includes-dir', publicIncludesDir.absolutePath,
+                    '--compare-root', rootDir.absolutePath
         }
     }
 }
