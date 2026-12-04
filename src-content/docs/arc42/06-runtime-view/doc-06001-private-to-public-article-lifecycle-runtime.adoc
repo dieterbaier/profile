@@ -22,12 +22,12 @@ relations:
 - type: depends_on
   target: ADR-008-private-to-public-article-lifecycle
   status: proposed
-  rationale: "The runtime scenarios depend on the proposed article lifecycle decision."
+  rationale: "The runtime scenarios depend on the article lifecycle decision."
   reviewed: false
 - type: depends_on
   target: ADR-009-private-repository-integration
   status: proposed
-  rationale: "The runtime scenarios depend on the proposed private repository integration decision."
+  rationale: "The runtime scenarios depend on the private repository integration decision."
   reviewed: false
 metadata_version: '1.0'
 ---
@@ -36,7 +36,7 @@ metadata_version: '1.0'
 
 === Status
 
-In progress. The backlog epic is tracked as https://github.com/dieterbaier/profile/issues/26[GitHub issue #26]. The lifecycle is accepted in xref:adr-008-private-to-public-article-lifecycle[ADR-008]. Public canonical metadata can proceed independently; private repository integration and promotion automation remain proposed in xref:adr-009-private-repository-integration[ADR-009], and no first promotion check has yet been performed.
+In progress. The backlog epic is tracked as https://github.com/dieterbaier/profile/issues/26[GitHub issue #26]. The lifecycle is accepted in xref:adr-008-private-to-public-article-lifecycle[ADR-008], and private repository integration in xref:adr-009-private-repository-integration[ADR-009]. Scenarios 1, 2, and 4 run: `buildSitePrivate` renders the private drafts, and `checkArticlePromotion` and `promoteArticles` (`scripts/article-promotion.rb`) check and move an article to preview, with the rules in `ai-contracts/article-promotion.md` (https://github.com/dieterbaier/profile/issues/84[#84], https://github.com/dieterbaier/profile/issues/85[#85]). Scenario 3 needs no tooling of its own: it is a metadata change in the public repository. Which rules are implemented is recorded in the implementation status of ADR-009.
 
 === Scenario 1: Draft Private Article
 

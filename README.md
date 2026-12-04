@@ -108,6 +108,67 @@ and run `./gradlew buildSitePrivate` (or `./build.sh buildSitePrivate`) here. Th
 target lands in `build/site-private`, carries `noindex` on every page, and is
 deployed by nothing.
 
+### Promoting an article
+
+The binding rules for authors and agents are in
+[`ai-contracts/article-promotion.md`](ai-contracts/article-promotion.md); this
+section is the overview. Never copy a private article here by hand.
+
+**What stays private.** Every AsciiDoc comment block (`////` … `////`) in the
+article and in the `.adoc` fragments of its asset directory is private-only and
+is left behind. Line comments (`// …`) are public. Everything else — text and
+the other assets — is published as it is. Terms that must never reach public
+source are listed in `promotion-private-terms.txt` at the root of the private
+repository, not here, because naming them here would publish them.
+
+**1. Check.** Writes to neither repository:
+
+```sh
+./gradlew checkArticlePromotion -PpromoteArticles=ART-101-first,ART-102-second
+```
+
+Articles that link to each other are named together. The checks build the
+cleaned candidate in memory and verify that it collides with no public `id`,
+path, or output path, that it validates against this repository's metamodel,
+and that it lands as `status: preview` outside `build/site`. Two of them are
+narrower than they sound:
+
+* **Private material.** The script removes the comment blocks and then scans
+  the source, the sidecar, and every text asset for a fixed set of markers — a
+  leftover block delimiter, `TODO(`, a path into `src-content/notes/` — and for
+  the terms in `promotion-private-terms.txt`. It does not recognise a private
+  remark that is none of these.
+* **References.** Every non-optional `include::`, every local `image:`, and
+  every `xref:` must resolve in this repository. Includes marked `optional`
+  and images with a remote URL (`https://…`) are not checked.
+
+One check stays manual: reading the cleaned text against every source whose
+rights are not yours. No command decides whether a paraphrase follows a
+protected text too closely.
+
+**2. Promote.** The same checks, then the move:
+
+```sh
+./gradlew promoteArticles -PpromoteArticles=ART-101-first,ART-102-second
+```
+
+Both tasks run `scripts/article-promotion.rb` (`check` or `promote`) against the
+sibling checkout. The saga writes the cleaned article, its sidecar with
+`status: preview`, and its asset directory here and stages them. Then, in the
+private checkout, it secures the comment blocks and a SHA-256 digest of every
+moved file in `src-content/notes/promoted/<id>.adoc` and removes the article.
+Nothing is committed or pushed: review the staged changes in both checkouts and
+commit the public side first. A run that stopped part-way is finished by
+running the same command again — with one exception: if it stopped after
+writing the public files but before staging them, the next run refuses, because
+the private side is not touched on the strength of untracked files. Review the
+written files and stage them (`git add`) or remove them, then run the same
+command again.
+
+**3. Publish.** Setting `status: published` in the article's metadata here is a
+separate, deliberate change and the author's decision. No script does it. Only
+then does the public site render the article.
+
 ### Article assets
 
 Everything an article alone needs — images it shows, diagram sources it renders
