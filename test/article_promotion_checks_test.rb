@@ -280,4 +280,34 @@ class ArticlePromotionChecksTest < Minitest::Test
       assert_equal 'SKIP', results.fetch('contract').status
     end
   end
+
+  def test_a_finding_after_a_removed_comment_block_names_the_line_of_the_private_source
+    # Given: a private article that uses a private term in prose after a comment block
+    body = "Intro.\n\n////\nprivate\nnotes\n////\n\nTaken from manuscript.adoc.\n"
+    with_trees(private_article('ART-815-p', 'p', body), terms: "manuscript.adoc\n") do |private_root, public_root|
+      # When: the promotion checks run
+      results, = results_for(private_root, public_root, ['ART-815-p'])
+
+      # Then: private-only-material names the line the term has in the private source, not in the cleaned text
+      check = results.fetch('private-only-material')
+      assert check.failed?
+      assert_equal ["#{ARTICLE_DIR}/p.adoc:10: private term 'manuscript.adoc'"], check.details
+    end
+  end
+
+  def test_an_unresolved_reference_after_a_removed_comment_block_names_the_line_of_the_private_source
+    # Given: a private article asking for a missing image after a comment block
+    body = "Intro.\n\n////\nprivate\n////\n\nimage::missing.webp[]\n"
+    files = private_article('ART-816-q', 'q', body, assetsdir: 'ART-816-q', assets: { 'other.webp' => 'binary' })
+    with_trees(files) do |private_root, public_root|
+      # When: the promotion checks run
+      results, = results_for(private_root, public_root, ['ART-816-q'])
+
+      # Then: references-resolve names the line the image has in the private source, not in the cleaned text
+      check = results.fetch('references-resolve')
+      assert check.failed?
+      assert(check.details.any? { |d| d.start_with?("#{ARTICLE_DIR}/q.adoc:11: missing.webp does not resolve") },
+             check.details.inspect)
+    end
+  end
 end

@@ -83,3 +83,13 @@ Feature: Article promotion checks
     Given a private article whose output path lies among the generated listing pages, which do not exist yet
     When the promotion checks run
     Then targets-free fails saying the path is reserved for the generated listing pages
+
+  Scenario: A finding after a removed comment block names the line of the private source
+    Given a private article that uses a private term in prose after a comment block
+    When the promotion checks run
+    Then private-only-material names the line the term has in the private source, not in the cleaned text
+
+  Scenario: An unresolved reference after a removed comment block names the line of the private source
+    Given a private article asking for a missing image after a comment block
+    When the promotion checks run
+    Then references-resolve names the line the image has in the private source, not in the cleaned text

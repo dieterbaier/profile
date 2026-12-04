@@ -73,7 +73,17 @@ module ArticlePromotion
 
   # One file of the candidate: where it goes, relative to the repository root,
   # and what it will contain. `binary` files are copied byte for byte.
-  CandidateFile = Struct.new(:path, :content, :binary, :origin, keyword_init: true)
+  # `source_lines` maps each line of a cleaned AsciiDoc file to its line in the
+  # private source, because a finding is fixed there and removed comment blocks
+  # shift every line after them (issue #147). Without it the lines are the same.
+  CandidateFile = Struct.new(:path, :content, :binary, :origin, :source_lines, keyword_init: true) do
+    # Yields each line of the content with its line number in the private source.
+    def each_source_line
+      content.each_line.with_index do |line, index|
+        yield line, source_lines ? source_lines.fetch(index) : index + 1
+      end
+    end
+  end
 
   Candidate = Struct.new(:id, :source_path, :sidecar_path, :files, :removed_blocks, :errors, keyword_init: true)
 
@@ -111,9 +121,11 @@ module ArticlePromotion
   module_function
 
   # Splits article text into what may be published and the comment blocks that
-  # stay private. Returns [public_text, removed_blocks, errors].
+  # stay private. Returns [public_text, removed_blocks, errors, source_lines],
+  # where source_lines[i] is the source line number of line i + 1 of public_text.
   def split_private_only(text)
     public_lines = []
+    source_lines = []
     removed = []
     errors = []
     heading = nil
@@ -152,10 +164,11 @@ module ArticlePromotion
 
       heading = stripped if stripped.start_with?('=')
       public_lines << line
+      source_lines << number
     end
 
     errors << "comment block opened on line #{block_start} is never closed" if open_delimiter
-    [public_lines.join, removed, errors]
+    [public_lines.join, removed, errors, source_lines]
   end
 
   def private_terms(private_root)
@@ -179,7 +192,7 @@ module ArticlePromotion
     source_rel = source.relative_path_from(private_root).to_s
     sidecar_rel = artifact.path.relative_path_from(private_root).to_s
 
-    public_text, removed, split_errors = split_private_only(source.read(encoding: 'UTF-8'))
+    public_text, removed, split_errors, source_lines = split_private_only(source.read(encoding: 'UTF-8'))
     removed.each { |block| block.file = source_rel }
     errors.concat(split_errors.map { |error| "#{source_rel}: #{error}" })
 
@@ -190,7 +203,8 @@ module ArticlePromotion
       files << CandidateFile.new(path: sidecar_rel, content: with_status(artifact.path.read(encoding: 'UTF-8')),
                                  binary: false, origin: artifact.path)
     end
-    files.unshift(CandidateFile.new(path: source_rel, content: public_text, binary: false, origin: source))
+    files.unshift(CandidateFile.new(path: source_rel, content: public_text, binary: false, origin: source,
+                                    source_lines: source_lines))
 
     asset_dir = validator.article_asset_dir(artifact)
     if asset_dir.directory?
@@ -200,11 +214,12 @@ module ArticlePromotion
         if extension == '.adoc'
           # An AsciiDoc fragment becomes article text through include::, so the
           # article's rule applies: its comment blocks stay private.
-          text, blocks, block_errors = split_private_only(file.read(encoding: 'UTF-8'))
+          text, blocks, block_errors, fragment_lines = split_private_only(file.read(encoding: 'UTF-8'))
           blocks.each { |block| block.file = rel }
           removed.concat(blocks)
           errors.concat(block_errors.map { |error| "#{rel}: #{error}" })
-          files << CandidateFile.new(path: rel, content: text, binary: false, origin: file)
+          files << CandidateFile.new(path: rel, content: text, binary: false, origin: file,
+                                     source_lines: fragment_lines)
         elsif TEXT_ASSET_EXTENSIONS.include?(extension)
           files << CandidateFile.new(path: rel, content: file.read(encoding: 'UTF-8'), binary: false, origin: file)
         elsif BINARY_ASSET_EXTENSIONS.include?(extension)
@@ -249,7 +264,7 @@ module ArticlePromotion
     candidates.each do |candidate|
       details.concat(candidate.errors)
       candidate.files.reject(&:binary).each do |file|
-        file.content.each_line.with_index(1) do |line, number|
+        file.each_source_line do |line, number|
           GENERIC_PRIVATE_MARKERS.each do |pattern, what|
             next if pattern == LEFTOVER_DELIMITER && !file.path.end_with?('.adoc')
 
@@ -390,7 +405,7 @@ module ArticlePromotion
       'docname' => path.basename('.adoc').to_s
     }
     details = []
-    file.content.each_line.with_index(1) do |line, number|
+    file.each_source_line do |line, number|
       next if line.start_with?('//')
 
       if (definition = line.chomp.match(/\A:(assetsdir|imagesdir):\s*(.*)\z/))
