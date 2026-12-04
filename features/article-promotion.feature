@@ -77,3 +77,8 @@ Feature: Article promotion
     Given a promoted article whose staged residual note lists its files, and an unrelated private file in its asset directory
     When it is promoted again after the sidecar was restored
     Then the sidecar is removed and the unrelated file stays
+
+  Scenario: A new private file at a promoted path is kept
+    Given a completed promotion, and a new private file with other content at one of its asset paths
+    When it is promoted again
+    Then the new file is kept and reported, and nothing is removed

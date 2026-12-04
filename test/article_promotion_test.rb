@@ -332,4 +332,27 @@ class ArticlePromotionTest < Minitest::Test
       assert_equal 'unrelated', unrelated.read
     end
   end
+
+  def test_a_new_private_file_at_a_promoted_path_is_kept
+    # Given: a completed promotion, and a new private file with other content at one of its asset paths
+    with_repos(article_files('ART-614-n', 'n', "Text.\n")) do |private_root, public_root|
+      ok, out = promote(private_root, public_root, ['ART-614-n'])
+      assert ok, out
+      sh(public_root, 'commit', '-q', '-m', 'promote')
+      sh(private_root, 'commit', '-q', '-m', 'promote')
+      picture = private_root.join("#{DIR}/ART-614-n/picture.webp")
+      picture.dirname.mkpath
+      picture.write('a new picture')
+      before = [status(private_root), status(public_root)]
+
+      # When: it is promoted again
+      ok, out = promote(private_root, public_root, ['ART-614-n'])
+
+      # Then: the new file is kept and reported, and nothing is removed
+      refute ok
+      assert_includes out, "#{DIR}/ART-614-n/picture.webp differs from the promoted file and is kept"
+      assert_equal 'a new picture', picture.read
+      assert_equal before, [status(private_root), status(public_root)]
+    end
+  end
 end

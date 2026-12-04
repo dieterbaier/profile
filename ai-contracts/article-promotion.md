@@ -90,7 +90,7 @@ The saga from ADR-009, in this order:
 2. **Write public.** The cleaned sources, sidecars with `status: preview` and
    asset directories are written here and staged. From now on this repository
    leads.
-3. **Remove private.** First the comment blocks, and the list of moved files, are written to
+3. **Remove private.** First the comment blocks, and the list of moved files with the SHA-256 digest of each, are written to
    `src-content/notes/promoted/<id>.adoc` in the private checkout, each with
    the line and heading it stood under, and that note is staged. Only then are
    the articles removed there and the removal staged. The private-only material
@@ -102,7 +102,7 @@ A run that stops after any step is finished by running the same command again:
 |---|---|
 | writing the public files, before staging them | refused: the copy is neither staged nor committed. Stage it (`git add`) or remove it, then run again. The private side is not touched on the strength of untracked files. |
 | staging the public files, or staging the residual note | recognized as interrupted; only the private side is finished |
-| removing the private files | already complete; a file the staged residual note lists and that is privately present again is removed, nothing else |
+| removing the private files | already complete; a file at a path the staged residual note lists is removed only if its content still has the SHA-256 digest the note recorded for it. A different file at that path was made afterwards and is kept and reported. |
 
 In a batch, an article that is already promoted is reported and skipped; it
 does not block the others.
@@ -118,7 +118,7 @@ tells them apart by content, not by `id`:
 | Interrupted promotion | The public files equal the cleaned candidate and are staged or committed | Finish the private side; write nothing here again |
 | Real collision | The public `id` belongs to different content | Refuse; nothing changes; the public artifact is named |
 | Already promoted | The `id` is here and no longer private | Skip it; refuse when every named article is |
-| Leftover private files | The `id` is here, the private source is gone, the public copy is staged or committed, and the staged residual note lists files still present privately | Remove exactly those files |
+| Leftover private files | The `id` is here, the private source is gone, the public copy is staged or committed, and the staged residual note lists files still present privately with their recorded digest | Remove exactly those files; keep any other file at those paths |
 | Unsecured | The `id` is here, the private source is gone, and private files lie at its paths without that secured state | Refuse; nothing is removed, they may be unrelated |
 
 A promotion is not undone by running it backwards. An article promoted by

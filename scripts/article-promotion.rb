@@ -29,6 +29,7 @@ require 'set'
 require 'tmpdir'
 require 'yaml'
 require 'date'
+require 'digest'
 require 'open3'
 
 require_relative 'validate-profile-metamodel'
@@ -559,7 +560,7 @@ module ArticlePromotion
   #                 state; refuse, they may be unrelated.
   #   completed   — public holds it and nothing of it is private; skip.
   #   missing     — in neither repository.
-  State = Struct.new(:id, :kind, :candidate, :public_path, :remnants, keyword_init: true)
+  State = Struct.new(:id, :kind, :candidate, :public_path, :remnants, :kept, keyword_init: true)
 
   # A run stops after the named step when tests ask it to, so that every
   # intermediate state can be resumed in a test rather than in production.
@@ -590,12 +591,17 @@ module ArticlePromotion
         next State.new(id: id, kind: clashes.empty? ? :completed : :unsecured, public_path: public_path, remnants: clashes)
       end
 
-      remnants = moved.select { |path| private_root.join(path).exist? }
+      # The note proves that a path once belonged to the promotion, not that
+      # the file there now is the one that was moved. Only a file whose bytes
+      # still equal the recorded digest is a remnant; a different file at the
+      # same path was made afterwards and is kept (#144 review).
+      present = moved.keys.select { |path| private_root.join(path).file? }
+      remnants, kept = present.partition { |path| moved[path] && digest(private_root.join(path)) == moved[path] }
       kind = if remnants.empty? then :completed
-             elsif paths_recorded_in_public?(moved, public_root) then :remnant
+             elsif paths_recorded_in_public?(moved.keys, public_root) then :remnant
              else :unsecured
              end
-      State.new(id: id, kind: kind, public_path: public_path, remnants: remnants)
+      State.new(id: id, kind: kind, public_path: public_path, remnants: remnants, kept: kept)
     end
     candidates.each do |candidate|
       counterpart = published[candidate.id]&.first
@@ -670,9 +676,14 @@ module ArticlePromotion
     (candidate.files.map(&:path) + [candidate.sidecar_path]).uniq
   end
 
-  # The moved files a staged residual note records, or nil when the note is
-  # missing, not recorded in Git, or has no list. Only such a note may decide
-  # what a resumed run removes from the private checkout.
+  def digest(path)
+    Digest::SHA256.file(path).hexdigest
+  end
+
+  # The moved files a staged residual note records, as path => SHA-256 of the
+  # private file as it was moved, or nil when the note is missing, not recorded
+  # in Git, or has no list. Only such a note may decide what a resumed run
+  # removes from the private checkout.
   def recorded_moved_paths(private_root, id)
     residual = Pathname.new(RESIDUAL_DIR).join("#{id}.adoc").to_s
     return nil unless private_root.join(residual).file?
@@ -685,11 +696,13 @@ module ArticlePromotion
     start = lines.index(MOVED_HEADING)
     return nil unless start
 
-    lines[(start + 1)..].take_while { |line| !line.start_with?('== ') }
-                        .filter_map { |line| line[/\A\* `([^`]+)`\z/, 1] }
+    lines[(start + 1)..].take_while { |line| !line.start_with?('== ') }.each_with_object({}) do |line, moved|
+      match = line.match(/\A\* `([^`]+)`(?: sha256 `(\h{64})`)?\z/)
+      moved[match[1]] = match[2] if match
+    end
   end
 
-  def residual_text(candidate, public_root_name, date)
+  def residual_text(candidate, public_root_name, date, private_root)
     lines = ["= Private-only material of #{candidate.id}", '',
              "Promoted on #{date} to `#{public_root_name}` as `#{candidate.source_path}` with status `#{PROMOTED_STATUS}`.",
              'The comment blocks below were removed from the article during promotion, as',
@@ -704,8 +717,9 @@ module ArticlePromotion
     end
     lines << 'No comment blocks were removed.' << '' if candidate.removed_blocks.empty?
     lines << MOVED_HEADING << ''
-    lines << 'Promotion removes exactly these files from this checkout, and a resumed run only these:' << ''
-    moved_paths(candidate).each { |path| lines << "* `#{path}`" }
+    lines.push('Promotion removes exactly these files from this checkout. A resumed run removes only a file at one',
+               'of these paths whose content still has the digest recorded here; any other file there is kept.', '')
+    moved_paths(candidate).each { |path| lines << "* `#{path}` sha256 `#{digest(private_root.join(path))}`" }
     lines << ''
     lines.join("\n")
   end
@@ -776,7 +790,10 @@ module ArticlePromotion
     end
 
     completed = states.select { |state| state.kind == :completed }
-    completed.each { |state| io.puts "SKIPPED: #{state.id} is already promoted (#{state.public_path}). Nothing to do." }
+    completed.each do |state|
+      kept = state.kept.to_a.empty? ? '' : " #{state.kept.join(', ')} differs from the promoted file and is kept."
+      io.puts "SKIPPED: #{state.id} is already promoted (#{state.public_path}). Nothing to do.#{kept}"
+    end
     if completed.length == states.length
       io.puts 'REFUSED: every named article is already promoted. Nothing changed.'
       return false
@@ -808,7 +825,7 @@ module ArticlePromotion
       candidate = state.candidate
       residual = Pathname.new(RESIDUAL_DIR).join("#{candidate.id}.adoc").to_s
       FileUtils.mkdir_p(private_root.join(residual).dirname)
-      private_root.join(residual).write(residual_text(candidate, 'dieterbaier/profile', date), encoding: 'UTF-8')
+      private_root.join(residual).write(residual_text(candidate, 'dieterbaier/profile', date, private_root), encoding: 'UTF-8')
       git(private_root, 'add', '--', residual)
       step(:residual_staged, stop_after)
 
@@ -826,6 +843,9 @@ module ArticlePromotion
       remove_private(private_root, state.remnants)
       io.puts "FINISHED: removed what was left of #{state.id} in the private checkout " \
               "(#{state.remnants.join(', ')}); residual note #{residual.file? ? 'present' : 'MISSING — recover it from Git history'}."
+      next if state.kept.to_a.empty?
+
+      io.puts "KEPT: #{state.kept.join(', ')} differs from the file promoted as #{state.id}; it is not removed."
     end
 
     io.puts 'Nothing was committed or pushed. Review the staged changes in both checkouts:'
