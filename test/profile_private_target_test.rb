@@ -41,6 +41,7 @@ class ProfilePrivateTargetTest < Minitest::Test
         specs.each do |spec|
           slug = spec.fetch(:slug)
           source_rel = "src-content/profile/site/articles/#{slug}.adoc"
+          (root + source_rel).dirname.mkpath
           (root + source_rel).write("= #{slug}\n")
           (root + "src-content/profile/site/articles/#{slug}.profile.yaml").write(metadata_yaml(spec, source_rel))
         end
@@ -297,6 +298,39 @@ class ProfilePrivateTargetTest < Minitest::Test
         refute_nil error
         assert_includes error, 'articles/same.html'
         assert_equal 2, error.scan('src-content/profile/site/articles/same.adoc').length
+      end
+    end
+  end
+
+  def test_a_private_article_at_the_path_of_a_public_page_without_metadata_fails_validation
+    # Given: a private article at the source path of the public article landing page, which has no metadata
+    with_private_content([{ id: 'ART-705-landing', slug: 'articles', status: 'private' }]) do |validator, artifacts, _root|
+      with_public_content([]) do |public_validator|
+        landing = public_validator.root + 'src-content/profile/site/articles/articles.adoc'
+        landing.dirname.mkpath
+        landing.write("= Artikel\n")
+
+        # When: the private content root is validated against the public one
+        validator.validate_collisions_with(artifacts, public_validator)
+
+        # Then: validation fails naming both sources and the output path
+        error = validator.errors.find { |e| e.start_with?('output path collision') }
+        refute_nil error
+        assert_includes error, 'articles/articles.html'
+        assert_equal 2, error.scan('src-content/profile/site/articles/articles.adoc').length
+      end
+    end
+  end
+
+  def test_a_private_article_in_the_place_of_the_generated_listing_pages_fails_validation
+    # Given: a private article whose output path lies among the generated listing pages
+    with_private_content([{ id: 'ART-706-list', slug: 'lists/all', status: 'private' }]) do |validator, artifacts, _root|
+      with_public_content([]) do |public_validator|
+        # When: the private content root is validated against the public one
+        validator.validate_collisions_with(artifacts, public_validator)
+
+        # Then: validation fails saying the path is reserved for the generated listing pages
+        assert(validator.errors.any? { |e| e.include?('reserved for the generated listing pages') }, validator.errors.inspect)
       end
     end
   end

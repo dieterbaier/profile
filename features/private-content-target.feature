@@ -112,6 +112,16 @@ Feature: Private content target
     When the private content root is validated against the public one
     Then validation fails naming both sources and the output path
 
+  Scenario: A private article at the path of a public page without metadata fails validation
+    Given a private article at the source path of the public article landing page, which has no metadata
+    When the private content root is validated against the public one
+    Then validation fails naming both sources and the output path
+
+  Scenario: A private article in the place of the generated listing pages fails validation
+    Given a private article whose output path lies among the generated listing pages
+    When the private content root is validated against the public one
+    Then validation fails saying the path is reserved for the generated listing pages
+
   Scenario: Public validation needs no private checkout
     Given a public content root and no private checkout
     When the public content root is validated

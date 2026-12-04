@@ -341,19 +341,68 @@ class ProfileArtifactValidator
       end
     end
 
-    by_output = other_artifacts.each_with_object({}) do |artifact, index|
-      output = other.artifact_output_path(artifact)
-      index[output] = artifact if output
+    # Every page the other root renders, not only those with metadata: the
+    # article landing page, profile pages and other sources without a sidecar
+    # claim an output path just as much (#143 review).
+    ids_by_source = other_artifacts.to_h { |artifact| [other.article_source_path(artifact).expand_path, artifact.metadata['id']] }
+    by_output = {}
+    other.rendered_sources.each do |source|
+      output = other.source_output_path(source)
+      by_output[output] ||= source if output
     end
+
     artifacts.each do |artifact|
       output = artifact_output_path(artifact)
-      counterpart = output && by_output[output]
+      next unless output
+
+      if output.match?(GENERATED_LISTING_OUTPUT)
+        errors << "output path collision: #{labelled(self, article_source_path(artifact))} renders to #{output}, " \
+                  'which is reserved for the generated listing pages'
+        next
+      end
+
+      counterpart = by_output[output]
       next unless counterpart
-      next if counterpart.metadata['id'] == artifact.metadata['id'] # already reported as an id collision
+      next if ids_by_source[counterpart.expand_path] == artifact.metadata['id'] # already reported as an id collision
 
       errors << "output path collision: #{labelled(self, article_source_path(artifact))} and " \
-                "#{labelled(other, other.article_source_path(counterpart))} both render to #{output}"
+                "#{labelled(other, counterpart)} both render to #{output}"
     end
+  end
+
+  # The listing generator writes these pages at build time, so they need not be
+  # in the checkout when the collision is checked. Their place is reserved.
+  GENERATED_LISTING_OUTPUT = %r{(\A|/)articles/lists/[^/]+\.html\z}.freeze
+
+  # The AsciiDoc sources a site build of this root renders as pages: everything
+  # under the site source roots except generated includes, editor configuration,
+  # and fragments in an article's own asset directory.
+  def rendered_sources
+    SITE_SOURCE_ROOTS.flat_map do |name|
+      dir = profile_dir.join(name)
+      next [] unless dir.directory?
+
+      Pathname.glob(dir.join('**', '*.adoc')).reject do |path|
+        relative_path = path.relative_path_from(dir).to_s
+        parts = relative_path.split('/')
+        parts.include?('generated') || path.basename.to_s == '.asciidoctorconfig.adoc' ||
+          parts[0...-1].any? { |part| part =~ ARTIFACT_ID_PATTERN }
+      end
+    end.sort
+  end
+
+  # The output path of a source below a site source root, relative to the
+  # rendered target.
+  def source_output_path(path)
+    relative = path.relative_path_from(profile_dir).to_s
+    return nil if relative.start_with?('..')
+
+    source_root = SITE_SOURCE_ROOTS.find { |name| relative.start_with?("#{name}/") }
+    return nil if source_root.nil?
+
+    relative.delete_prefix("#{source_root}/").sub(/\.adoc\z/, '.html')
+  rescue ArgumentError
+    nil
   end
 
   # The two trees mirror each other, so a path relative to its root is the same
@@ -654,15 +703,7 @@ class ProfileArtifactValidator
     path = article_source_path(artifact)
     return nil unless path.to_s.end_with?('.adoc')
 
-    relative = path.relative_path_from(profile_dir).to_s
-    return nil if relative.start_with?('..')
-
-    source_root = SITE_SOURCE_ROOTS.find { |name| relative.start_with?("#{name}/") }
-    return nil if source_root.nil?
-
-    relative.delete_prefix("#{source_root}/").sub(/\.adoc\z/, '.html')
-  rescue ArgumentError
-    nil
+    source_output_path(path)
   end
 
   # Writes one provenance note per article next to it, empty for originals.
