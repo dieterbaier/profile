@@ -101,3 +101,28 @@ Feature: Private content target
     Given a private checkout whose content cannot be resolved
     When the private target is built
     Then the build stops naming the content it could not resolve
+
+  Scenario: A private artifact whose id exists in the public tree fails validation
+    Given a private article and a public article with the same id
+    When the private content root is validated against the public one
+    Then validation fails naming both paths and the id
+
+  Scenario: A private article whose output path collides with a public one fails validation
+    Given a private article and a public article with different ids at the same source path
+    When the private content root is validated against the public one
+    Then validation fails naming both sources and the output path
+
+  Scenario: A private article at the path of a public page without metadata fails validation
+    Given a private article at the source path of the public article landing page, which has no metadata
+    When the private content root is validated against the public one
+    Then validation fails naming both sources and the output path
+
+  Scenario: A private article in the place of the generated listing pages fails validation
+    Given a private article whose output path lies among the generated listing pages
+    When the private content root is validated against the public one
+    Then validation fails saying the path is reserved for the generated listing pages
+
+  Scenario: Public validation needs no private checkout
+    Given a public content root and no private checkout
+    When the public content root is validated
+    Then no collision is reported and validation does not look for a private tree

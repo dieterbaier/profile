@@ -326,6 +326,91 @@ class ProfileArtifactValidator
     end
   end
 
+  # Collisions between this content root and another one, reported as errors on
+  # this validator. Used by the private validation against the public root, so a
+  # draft that reuses a public id or output path stops the private build rather
+  # than surfacing during a promotion. Issue #94. `other` is a validator for the
+  # other root; it is only scanned, never validated or reported.
+  def validate_collisions_with(artifacts, other)
+    other_artifacts = other.scan_artifacts
+    by_id = other_artifacts.group_by { |artifact| artifact.metadata['id'] }
+    artifacts.each do |artifact|
+      (by_id[artifact.metadata['id']] || []).each do |counterpart|
+        errors << "id collision: #{labelled(self, artifact.path)} and #{labelled(other, counterpart.path)} " \
+                  "both declare #{artifact.metadata['id']}"
+      end
+    end
+
+    # Every page the other root renders, not only those with metadata: the
+    # article landing page, profile pages and other sources without a sidecar
+    # claim an output path just as much (#143 review).
+    ids_by_source = other_artifacts.to_h { |artifact| [other.article_source_path(artifact).expand_path, artifact.metadata['id']] }
+    by_output = {}
+    other.rendered_sources.each do |source|
+      output = other.source_output_path(source)
+      by_output[output] ||= source if output
+    end
+
+    artifacts.each do |artifact|
+      output = artifact_output_path(artifact)
+      next unless output
+
+      if output.match?(GENERATED_LISTING_OUTPUT)
+        errors << "output path collision: #{labelled(self, article_source_path(artifact))} renders to #{output}, " \
+                  'which is reserved for the generated listing pages'
+        next
+      end
+
+      counterpart = by_output[output]
+      next unless counterpart
+      next if ids_by_source[counterpart.expand_path] == artifact.metadata['id'] # already reported as an id collision
+
+      errors << "output path collision: #{labelled(self, article_source_path(artifact))} and " \
+                "#{labelled(other, counterpart)} both render to #{output}"
+    end
+  end
+
+  # The listing generator writes these pages at build time, so they need not be
+  # in the checkout when the collision is checked. Their place is reserved.
+  GENERATED_LISTING_OUTPUT = %r{(\A|/)articles/lists/[^/]+\.html\z}.freeze
+
+  # The AsciiDoc sources a site build of this root renders as pages: everything
+  # under the site source roots except generated includes, editor configuration,
+  # and fragments in an article's own asset directory.
+  def rendered_sources
+    SITE_SOURCE_ROOTS.flat_map do |name|
+      dir = profile_dir.join(name)
+      next [] unless dir.directory?
+
+      Pathname.glob(dir.join('**', '*.adoc')).reject do |path|
+        relative_path = path.relative_path_from(dir).to_s
+        parts = relative_path.split('/')
+        parts.include?('generated') || path.basename.to_s == '.asciidoctorconfig.adoc' ||
+          parts[0...-1].any? { |part| part =~ ARTIFACT_ID_PATTERN }
+      end
+    end.sort
+  end
+
+  # The output path of a source below a site source root, relative to the
+  # rendered target.
+  def source_output_path(path)
+    relative = path.relative_path_from(profile_dir).to_s
+    return nil if relative.start_with?('..')
+
+    source_root = SITE_SOURCE_ROOTS.find { |name| relative.start_with?("#{name}/") }
+    return nil if source_root.nil?
+
+    relative.delete_prefix("#{source_root}/").sub(/\.adoc\z/, '.html')
+  rescue ArgumentError
+    nil
+  end
+
+  # The two trees mirror each other, so a path relative to its root is the same
+  # string on both sides. The root's directory name says which side it is.
+  def labelled(validator, path)
+    "#{validator.root.basename}/#{validator.relative(path)}"
+  end
+
   # Where a rendered target keeps the output of a given source tree.
   RENDER_ROOTS = [
     { source_dir: 'src-content/profile/site', output_dir: 'build/site', extension: '.html' }
@@ -618,15 +703,7 @@ class ProfileArtifactValidator
     path = article_source_path(artifact)
     return nil unless path.to_s.end_with?('.adoc')
 
-    relative = path.relative_path_from(profile_dir).to_s
-    return nil if relative.start_with?('..')
-
-    source_root = SITE_SOURCE_ROOTS.find { |name| relative.start_with?("#{name}/") }
-    return nil if source_root.nil?
-
-    relative.delete_prefix("#{source_root}/").sub(/\.adoc\z/, '.html')
-  rescue ArgumentError
-    nil
+    source_output_path(path)
   end
 
   # Writes one provenance note per article next to it, empty for originals.
@@ -2101,6 +2178,8 @@ class ProfileArtifactValidator
   def relative(path)
     relative_to(path, root)
   end
+  # The collision report names a counterpart in another root by that root.
+  public :relative
 
   # Paths are reported relative to the tree they belong to. A rendered target may
   # live under a different root than the content that produced it, so the base is
@@ -2147,6 +2226,9 @@ if $PROGRAM_NAME == __FILE__
     parser.on('--target NAME') { |value| options[:target] = value }
     # Where the rendered target lives, when that is not the content root.
     parser.on('--output-root PATH') { |value| options[:output_root] = Pathname.new(value) }
+    # Another content root this one must not collide with: the private
+    # validation names the public root here. Issue #94.
+    parser.on('--compare-root PATH') { |value| options[:compare_root] = Pathname.new(value) }
   end.parse!
 
   root = options[:root]
@@ -2219,6 +2301,11 @@ if $PROGRAM_NAME == __FILE__
   end
 
   artifacts = validator.validate
+  if options[:compare_root]
+    compare_root = options[:compare_root].expand_path
+    other = ProfileArtifactValidator.new(root: compare_root, profile_dir: compare_root.join('src-content/profile'))
+    validator.validate_collisions_with(artifacts, other)
+  end
   validator.report(artifacts)
   exit(1) unless validator.errors.empty?
 
