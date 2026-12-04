@@ -128,12 +128,23 @@ repository, not here, because naming them here would publish them.
 ```
 
 Articles that link to each other are named together. The checks build the
-cleaned candidate in memory and verify that no private material remains, that
-it collides with no public `id`, path, or output path, that it validates
-against this repository's metamodel, that every include, image, and xref
-resolves here, and that it lands as `status: preview` outside `build/site`.
+cleaned candidate in memory and verify that it collides with no public `id`,
+path, or output path, that it validates against this repository's metamodel,
+and that it lands as `status: preview` outside `build/site`. Two of them are
+narrower than they sound:
+
+* **Private material.** The script removes the comment blocks and then scans
+  the source, the sidecar, and every text asset for a fixed set of markers — a
+  leftover block delimiter, `TODO(`, a path into `src-content/notes/` — and for
+  the terms in `promotion-private-terms.txt`. It does not recognise a private
+  remark that is none of these.
+* **References.** Every non-optional `include::`, every local `image:`, and
+  every `xref:` must resolve in this repository. Includes marked `optional`
+  and images with a remote URL (`https://…`) are not checked.
+
 One check stays manual: reading the cleaned text against every source whose
-rights are not yours.
+rights are not yours. No command decides whether a paraphrase follows a
+protected text too closely.
 
 **2. Promote.** The same checks, then the move:
 
@@ -148,7 +159,11 @@ private checkout, it secures the comment blocks and a SHA-256 digest of every
 moved file in `src-content/notes/promoted/<id>.adoc` and removes the article.
 Nothing is committed or pushed: review the staged changes in both checkouts and
 commit the public side first. A run that stopped part-way is finished by
-running the same command again.
+running the same command again — with one exception: if it stopped after
+writing the public files but before staging them, the next run refuses, because
+the private side is not touched on the strength of untracked files. Review the
+written files and stage them (`git add`) or remove them, then run the same
+command again.
 
 **3. Publish.** Setting `status: published` in the article's metadata here is a
 separate, deliberate change and the author's decision. No script does it. Only

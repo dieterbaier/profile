@@ -22,12 +22,12 @@ relations:
 - type: depends_on
   target: ADR-008-private-to-public-article-lifecycle
   status: proposed
-  rationale: "The runtime scenarios depend on the proposed article lifecycle decision."
+  rationale: "The runtime scenarios depend on the article lifecycle decision."
   reviewed: false
 - type: depends_on
   target: ADR-009-private-repository-integration
   status: proposed
-  rationale: "The runtime scenarios depend on the proposed private repository integration decision."
+  rationale: "The runtime scenarios depend on the private repository integration decision."
   reviewed: false
 metadata_version: '1.0'
 ---
