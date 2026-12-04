@@ -88,15 +88,18 @@ enthält nur noch die vollständigen Wendungen aus den Notizen (`962b52d`).
 
 Die nächsten Schritte, in dieser Reihenfolge:
 
-. `./gradlew buildSitePrivate` und die drei Artikel in `build/site-private` lesen,
-  dazu der manuelle Abgleich mit dem Manuskript. Das muss *vor* der Promotion
-  geschehen: Ein Preview-Target gibt es noch nicht (#78), und `buildSitePrivate`
-  rendert nach der Promotion nichts mehr davon.
-. Auf einem eigenen Branch `./gradlew promoteArticles -PpromoteArticles=…`, beide
-  Seiten ansehen, öffentlich zuerst als PR. Der Merge deployt die Site, die
-  Artikel bleiben als `preview` draußen. Das ist der erste echte Beleg für die
+. Auf einem eigenen Branch `./gradlew promoteArticles -PpromoteArticles=…`,
+  beide Seiten ansehen, die öffentliche zuerst als PR. Der Merge deployt die Site,
+  die Artikel bleiben als `preview` draußen. Das ist der erste echte Beleg für die
   Grenze. Danach die private Seite committen.
-. `status: published` für alle drei in einem zweiten PR.
+. Nach diesem Merge einen neuen Branch von `main` anlegen und `status: published`
+  für alle drei setzen.
+. Lokal `./gradlew buildSite` und die Seite in `build/site` lesen. Sie ist
+  vollständig, weil `buildSite` von `generateProfileArtifacts` abhängt: Navigation,
+  Serienlinks, Tags. `buildSitePrivate` hat diese Teile nicht, weil die
+  Generatoren nicht gegen den privaten Baum laufen. Für den reinen Text vorher
+  reicht es trotzdem, ebenso für den manuellen Abgleich mit dem Manuskript.
+. Wenn die Seite passt, pushen und PR. Erst dieser Merge bringt die Serie live.
 
 `build/site` enthält nur Artikel mit
 `status: published`, fail-closed, mit zwei Checks dahinter
