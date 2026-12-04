@@ -67,3 +67,13 @@ Feature: Article promotion
     Given a batch of an already promoted article and a fresh one
     When it is promoted
     Then the fresh article is moved and the promoted one is reported as skipped
+
+  Scenario: A private file at a public path is not removed without a secured promotion state
+    Given a public article copy that is not staged, a private asset at one of its paths, and no residual note
+    When the article is promoted
+    Then it is refused and both checkouts stay unchanged
+
+  Scenario: A resumed run removes only what the staged residual note lists
+    Given a promoted article whose staged residual note lists its files, and an unrelated private file in its asset directory
+    When it is promoted again after the sidecar was restored
+    Then the sidecar is removed and the unrelated file stays

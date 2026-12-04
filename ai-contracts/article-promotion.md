@@ -68,7 +68,7 @@ Articles that link to each other are promoted together, in one run.
 |---|---|
 | `no-second-implementation` | ADR-009: the private repository holds content only. `checkPrivateCheckout`, which the Gradle task depends on. |
 | `private-only-material` | Comment blocks are removed; afterwards no delimiter, no `TODO(`, no path into `src-content/notes/`, and no term from `promotion-private-terms.txt` may remain in the source, the sidecar, or any text asset of the article. An unclosed comment block fails, because it cannot be cleaned unambiguously, and so does an asset in a format promotion does not carry. |
-| `targets-free` | Asked of the unchanged public checkout, before anything is placed in the temporary copy: no candidate reuses a public `id` or writes over an existing public path, and no two candidates of one batch share an `id` or a path. Writing the copy first would hide exactly these cases. When it fails, the tree checks below are skipped. |
+| `targets-free` | Asked of the unchanged public checkout, before anything is placed in the temporary copy: no candidate reuses a public `id`, writes over an existing public path, or renders to the output path of a page the public build renders; no candidate renders among the generated listing pages (`articles/lists/*.html`), which are reserved even before they are generated, by the same rule the private validation uses; and no two candidates of one batch share an `id`, a path, or an output path. Writing the copy first would hide exactly these cases. When it fails, the tree checks below are skipped. |
 | `contract` | The cleaned article, placed next to the public content, validates against this repository's metamodel: accepted `metadata_version`, no `id` the public repository already uses, relations that resolve here. |
 | `references-resolve` | Every non-optional `include::`, every `image:` and every `xref:` resolves inside this repository, not only inside the private one. |
 | `status-preview-not-public` | After the move the article has `status: preview` and is excluded from `build/site`. |
@@ -90,7 +90,7 @@ The saga from ADR-009, in this order:
 2. **Write public.** The cleaned sources, sidecars with `status: preview` and
    asset directories are written here and staged. From now on this repository
    leads.
-3. **Remove private.** First the comment blocks are written to
+3. **Remove private.** First the comment blocks, and the list of moved files, are written to
    `src-content/notes/promoted/<id>.adoc` in the private checkout, each with
    the line and heading it stood under, and that note is staged. Only then are
    the articles removed there and the removal staged. The private-only material
@@ -102,7 +102,7 @@ A run that stops after any step is finished by running the same command again:
 |---|---|
 | writing the public files, before staging them | refused: the copy is neither staged nor committed. Stage it (`git add`) or remove it, then run again. The private side is not touched on the strength of untracked files. |
 | staging the public files, or staging the residual note | recognized as interrupted; only the private side is finished |
-| removing the private files | already complete; files of the article still left privately are removed |
+| removing the private files | already complete; a file the staged residual note lists and that is privately present again is removed, nothing else |
 
 In a batch, an article that is already promoted is reported and skipped; it
 does not block the others.
@@ -118,6 +118,8 @@ tells them apart by content, not by `id`:
 | Interrupted promotion | The public files equal the cleaned candidate and are staged or committed | Finish the private side; write nothing here again |
 | Real collision | The public `id` belongs to different content | Refuse; nothing changes; the public artifact is named |
 | Already promoted | The `id` is here and no longer private | Skip it; refuse when every named article is |
+| Leftover private files | The `id` is here, the private source is gone, the public copy is staged or committed, and the staged residual note lists files still present privately | Remove exactly those files |
+| Unsecured | The `id` is here, the private source is gone, and private files lie at its paths without that secured state | Refuse; nothing is removed, they may be unrelated |
 
 A promotion is not undone by running it backwards. An article promoted by
 mistake is removed from this repository like any other public content.

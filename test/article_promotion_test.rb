@@ -291,4 +291,45 @@ class ArticlePromotionTest < Minitest::Test
       refute private_root.join("#{DIR}/k.adoc").exist?
     end
   end
+
+  def test_a_private_file_at_a_public_path_is_not_removed_without_a_secured_promotion_state
+    # Given: a public article copy that is not staged, a private asset at one of its paths, and no residual note
+    with_repos({ "#{DIR}/ART-612-l/picture.webp" => 'private picture' }) do |private_root, public_root|
+      article_files('ART-612-l', 'l', "Public.\n", status: 'preview').each do |path, content|
+        public_root.join(path).dirname.mkpath
+        public_root.join(path).write(content)
+      end
+      before = [status(private_root), status(public_root)]
+
+      # When: the article is promoted
+      ok, out = promote(private_root, public_root, ['ART-612-l'])
+
+      # Then: it is refused and both checkouts stay unchanged
+      refute ok
+      assert_includes out, 'REFUSED: ART-612-l is public'
+      assert_equal 'private picture', private_root.join("#{DIR}/ART-612-l/picture.webp").read
+      assert_equal before, [status(private_root), status(public_root)]
+    end
+  end
+
+  def test_a_resumed_run_removes_only_what_the_staged_residual_note_lists
+    # Given: a promoted article whose staged residual note lists its files, and an unrelated private file in its asset directory
+    with_repos(article_files('ART-613-m', 'm', "Text.\n")) do |private_root, public_root|
+      promote(private_root, public_root, ['ART-613-m'])
+      note = private_root.join('src-content/notes/promoted/ART-613-m.adoc').read
+      assert_includes note, "* `#{DIR}/m.profile.yaml`"
+      sh(private_root, 'checkout', 'HEAD', '--', "#{DIR}/m.profile.yaml")
+      unrelated = private_root.join("#{DIR}/ART-613-m/other.webp")
+      unrelated.dirname.mkpath
+      unrelated.write("unrelated")
+
+      # When: it is promoted again after the sidecar was restored
+      ok, out = promote(private_root, public_root, ['ART-613-m'])
+
+      # Then: the sidecar is removed and the unrelated file stays
+      assert ok, out
+      refute private_root.join("#{DIR}/m.profile.yaml").exist?
+      assert_equal 'unrelated', unrelated.read
+    end
+  end
 end

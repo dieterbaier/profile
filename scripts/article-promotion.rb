@@ -289,8 +289,35 @@ module ArticlePromotion
       ids = owners.map(&:last).uniq
       details << "#{path} is written by #{ids.join(' and ')} in this batch" if ids.length > 1
     end
+    details.concat(output_collisions(public_root, candidates))
 
     result('targets-free', details.uniq, 'ids and paths checked against the unchanged public checkout and the batch')
+  end
+
+  # The output path is checked with the rule the private validation uses
+  # (validate-profile-metamodel.rb, #143): against every page the public build
+  # renders, and against the generated listing pages, which need not exist in
+  # the checkout yet.
+  def output_collisions(public_root, candidates)
+    validator = ProfileArtifactValidator.new(root: public_root, profile_dir: public_root.join('src-content', 'profile'))
+    rendered = validator.rendered_sources.to_h do |source|
+      [validator.source_output_path(source), source.relative_path_from(public_root).to_s]
+    end
+    details = []
+    outputs = candidates.map { |c| [c, validator.source_output_path(public_root.join(c.source_path))] }
+    outputs.each do |candidate, output|
+      next unless output
+
+      if output.match?(ProfileArtifactValidator::GENERATED_LISTING_OUTPUT)
+        details << "#{candidate.source_path} renders to #{output}, which is reserved for the generated listing pages"
+      elsif (page = rendered[output]) && page != candidate.source_path
+        details << "#{candidate.source_path} renders to #{output}, as #{page} in this repository does"
+      end
+    end
+    outputs.select(&:last).group_by(&:last).each do |output, group|
+      details << "#{output} is rendered by #{group.map { |c, _| c.id }.join(' and ')} in this batch" if group.length > 1
+    end
+    details
   end
 
   def public_artifacts_by_id(public_root)
@@ -524,8 +551,12 @@ module ArticlePromotion
   #   unrecorded  — public copy equals the candidate but is neither staged nor
   #                 committed; refuse until the author records it.
   #   collision   — public holds the id for something else; refuse.
-  #   remnant     — public holds it, the private source is gone, but files of
-  #                 the article are still in the private checkout; remove them.
+  #   remnant     — public holds it and has it staged or committed, the
+  #                 private source is gone, and the staged residual note lists
+  #                 files still in the private checkout; remove those only.
+  #   unsecured   — public holds it, the private source is gone, and files at
+  #                 its paths are privately present without that secured
+  #                 state; refuse, they may be unrelated.
   #   completed   — public holds it and nothing of it is private; skip.
   #   missing     — in neither repository.
   State = Struct.new(:id, :kind, :candidate, :public_path, :remnants, keyword_init: true)
@@ -551,8 +582,20 @@ module ArticlePromotion
       next State.new(id: id, kind: :missing) unless counterpart
 
       public_path = counterpart.path.relative_path_from(public_root).to_s
-      remnants = public_files_of(counterpart, public_root).select { |path| private_root.join(path).exist? }
-      State.new(id: id, kind: remnants.empty? ? :completed : :remnant, public_path: public_path, remnants: remnants)
+      moved = recorded_moved_paths(private_root, id)
+      if moved.nil?
+        # No secured promotion state: anything privately at a public path of
+        # this article may be unrelated. It is never removed.
+        clashes = public_files_of(counterpart, public_root).select { |path| private_root.join(path).exist? }
+        next State.new(id: id, kind: clashes.empty? ? :completed : :unsecured, public_path: public_path, remnants: clashes)
+      end
+
+      remnants = moved.select { |path| private_root.join(path).exist? }
+      kind = if remnants.empty? then :completed
+             elsif paths_recorded_in_public?(moved, public_root) then :remnant
+             else :unsecured
+             end
+      State.new(id: id, kind: kind, public_path: public_path, remnants: remnants)
     end
     candidates.each do |candidate|
       counterpart = published[candidate.id]&.first
@@ -598,7 +641,10 @@ module ArticlePromotion
   # that exists only as untracked files can vanish with a `git clean`, and the
   # private side must not be removed on the strength of it.
   def recorded_in_public?(candidate, public_root)
-    paths = candidate.files.map(&:path)
+    paths_recorded_in_public?(candidate.files.map(&:path), public_root)
+  end
+
+  def paths_recorded_in_public?(paths, public_root)
     tracked = git(public_root, 'ls-files', '--', *paths).lines.map(&:strip)
     return false unless (paths - tracked).empty?
 
@@ -618,13 +664,38 @@ module ArticlePromotion
     status.success? && Pathname.new(out.strip).realpath == Pathname.new(root).realpath
   end
 
+  MOVED_HEADING = '== Moved to the public repository'
+
+  def moved_paths(candidate)
+    (candidate.files.map(&:path) + [candidate.sidecar_path]).uniq
+  end
+
+  # The moved files a staged residual note records, or nil when the note is
+  # missing, not recorded in Git, or has no list. Only such a note may decide
+  # what a resumed run removes from the private checkout.
+  def recorded_moved_paths(private_root, id)
+    residual = Pathname.new(RESIDUAL_DIR).join("#{id}.adoc").to_s
+    return nil unless private_root.join(residual).file?
+    return nil if git(private_root, 'ls-files', '--', residual).strip.empty?
+
+    _, status = Open3.capture2e('git', '-C', private_root.to_s, 'diff', '--quiet', '--', residual)
+    return nil unless status.success?
+
+    lines = private_root.join(residual).read(encoding: 'UTF-8').lines.map(&:chomp)
+    start = lines.index(MOVED_HEADING)
+    return nil unless start
+
+    lines[(start + 1)..].take_while { |line| !line.start_with?('== ') }
+                        .filter_map { |line| line[/\A\* `([^`]+)`\z/, 1] }
+  end
+
   def residual_text(candidate, public_root_name, date)
     lines = ["= Private-only material of #{candidate.id}", '',
              "Promoted on #{date} to `#{public_root_name}` as `#{candidate.source_path}` with status `#{PROMOTED_STATUS}`.",
              'The comment blocks below were removed from the article during promotion, as',
              '`ai-contracts/article-promotion.md` in the public repository defines. They stay here.', '']
     candidate.removed_blocks.each do |block|
-      lines << "== Line #{block.line}#{block.heading ? ", under `#{block.heading.delete('`')}`" : ''}"
+      lines << "== #{block.file ? "`#{block.file}`, line" : 'Line'} #{block.line}#{block.heading ? ", under `#{block.heading.delete('`')}`" : ''}"
       lines << ''
       lines << block.delimiter
       lines << block.text.chomp
@@ -632,6 +703,10 @@ module ArticlePromotion
       lines << ''
     end
     lines << 'No comment blocks were removed.' << '' if candidate.removed_blocks.empty?
+    lines << MOVED_HEADING << ''
+    lines << 'Promotion removes exactly these files from this checkout, and a resumed run only these:' << ''
+    moved_paths(candidate).each { |path| lines << "* `#{path}`" }
+    lines << ''
     lines.join("\n")
   end
 
@@ -682,12 +757,15 @@ module ArticlePromotion
     end
 
     states = classify(private_root, public_root, ids)
-    refusals = states.select { |state| %i[collision unrecorded missing].include?(state.kind) }
+    refusals = states.select { |state| %i[collision unrecorded unsecured missing].include?(state.kind) }
     unless refusals.empty?
       refusals.each do |state|
         io.puts case state.kind
                 when :collision then "REFUSED: #{state.id} is held by #{state.public_path} in the public repository, " \
                                      'which is not this article.'
+                when :unsecured then "REFUSED: #{state.id} is public, but #{state.remnants.join(', ')} " \
+                                     'is still in the private checkout without a staged residual note listing it, or the public ' \
+                                     'copy is not staged or committed. Nothing is removed on that basis; check by hand.'
                 when :unrecorded then "REFUSED: #{state.id} is in the public checkout but neither staged nor committed. " \
                                       'Stage it there (git add) and run again, or remove it.'
                 else "REFUSED: #{state.id} exists in neither repository."
@@ -734,9 +812,7 @@ module ArticlePromotion
       git(private_root, 'add', '--', residual)
       step(:residual_staged, stop_after)
 
-      moved = candidate.files.map(&:path)
-      moved << candidate.sidecar_path unless moved.include?(candidate.sidecar_path)
-      remove_private(private_root, moved)
+      remove_private(private_root, moved_paths(candidate))
       asset_dir = private_root.join(candidate.source_path).dirname.join(candidate.id)
       FileUtils.rm_rf(asset_dir) if asset_dir.directory? && asset_dir.children.empty?
       step(:private_removed, stop_after)
