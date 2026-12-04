@@ -29,6 +29,7 @@ require 'set'
 require 'tmpdir'
 require 'yaml'
 require 'date'
+require 'open3'
 
 require_relative 'validate-profile-metamodel'
 
@@ -58,7 +59,7 @@ module ArticlePromotion
 
   # A removed comment block, kept so the promotion can leave it behind with a
   # pointer to where it stood.
-  RemovedBlock = Struct.new(:line, :heading, :text, keyword_init: true)
+  RemovedBlock = Struct.new(:line, :heading, :text, :delimiter, keyword_init: true)
 
   # One file of the candidate: where it goes, relative to the repository root,
   # and what it will contain. `binary` files are copied byte for byte.
@@ -112,7 +113,8 @@ module ArticlePromotion
       stripped = line.chomp
       if open_delimiter
         if stripped.rstrip == open_delimiter
-          removed << RemovedBlock.new(line: block_start, heading: heading, text: block_lines.join)
+          removed << RemovedBlock.new(line: block_start, heading: heading, text: block_lines.join,
+                                      delimiter: open_delimiter)
           open_delimiter = nil
           block_lines = []
           # A removed block leaves the blank lines around it; keep one.
@@ -422,20 +424,185 @@ module ArticlePromotion
     io.puts '  MANUAL'
     MANUAL_STEPS.each { |step| io.puts "           - #{step}" }
   end
+
+  # --- promotion (issue #85) ---------------------------------------------
+  #
+  # The saga from ADR-009: validate, write public, remove private. The public
+  # repository leads from its first write. Nothing is committed or pushed; both
+  # checkouts are left with staged changes for the author to review.
+
+  # Where the private-only material of a promoted article stays behind.
+  RESIDUAL_DIR = 'src-content/notes/promoted'
+
+  # What a public `id` means for the article being promoted. ADR-009 and #85:
+  #   fresh       — not public yet; check, then move.
+  #   interrupted — public copy equals the candidate; finish the private side.
+  #   collision   — public holds the id for something else; refuse.
+  #   completed   — public holds it and the private side is gone; refuse.
+  #   missing     — in neither repository.
+  State = Struct.new(:id, :kind, :candidate, :public_path, keyword_init: true)
+
+  def public_artifacts(public_root)
+    root = Pathname.new(public_root).expand_path
+    ProfileArtifactValidator.new(root: root, profile_dir: root.join('src-content', 'profile')).scan_artifacts
+  end
+
+  def classify(private_root, public_root, ids)
+    public_root = Pathname.new(public_root).expand_path
+    candidates, missing = candidates_for(private_root, ids)
+    published = public_artifacts(public_root).group_by { |artifact| artifact.metadata['id'] }
+
+    states = missing.map do |id|
+      counterpart = published[id]&.first
+      State.new(id: id, kind: counterpart ? :completed : :missing, candidate: nil,
+                public_path: counterpart && counterpart.path.relative_path_from(public_root).to_s)
+    end
+    candidates.each do |candidate|
+      counterpart = published[candidate.id]&.first
+      kind = if counterpart.nil? then :fresh
+             elsif matches_public?(candidate, public_root) then :interrupted
+             else :collision
+             end
+      states << State.new(id: candidate.id, kind: kind, candidate: candidate,
+                          public_path: counterpart && counterpart.path.relative_path_from(public_root).to_s)
+    end
+    states.sort_by { |state| ids.index(state.id) || ids.length }
+  end
+
+  # The interrupted saga is recognized by content, not by id: two articles can
+  # share an id through a copy-paste, and trusting the id would overwrite public
+  # content with private content.
+  def matches_public?(candidate, public_root)
+    candidate.files.all? do |file|
+      target = Pathname.new(public_root).join(file.path)
+      next false unless target.file?
+
+      file.binary ? FileUtils.compare_file(file.origin, target) : target.read(encoding: 'UTF-8') == file.content
+    end
+  end
+
+  def git(root, *args)
+    out, status = Open3.capture2e('git', '-C', root.to_s, *args)
+    raise "git #{args.join(' ')} failed in #{root}: #{out}" unless status.success?
+
+    out
+  end
+
+  def git_checkout?(root)
+    out, status = Open3.capture2e('git', '-C', root.to_s, 'rev-parse', '--show-toplevel')
+    status.success? && Pathname.new(out.strip).realpath == Pathname.new(root).realpath
+  end
+
+  def residual_text(candidate, public_root_name, date)
+    lines = ["= Private-only material of #{candidate.id}", '',
+             "Promoted on #{date} to `#{public_root_name}` as `#{candidate.source_path}` with status `#{PROMOTED_STATUS}`.",
+             'The comment blocks below were removed from the article during promotion, as',
+             '`ai-contracts/article-promotion.md` in the public repository defines. They stay here.', '']
+    candidate.removed_blocks.each do |block|
+      lines << "== Line #{block.line}#{block.heading ? ", under `#{block.heading.delete('`')}`" : ''}"
+      lines << ''
+      lines << block.delimiter
+      lines << block.text.chomp
+      lines << block.delimiter
+      lines << ''
+    end
+    lines << 'No comment blocks were removed.' << '' if candidate.removed_blocks.empty?
+    lines.join("\n")
+  end
+
+  # Returns true when the promotion was carried out (or finished), false when it
+  # was refused. A refusal changes nothing in either repository.
+  def promote(private_root, public_root, ids, io: $stdout, date: Date.today.iso8601)
+    private_root = Pathname.new(private_root).expand_path
+    public_root = Pathname.new(public_root).expand_path
+
+    unless private_root.directory?
+      io.puts "REFUSED: the private checkout was not found at #{private_root}. Nothing changed."
+      return false
+    end
+    [private_root, public_root].each do |root|
+      next if git_checkout?(root)
+
+      io.puts "REFUSED: #{root} is not the top of a Git checkout. Nothing changed."
+      return false
+    end
+
+    states = classify(private_root, public_root, ids)
+    refusals = states.reject { |state| %i[fresh interrupted].include?(state.kind) }
+    unless refusals.empty?
+      refusals.each do |state|
+        io.puts case state.kind
+                when :completed then "REFUSED: #{state.id} is already promoted (#{state.public_path}). Nothing to do."
+                when :collision then "REFUSED: #{state.id} is held by #{state.public_path} in the public repository, " \
+                                     'which is not this article. Nothing changed in either repository.'
+                else "REFUSED: #{state.id} exists in neither repository."
+                end
+      end
+      io.puts 'Nothing changed in either repository.'
+      return false
+    end
+
+    fresh = states.select { |state| state.kind == :fresh }
+    unless fresh.empty?
+      results, candidates = run_checks(private_root, public_root, fresh.map(&:id))
+      report(results, candidates, io: io)
+      if results.any?(&:failed?)
+        io.puts "REFUSED: #{results.select(&:failed?).map(&:name).join(', ')} failed. Nothing changed in either repository."
+        return false
+      end
+
+      # 1. Write public. From here on the public repository leads.
+      write_candidates(public_root, fresh.map(&:candidate))
+      git(public_root, 'add', '--', *fresh.flat_map { |state| state.candidate.files.map(&:path) })
+    end
+    states.select { |state| state.kind == :interrupted }.each do |state|
+      io.puts "RESUMED: #{state.id} is already in the public repository; finishing the private side only."
+    end
+
+    # 2. Remove private, leaving the private-only material behind.
+    states.each do |state|
+      candidate = state.candidate
+      residual = Pathname.new(RESIDUAL_DIR).join("#{candidate.id}.adoc").to_s
+      FileUtils.mkdir_p(private_root.join(residual).dirname)
+      private_root.join(residual).write(residual_text(candidate, 'dieterbaier/profile', date), encoding: 'UTF-8')
+
+      moved = candidate.files.map(&:path)
+      moved << candidate.sidecar_path unless moved.include?(candidate.sidecar_path)
+      tracked = git(private_root, 'ls-files', '--', *moved).lines.map(&:strip)
+      git(private_root, 'rm', '-q', '--', *tracked) unless tracked.empty?
+      (moved - tracked).each { |path| FileUtils.rm_f(private_root.join(path)) }
+      asset_dir = private_root.join(candidate.source_path).dirname.join(candidate.id)
+      FileUtils.rm_rf(asset_dir) if asset_dir.directory? && asset_dir.children.empty?
+      git(private_root, 'add', '--', residual)
+
+      io.puts "PROMOTED: #{candidate.id} -> #{candidate.source_path} (status #{PROMOTED_STATUS}); " \
+              "#{candidate.removed_blocks.length} comment block(s) kept in #{residual}"
+    end
+
+    io.puts 'Nothing was committed or pushed. Review the staged changes in both checkouts:'
+    io.puts "  git -C #{public_root} diff --cached --stat"
+    io.puts "  git -C #{private_root} diff --cached --stat"
+    io.puts 'Commit and push the public side first: it leads.'
+    true
+  end
 end
 
 if $PROGRAM_NAME == __FILE__
   options = { private_root: nil, public_root: Pathname.new(__dir__).join('..').expand_path }
   parser = OptionParser.new do |opts|
-    opts.banner = 'Usage: article-promotion.rb check --private-root DIR ARTICLE_ID...'
+    opts.banner = 'Usage: article-promotion.rb check|promote --private-root DIR ARTICLE_ID...'
     opts.on('--private-root DIR') { |value| options[:private_root] = value }
     opts.on('--public-root DIR') { |value| options[:public_root] = Pathname.new(value).expand_path }
   end
   args = parser.parse(ARGV)
   command = args.shift
-  abort(parser.banner) unless command == 'check' && options[:private_root] && !args.empty?
+  abort(parser.banner) unless %w[check promote].include?(command) && options[:private_root] && !args.empty?
 
   ids = args.flat_map { |arg| arg.split(',') }.map(&:strip).reject(&:empty?)
+  if command == 'promote'
+    exit(ArticlePromotion.promote(options[:private_root], options[:public_root], ids) ? 0 : 1)
+  end
+
   results, candidates = ArticlePromotion.run_checks(options[:private_root], options[:public_root], ids)
   ArticlePromotion.report(results, candidates)
   exit(results.any?(&:failed?) ? 1 : 0)

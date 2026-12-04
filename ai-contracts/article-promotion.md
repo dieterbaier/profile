@@ -66,6 +66,42 @@ Articles that link to each other are promoted together, in one run.
 Every check except the manual one exits non-zero on failure. Nothing is moved
 while one of them fails.
 
+## Promotion
+
+```sh
+./gradlew promoteArticles -PpromoteArticles=ART-101-first,ART-102-second
+```
+
+The saga from ADR-009, in this order:
+
+1. **Validate.** Every check above runs. A failing check refuses the whole
+   batch, and nothing changes in either repository.
+2. **Write public.** The cleaned sources, sidecars with `status: preview` and
+   asset directories are written here and staged. From now on this repository
+   leads.
+3. **Remove private.** The articles are removed from the private checkout and
+   that removal is staged. Their comment blocks are kept in
+   `src-content/notes/promoted/<id>.adoc` there, each block with the line and
+   heading it stood under.
+
+Nothing is committed or pushed. Review the staged changes in both checkouts,
+then commit and push the public side first.
+
+An `id` that already exists here means one of three things, and the command
+tells them apart by content, not by `id`:
+
+| State | Recognized by | Response |
+|---|---|---|
+| Interrupted promotion | The public files equal the cleaned candidate | Finish the private side; write nothing here again |
+| Real collision | The public `id` belongs to different content | Refuse; nothing changes; the public artifact is named |
+| Already promoted | The `id` is here and no longer private | Refuse as already promoted |
+
+A promotion is not undone by running it backwards. An article promoted by
+mistake is removed from this repository like any other public content.
+
+The next step, `status: published`, is a separate change in this repository and
+the author's decision.
+
 ## Invariants
 
 - The checks write to neither repository. They build the candidate in memory
