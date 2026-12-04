@@ -1300,6 +1300,19 @@ tasks.register('testArticlePromotion') {
     }
 }
 
+tasks.register('testProfileArticleSourceMetadata') {
+    description = 'Runs the article-source metadata behaviour tests.'
+    group = 'verification'
+    inputs.files('scripts/validate-profile-metamodel.rb', 'test/profile_article_source_metadata_test.rb',
+                 'features/article-source-metadata.feature')
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', '-Itest', 'test/profile_article_source_metadata_test.rb'
+        }
+    }
+}
+
 tasks.register('testProfileArticleAssets') {
     description = 'Runs the per-article asset selection behaviour tests.'
     group = 'verification'
