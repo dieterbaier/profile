@@ -89,3 +89,62 @@ Bei derselben Rückfrage fiel auf, dass der Lauf auf `main` nach PR #140 in
 `build-docs` gescheitert war. Maven Central hatte mit `429 Too Many Requests`
 geantwortet, und `deploy-site` war übersprungen worden. Ein Neustart hätte in
 Produktion deployt, deshalb wartete der Lauf auf den nächsten Merge.
+
+=== Die Historie verlor an einem Tag ihre Linearität, und kein Lauf hat es gemeldet
+
+Am Abend sah ich mir `git log --graph` an. Bis #139 lag `main` linear, mit einer
+Ausnahme im Juli (#29). PR #140 bis #144 waren per Merge-Commit integriert worden,
+und die Issue-Branches hatten `origin/main` und einander hineingemergt, weil #85 auf
+#84 und #94 aufbaute. 12 Merge-Commits vom 4. Dezember lagen danach in `main`. Der Skill
+`implement-issue-workflow` verlangt `--rebase` und Merge-Commits nur auf
+ausdrückliche Anweisung. In `diary/working-agreements.adoc` steht schon die Regel,
+den Integrationsabschnitt zu lesen statt aus der Historie zu schließen.
+Plausibel war der Merge, weil GitHub alle drei Verfahren anbot und ein Stapel
+aufeinander aufbauender Branches sich mit Merges leichter aktuell halten lässt.
+
+Diesmal wurde keine weitere Regel geschrieben, sondern die Einstellung geändert:
+Merge-Commits sind für das Repository abgeschaltet, `main` verlangt
+`required_linear_history`, auch für Admins. Squash bleibt erlaubt, weil ich einen
+Feature-Branch vor dem Integrieren zusammenfassen will. #146 und #148 gingen danach
+per Squash hinein.
+
+=== Die Prüfung meldete die Zeile im bereinigten Text, nicht in der Quelle
+
+Der erste echte Lauf von `checkArticlePromotion` gegen die AI-Serie scheiterte an
+einem privaten Begriff, gemeldet in `ai-harness.adoc` in den Zeilen 30, 136 und
+245. In der Quelle standen die Treffer in den Zeilen 30, 202 und 336. Zeile 136 lag
+in einem Kommentarblock, die Meldung zeigte also mitten in private Notizen. Das
+Skript zählte nach dem Entfernen der Kommentarblöcke. Plausibel war es, weil der
+Test für diesen Fall den Begriff vor jeden Block legte; dort fallen beide
+Zählungen zusammen. Der Vertrag versprach Datei und Zeile zum Korrigieren im
+privaten Repository. Seit `e5a601f` (#147, PR #148) trägt jede bereinigte Zeile
+ihre Quellzeile, für Begriffe und für Verweise. Die beiden neuen Tests scheitern am
+vorherigen Stand.
+
+=== Die Begriffsliste fing den Link, den sie schützen sollte
+
+Die drei Treffer waren keine durchgerutschte Notiz. Es waren die öffentlichen Links
+auf den erschienenen IT-SPEKTRUM-Artikel. Ein Eintrag der Liste in `profile-private`
+war Teil seiner Domain. Die Liste entstand am Vormittag aus den Notizen dieser
+einen Serie, bevor die Links im Text standen. Ihr Kopf warnte schon davor, zwei
+andere Wörter allein aufzunehmen. Ein dritter Eintrag war ein gewöhnliches deutsches
+Wort und hätte jeden künftigen Artikel über Verlagsrecht blockiert. Plausibel war
+die Liste, weil jeder Eintrag in den Notizen tatsächlich vorkam; geprüft wird aber
+jeder Artikel, und nicht nur die Notizen. Ich habe die Einträge durch die vollständigen
+Wendungen aus den Notizen ersetzt (`profile-private` `962b52d`). Danach liefen alle
+automatischen Checks für ART-004 bis ART-006 mit PASS.
+
+=== Die README versprach mehr, als die Prüfung tut
+
+PR #146 beschrieb die Promotion in der README. Der erste Stand sagte, die Checks
+stellten sicher, dass kein privates Material bleibt und jeder Verweis auflöst. In
+meinem Review fehlten zwei Einschränkungen: Das Skript sucht nach festen Markern und
+den Begriffen der Liste, und es überspringt optionale Includes und Bilder mit
+externer URL. Außerdem fehlte der Fall, in dem ein erneuter Lauf verweigert, weil
+die öffentlichen Dateien noch nicht gestaged sind. Plausibel war der Text, weil er
+den Zweck des Vertrags wiedergab statt den Code. Der Assistent glich ihn in
+`e82031e` gegen `scripts/article-promotion.rb` ab. Im selben PR stand DOC-06001
+noch auf „promotion automation remain proposed“, obwohl ADR-009 seit #84 und #85
+beides als implementiert führt.
+
+Am Abend ist der Tag geschlossen. Die erste echte Promotion ist nicht gelaufen.

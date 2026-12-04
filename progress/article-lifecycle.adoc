@@ -3,11 +3,10 @@
 Ein Artikel soll entstehen, reviewt und veröffentlicht werden können, ohne dass
 ein Entwurf allein dadurch öffentlich wird, dass er im Repository liegt.
 
-*Status:* in flight. Die Promotion von privat nach öffentlich ist gebaut und
-gemergt. Die AI-Artikelserie wartet als erster Anwendungsfall auf den Merge von
-`profile-private#144` und Dieters Abgleich mit dem IT-SPEKTRUM-Manuskript. Offen
-sind der Preview-Pfad und beide Deployments; sie sind bewusst nach hinten
-gestellt, weil ein Preview lokal gerendert werden kann.
+*Status:* in flight. Die Promotion ist gebaut, gemergt und in der README
+beschrieben. Für die AI-Serie (ART-004 bis ART-006) laufen alle automatischen
+Checks mit PASS. Als Nächstes kommen die erste echte Promotion und danach die
+Umstellung auf `published`. Offen sind der Preview-Pfad und beide Deployments.
 
 == The plan
 
@@ -38,7 +37,10 @@ Privater Pfad:
 * [x] Kollisionen privat/öffentlich sofort als Fehler — #94, PR #143
 * [x] Erste Promotion-Checks — #84, PR #142
 * [x] Promotion-Skript, Saga aus ADR-009 — #85, PR #144
+* [x] Promotion in der README beschrieben — PR #146
+* [x] Befunde nennen die Zeile der privaten Quelle — #147, PR #148
 * [ ] Erste echte Promotion: die AI-Artikelserie (ART-004 bis ART-006)
+* [ ] AI-Serie auf `published` setzen, eigener PR nach der Promotion
 * [ ] Deployment `private.dieterbaier.eu`, mit Basic Auth — #87
 
 Absicherung:
@@ -80,9 +82,21 @@ Checkout, entfernt dann die privaten Dateien und committet nichts. Jeder Schritt
 ist wiederaufnehmbar. Gelöscht wird privat nur, was die gestagte Notiz mit
 unverändertem SHA-256 aufzählt.
 
-Die Probe gegen die echte Serie in Wegwerf-Klonen ist grün: alle Checks PASS,
-24 Kommentarblöcke bleiben privat. Nach Umstellen auf `published` war
-`buildSite` grün.
+Die AI-Serie besteht die Checks im echten Checkout: alle automatischen Checks
+PASS, 24 Kommentarblöcke bleiben privat. Die Begriffsliste in `profile-private`
+enthält nur noch die vollständigen Wendungen aus den Notizen (`962b52d`).
+
+Die nächsten Schritte, in dieser Reihenfolge:
+
+. `./gradlew buildSitePrivate` und die drei Artikel in `build/site-private` lesen,
+  dazu der manuelle Abgleich mit dem Manuskript. Das muss *vor* der Promotion
+  geschehen: Ein Preview-Target gibt es noch nicht (#78), und `buildSitePrivate`
+  rendert nach der Promotion nichts mehr davon.
+. Auf einem eigenen Branch `./gradlew promoteArticles -PpromoteArticles=…`, beide
+  Seiten ansehen, öffentlich zuerst als PR. Der Merge deployt die Site, die
+  Artikel bleiben als `preview` draußen. Das ist der erste echte Beleg für die
+  Grenze. Danach die private Seite committen.
+. `status: published` für alle drei in einem zweiten PR.
 
 `build/site` enthält nur Artikel mit
 `status: published`, fail-closed, mit zwei Checks dahinter
@@ -99,9 +113,8 @@ jeder Seite, kein Canonical, Theme und Includes aus diesem Repository. Der
 Checkout wird über `PROFILE_PRIVATE_DIR` oder den Geschwisterpfad gefunden; fehlt
 er, scheitert nur der Task, der ihn braucht. `./build.sh` mountet ihn ebenfalls.
 
-`dieterbaier/profile-private` trägt auf `issue_7` (PR #144, noch nicht gemergt)
-die zweiteilige AI-Artikelserie plus Serienseite in Version 0.3, alle mit
-`status: private`.
+`dieterbaier/profile-private` trägt auf `main` die zweiteilige AI-Artikelserie
+plus Serienseite (PR #144, gemergt), alle mit `status: private`.
 
 Geschrieben wird mit der Editor-Vorschau: `.asciidoctorconfig.adoc` im Wurzel-
 verzeichnis des privaten Checkouts setzt `basedir` und `includesdir` auf den

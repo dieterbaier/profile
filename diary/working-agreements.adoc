@@ -153,3 +153,10 @@ davon umgeschrieben ist.:: Kosten: `issue_118..issue_124` umfasste nach dem
 Rebase von `issue_118` den ganzen Stapel. Der Rebase lief in Konflikte, das Skript
 weiter, und nur der unverändert gebliebene Ref und ein abgelehnter Merge verhinderten
 Schaden (#127).
+
+Eine Regel, die zum zweiten Mal durch Nichtlesen verletzt wurde, wird als
+Repository-Einstellung erzwungen statt ein weiteres Mal aufgeschrieben.:: Kosten:
+12 Merge-Commits in `main` an einem Tag (PR #140 bis #144), obwohl der
+Workflow-Skill Rebase verlangt und die Regel zum Lesen des Integrationsabschnitts
+seit #127 hier steht. Seitdem sind Merge-Commits abgeschaltet und `main` verlangt
+eine lineare Historie.
