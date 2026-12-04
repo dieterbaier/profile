@@ -1004,6 +1004,26 @@ tasks.register('checkPrivateCheckout') {
     }
 }
 
+// The checks that precede a promotion (issue #84, ai-contracts/article-promotion.md).
+// They write to neither repository. Articles that link to each other are named
+// together: -PpromoteArticles=ART-101-first,ART-102-second
+tasks.register('checkArticlePromotion') {
+    description = 'Runs the promotion checks for the private articles named in -PpromoteArticles.'
+    group = 'verification'
+    dependsOn tasks.named('checkPrivateCheckout')
+
+    doLast {
+        def ids = (project.findProperty('promoteArticles') ?: '').toString()
+        if (ids.trim().isEmpty()) {
+            throw new GradleException('Name the articles to check: -PpromoteArticles=ART-…[,ART-…]')
+        }
+        execOperations.exec {
+            commandLine 'ruby', 'scripts/article-promotion.rb', 'check',
+                    '--private-root', privateCheckoutDir.absolutePath, ids
+        }
+    }
+}
+
 tasks.register('validateProfilePrivateMetamodel') {
     description = 'Validates the private content root against this repository\'s profile metamodel.'
     group = 'verification'
@@ -1177,6 +1197,19 @@ tasks.register('testRenderedAssetReferences') {
     doLast {
         execOperations.exec {
             commandLine 'ruby', '-Itest', 'test/rendered_asset_references_test.rb'
+        }
+    }
+}
+
+tasks.register('testArticlePromotionChecks') {
+    description = 'Runs the article promotion check behaviour tests.'
+    group = 'verification'
+    inputs.files('scripts/article-promotion.rb', 'test/article_promotion_checks_test.rb',
+                 'features/article-promotion-checks.feature')
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', '-Itest', 'test/article_promotion_checks_test.rb'
         }
     }
 }
