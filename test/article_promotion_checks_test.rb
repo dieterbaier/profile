@@ -167,21 +167,81 @@ class ArticlePromotionChecksTest < Minitest::Test
     end
   end
 
-  def test_an_id_the_public_repository_already_uses_fails_the_contract_check
-    # Given: a public article with the same id as the private article
-    public_files = {
-      'src-content/profile/site/articles/other/h.adoc' => "= H\n",
-      'src-content/profile/site/articles/other/h.profile.yaml' =>
-        sidecar('ART-808-h', 'h', status: 'published').sub("#{ARTICLE_DIR}/h.adoc", 'src-content/profile/site/articles/other/h.adoc')
+  def public_article(id, slug, dir: 'src-content/profile/site/articles/other')
+    {
+      "#{dir}/#{slug}.adoc" => "= #{slug}\n",
+      "#{dir}/#{slug}.profile.yaml" => sidecar(id, slug, status: 'published').sub("#{ARTICLE_DIR}/#{slug}.adoc", "#{dir}/#{slug}.adoc")
     }
-    with_trees(private_article('ART-808-h', 'h', "Text.\n"), public_files: public_files) do |private_root, public_root|
+  end
+
+  def test_an_id_the_public_repository_already_uses_fails_before_the_overlay_is_written
+    # Given: a public article with the same id as the private article
+    with_trees(private_article('ART-808-h', 'h', "Text.\n"), public_files: public_article('ART-808-h', 'h')) do |private_root, public_root|
       # When: the promotion checks run
       results, = results_for(private_root, public_root, ['ART-808-h'])
 
-      # Then: contract fails naming the id
-      check = results.fetch('contract')
+      # Then: targets-free fails naming the id and the public path, and the tree checks are skipped
+      check = results.fetch('targets-free')
       assert check.failed?
-      assert(check.details.any? { |d| d.include?('ART-808-h') })
+      assert_includes check.details, 'ART-808-h is already used by src-content/profile/site/articles/other/h.profile.yaml in this repository'
+      assert_equal 'SKIP', results.fetch('contract').status
+    end
+  end
+
+  def test_a_public_article_at_the_same_path_fails_even_with_a_different_id
+    # Given: a public article at the source path of a private article with a different id
+    with_trees(private_article('ART-809-i', 'i', "Mine.\n"), public_files: public_article('ART-810-other', 'i', dir: ARTICLE_DIR)) do |private_root, public_root|
+      # When: the promotion checks run
+      results, = results_for(private_root, public_root, ['ART-809-i'])
+
+      # Then: targets-free fails naming the path that already exists
+      check = results.fetch('targets-free')
+      assert check.failed?
+      assert_includes check.details, "#{ARTICLE_DIR}/i.adoc already exists in this repository"
+      assert_includes check.details, "#{ARTICLE_DIR}/i.profile.yaml already exists in this repository"
+    end
+  end
+
+  def test_two_articles_of_one_batch_with_the_same_target_fail
+    # Given: two private articles that would write the same asset path
+    files = private_article('ART-811-j', 'j', "J.\n").merge(private_article('ART-812-k', 'k', "K.\n"))
+    files["#{ARTICLE_DIR}/k.profile.yaml"] = files["#{ARTICLE_DIR}/k.profile.yaml"].sub("#{ARTICLE_DIR}/k.adoc", "#{ARTICLE_DIR}/j.adoc")
+    with_trees(files) do |private_root, public_root|
+      # When: the promotion checks run for both together
+      results, = results_for(private_root, public_root, %w[ART-811-j ART-812-k])
+
+      # Then: targets-free fails naming the path and both ids
+      check = results.fetch('targets-free')
+      assert check.failed?
+      assert(check.details.any? { |d| d.include?("#{ARTICLE_DIR}/j.adoc is written by ART-811-j and ART-812-k") }, check.details.inspect)
+    end
+  end
+
+  def test_a_private_term_in_a_text_asset_fails_the_private_only_check
+    # Given: a private article whose PlantUML asset uses a private term in a comment
+    files = private_article('ART-813-l', 'l', "Text.\n", assets: { 'flow.puml' => "@startuml\n' from manuscript.adoc\n@enduml\n" })
+    with_trees(files, terms: "manuscript.adoc\n") do |private_root, public_root|
+      # When: the promotion checks run
+      results, = results_for(private_root, public_root, ['ART-813-l'])
+
+      # Then: private-only-material fails naming the asset file, the line, and the term
+      check = results.fetch('private-only-material')
+      assert check.failed?
+      assert_includes check.details, "#{ARTICLE_DIR}/ART-813-l/flow.puml:2: private term 'manuscript.adoc'"
+    end
+  end
+
+  def test_an_asset_in_an_unsupported_format_is_refused
+    # Given: a private article whose asset directory holds a file of an unsupported format
+    files = private_article('ART-814-m', 'm', "Text.\n", assets: { 'notes.docx' => 'binary' })
+    with_trees(files) do |private_root, public_root|
+      # When: the promotion checks run
+      results, = results_for(private_root, public_root, ['ART-814-m'])
+
+      # Then: private-only-material fails naming the file and the supported formats
+      check = results.fetch('private-only-material')
+      assert check.failed?
+      assert(check.details.any? { |d| d.include?("ART-814-m/notes.docx: asset format '.docx' is not carried") && d.include?('.puml') })
     end
   end
 end

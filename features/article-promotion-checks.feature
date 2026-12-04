@@ -49,7 +49,27 @@ Feature: Article promotion checks
     When the promotion checks run
     Then references-resolve fails naming the image
 
-  Scenario: An id the public repository already uses fails the contract check
+  Scenario: An id the public repository already uses fails before the overlay is written
     Given a public article with the same id as the private article
     When the promotion checks run
-    Then contract fails naming the id
+    Then targets-free fails naming the id and the public path, and the tree checks are skipped
+
+  Scenario: A public article at the same path fails even with a different id
+    Given a public article at the source path of a private article with a different id
+    When the promotion checks run
+    Then targets-free fails naming the path that already exists
+
+  Scenario: Two articles of one batch with the same target fail
+    Given two private articles that would write the same asset path
+    When the promotion checks run for both together
+    Then targets-free fails naming the path and both ids
+
+  Scenario: A private term in a text asset fails the private-only check
+    Given a private article whose PlantUML asset uses a private term in a comment
+    When the promotion checks run
+    Then private-only-material fails naming the asset file, the line, and the term
+
+  Scenario: An asset in an unsupported format is refused
+    Given a private article whose asset directory holds a file of an unsupported format
+    When the promotion checks run
+    Then private-only-material fails naming the file and the supported formats

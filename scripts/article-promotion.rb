@@ -45,11 +45,20 @@ module ArticlePromotion
   # Repository-specific terms (a client, a manuscript, a contract partner) are
   # not listed here, because naming them in this public file would publish
   # them. They live in the private repository, see PRIVATE_TERMS_FILE.
+  LEFTOVER_DELIMITER = %r{\A/{4,}\s*\z}.freeze
   GENERIC_PRIVATE_MARKERS = {
-    %r{\A/{4,}\s*\z} => 'a comment block delimiter left after cleaning',
+    LEFTOVER_DELIMITER => 'a comment block delimiter left after cleaning',
     /TODO\(/ => 'an open author TODO',
     %r{src-content/notes/} => 'a path into the private notes tree'
   }.freeze
+
+  # The asset formats promotion carries. Text assets are public source like the
+  # article itself: they are checked for private markers and terms, and they
+  # have no private-only marking of their own, so a note in a PlantUML or SVG
+  # comment is published. Binary assets are images and are copied byte for
+  # byte. Anything else is refused rather than carried unchecked.
+  TEXT_ASSET_EXTENSIONS = %w[.adoc .puml .plantuml .iuml .dot .svg .txt .csv .json .yaml .yml].freeze
+  BINARY_ASSET_EXTENSIONS = %w[.webp .png .jpg .jpeg .gif .avif .ico].freeze
 
   # One term per line, matched case-insensitively as a substring; blank lines
   # and lines starting with '#' are ignored. Kept in the private repository so
@@ -80,6 +89,9 @@ module ArticlePromotion
       'which `checkArticlePromotion` depends on.',
     'private-only-material' =>
       'Comment blocks are private-only and are removed; nothing private may remain in what is moved.',
+    'targets-free' =>
+      'No candidate may reuse a public id or write over a public path, and no two candidates of a batch may ' \
+      'share either. Asked of the unchanged public checkout, because the overlay would hide it.',
     'contract' =>
       'The moved article must validate against this repository\'s metamodel, next to the public content, ' \
       'with an accepted metadata_version and no id or relation that only the private tree resolves.',
@@ -180,13 +192,19 @@ module ArticlePromotion
     if asset_dir.directory?
       Pathname.glob(asset_dir.join('**', '*'), File::FNM_DOTMATCH).select(&:file?).sort.each do |file|
         rel = file.relative_path_from(private_root).to_s
-        if file.extname == '.adoc'
+        extension = file.extname.downcase
+        if extension == '.adoc'
           text, blocks, block_errors = split_private_only(file.read(encoding: 'UTF-8'))
           removed.concat(blocks)
           errors.concat(block_errors.map { |error| "#{rel}: #{error}" })
           files << CandidateFile.new(path: rel, content: text, binary: false, origin: file)
-        else
+        elsif TEXT_ASSET_EXTENSIONS.include?(extension)
+          files << CandidateFile.new(path: rel, content: file.read(encoding: 'UTF-8'), binary: false, origin: file)
+        elsif BINARY_ASSET_EXTENSIONS.include?(extension)
           files << CandidateFile.new(path: rel, content: nil, binary: true, origin: file)
+        else
+          errors << "#{rel}: asset format '#{file.extname}' is not carried by promotion; " \
+                    "supported are #{(TEXT_ASSET_EXTENSIONS + BINARY_ASSET_EXTENSIONS).join(' ')}"
         end
       end
     end
@@ -226,6 +244,8 @@ module ArticlePromotion
       candidate.files.reject(&:binary).each do |file|
         file.content.each_line.with_index(1) do |line, number|
           GENERIC_PRIVATE_MARKERS.each do |pattern, what|
+            next if pattern == LEFTOVER_DELIMITER && !file.path.end_with?('.adoc')
+
             details << "#{file.path}:#{number}: #{what}" if line =~ pattern
           end
           terms.each do |term|
@@ -237,6 +257,40 @@ module ArticlePromotion
     note = "#{candidates.sum { |c| c.removed_blocks.length }} comment block(s) stay private"
     note += terms.empty? ? '; no private term list found' : "; #{terms.length} private term(s) checked"
     result('private-only-material', details, note)
+  end
+
+  # Asked of the unchanged public checkout, before anything is placed in the
+  # overlay: no candidate may reuse a public id or write over a public path,
+  # and no two candidates of one batch may share either.
+  def check_targets_free(public_root, candidates)
+    public_root = Pathname.new(public_root).expand_path
+    details = []
+    public_ids = public_artifacts_by_id(public_root)
+
+    candidates.each do |candidate|
+      (public_ids[candidate.id] || []).each do |path|
+        details << "#{candidate.id} is already used by #{path} in this repository"
+      end
+      candidate.files.each do |file|
+        details << "#{file.path} already exists in this repository" if public_root.join(file.path).exist?
+      end
+    end
+
+    candidates.group_by(&:id).each do |id, group|
+      details << "#{id} is named #{group.length} times in this batch" if group.length > 1
+    end
+    candidates.flat_map { |c| c.files.map { |f| [f.path, c.id] } }.group_by(&:first).each do |path, owners|
+      ids = owners.map(&:last).uniq
+      details << "#{path} is written by #{ids.join(' and ')} in this batch" if ids.length > 1
+    end
+
+    result('targets-free', details.uniq, 'ids and paths checked against the unchanged public checkout and the batch')
+  end
+
+  def public_artifacts_by_id(public_root)
+    validator = ProfileArtifactValidator.new(root: public_root, profile_dir: public_root.join('src-content', 'profile'))
+    validator.scan_artifacts.group_by { |a| a.metadata['id'] }
+             .transform_values { |list| list.map { |a| a.path.relative_path_from(public_root).to_s } }
   end
 
   def check_contract(overlay_root, candidates)
@@ -405,6 +459,17 @@ module ArticlePromotion
     results = [Result.new(name: 'no-second-implementation', status: 'GRADLE',
                           reason: 'checked by ./gradlew checkPrivateCheckout', details: [])]
     results << check_private_only_material(candidates, private_root)
+    results << check_targets_free(public_root, candidates)
+    # The overlay would hide exactly what targets-free looks for: a candidate
+    # written over a public file replaces it, and the validator then sees only
+    # the candidate. So the tree checks run only when the targets are free.
+    if results.last.failed?
+      %w[contract references-resolve status-preview-not-public].each do |name|
+        results << Result.new(name: name, status: 'SKIP', reason: 'not run: targets-free failed', details: [])
+      end
+      return [results, candidates]
+    end
+
     with_overlay(public_root, candidates) do |overlay|
       results << check_contract(overlay, candidates)
       results << check_references(overlay, candidates)
