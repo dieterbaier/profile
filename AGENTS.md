@@ -63,7 +63,7 @@ Locate the toolkit in this order:
 ## Article Promotion
 
 - Articles move from `dieterbaier/profile-private` into this repository only through the promotion defined in `ai-contracts/article-promotion.md`. Read it before writing, reviewing, or promoting an article.
-- Every AsciiDoc comment block (`////`) in an article source is private-only and never reaches this repository; line comments (`//`) are public.
+- In a private article source, before promotion, every AsciiDoc comment block (`////`) is private-only and never reaches this repository; line comments (`//`) are public.
 - Run `./gradlew checkArticlePromotion -PpromoteArticles=<ids>` before any promotion. Never copy private article content here by hand.
 - After promotion this repository is the only source of the article. Final edits during `status: preview` happen here, not in `profile-private`; a comment block written here is public.
 
