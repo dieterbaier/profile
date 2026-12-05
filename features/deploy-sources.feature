@@ -60,6 +60,21 @@ Feature: Deploy sources
       | another shell             |
       | an ignored exit status    |
 
+  Scenario Outline: A transfer that runs after a failed guard fails
+    Given a deploy job whose transfer of build/site runs under <condition>
+    When its workflow is checked
+    Then the check fails naming the job, build/site, and the condition
+
+    # `success()` is what GitHub Actions applies anyway; it is refused too, so
+    # the rule stays "no if" rather than a judgement on each expression.
+    Examples:
+      | condition              |
+      | always()               |
+      | failure()              |
+      | ${{ !cancelled() }}    |
+      | success() \|\| failure() |
+      | success()              |
+
   Scenario Outline: A transfer that resolves its source elsewhere fails
     Given a deploy job that checks and mirrors build/site with <change>
     When its workflow is checked

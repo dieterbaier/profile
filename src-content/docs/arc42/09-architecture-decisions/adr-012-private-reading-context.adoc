@@ -184,8 +184,9 @@ check reads the directory right before the transfer and refuses any page marked
 `noindex` or carrying a status notice, and a directory without pages, which a
 mirror with `--delete` would turn into an empty site. It catches a wrong
 directory the workflow does not show. The workflow check accepts that guard in
-one form only: a step of its own that cannot be skipped or fail quietly, with
-the transfer and the guard resolving their directory against the workspace.
+one form only: a step of its own that cannot be skipped or fail quietly, a
+transfer without a condition of its own, so it runs only on the guard's
+success, and both resolving their directory against the workspace.
 A new destination, such as the preview host of
 https://github.com/dieterbaier/profile/issues/79[#79], is registered in the
 script with the one target it may receive; that registration is the only
