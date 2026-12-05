@@ -1,0 +1,34 @@
+== Day 16 — 5 December 2026: Gestaged ist kein Zustand
+
+Der Tag hat die erste echte Promotion gebracht. ART-004 bis ART-006 sind über
+PR #149 als `preview` nach `main` gekommen (`302f386`), der Lauf `47509286939`
+hat gebaut und deployt. Die private Seite wäre danach beinahe verloren gegangen.
+
+=== Die öffentliche Seite war gemergt, bevor die private committet war
+
+`promoteArticles` committet nichts, so steht es im Vertrag: beide Seiten werden
+gestaged und erst nach Durchsicht committet. Öffentlich habe ich das getan, privat
+nicht. Danach habe ich den privaten Checkout mit `reset` auf `origin/main`
+aktualisiert, und Restnotizen wie Löschungen waren aus dem Index verschwunden.
+Die Artikel lagen wieder so da, als wäre nichts übernommen worden. Plausibel war
+der Reset, weil der Checkout sauber aussah: Was gestaged und nicht committet ist,
+zeigt nur `git status`, und keine Warnung fragt danach.
+
+Gerettet hat es eine Eigenschaft von Git, nicht der Promotion. `git add` schreibt
+Blobs in den Objektspeicher, und die drei Restnotizen lagen dort als dangling
+blobs. Ungestagt wären sie weg gewesen. Die SHA-256-Prüfsummen in den Notizen
+haben dann belegt, dass die sieben privaten Dateien noch unverändert waren, bevor
+sie entfernt wurden. Die private Seite steht jetzt als `profile-private#148`.
+
+=== Die Wiederaufnahme-Tabelle kennt den verlorenen Index nicht
+
+Der Vertrag macht jeden Schritt der Saga wiederaufnehmbar, aber er setzt voraus,
+dass die Restnotiz gestaged bleibt. Ist die öffentliche Seite committet und die
+Notiz weg, passt der Zustand zu keiner Zeile; der Lauf hätte ihn als „Unsecured“
+verweigert. Das ist für das Löschen die richtige Richtung, denn ohne Notiz gibt es
+keinen Beleg, was gelöscht werden darf. Für die Wiederherstellung bleibt aber nur
+Handarbeit, und die Tabelle sagt nicht, dass es so ist. Plausibel war die Lücke,
+weil jeder Abbruch, den die Tabelle beschreibt, im Skript passiert; dieser
+passierte danach, in der Hand des Autors.
+
+Am Abend ist der Tag geschlossen.

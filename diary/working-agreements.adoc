@@ -160,3 +160,9 @@ Repository-Einstellung erzwungen statt ein weiteres Mal aufgeschrieben.:: Kosten
 Workflow-Skill Rebase verlangt und die Regel zum Lesen des Integrationsabschnitts
 seit #127 hier steht. Seitdem sind Merge-Commits abgeschaltet und `main` verlangt
 eine lineare Historie.
+
+Nach `promoteArticles` werden beide Seiten committet, bevor in einem der beiden
+Checkouts etwas anderes passiert.:: Kosten: Ein `reset` im privaten Checkout hat
+die gestagte Restnotiz der ersten echten Promotion verworfen, nachdem die
+öffentliche Seite schon gemergt war; wiederhergestellt nur aus dangling blobs
+(5. Dezember 2026, PR #149).
