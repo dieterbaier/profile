@@ -127,6 +127,31 @@ mistake is removed from this repository like any other public content.
 The next step, `status: published`, is a separate change in this repository and
 the author's decision.
 
+## After promotion
+
+From the promotion on, the article is edited here and only here. The private
+copy is gone; there is nothing left to edit there and nothing to sync back.
+
+The preview phase exists for exactly this: final edits to an article that is
+already public as raw source on GitHub, but not yet rendered. It is not
+rendered until `status: published` is on `main`. The stages differ in who can
+know about the article:
+
+| Stage | Where | Who can know |
+|---|---|---|
+| private | `profile-private` | nobody; that the article is being written stays private |
+| preview | here, any branch | anyone reading the repository's raw source |
+| published | here, `status: published` on `main` | anyone visiting the site |
+
+Edits after promotion follow the private-only rule in reverse: there is no
+private place left in the article. A comment block written here is public like
+any other text. Evidence, notes, and review findings for a promoted article
+belong in `src-content/notes/` of the private repository, not in the source.
+The promotion checks do not run on later edits, so this is the author's
+responsibility in review.
+
+Edits after `status: published` on `main` are ordinary content changes.
+
 ## Invariants
 
 - The checks write to neither repository. They build the candidate in memory
@@ -138,6 +163,6 @@ the author's decision.
 
 ## Failure behavior
 
-A failing check names the file and line. Fix the article in the private
-repository — move the material into a comment block, correct the reference —
+A failing check names the file and line. Before promotion, fix the article in
+the private repository — move the material into a comment block, correct the reference —
 and run the checks again. Do not weaken a check to get an article through.
