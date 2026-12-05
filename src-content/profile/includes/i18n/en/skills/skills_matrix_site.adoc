@@ -80,7 +80,7 @@ ifdef::nolinks[]
 {skill_platform_cicd}
 endif::[]
 ifndef::nolinks[]
-        <a href="{basedir}/articles/lists/skill-CI-CD-Pipelines.html">{skill_platform_cicd}</a>
+        <a href="{url_articles_lists_skill_CI_CD_Pipelines}">{skill_platform_cicd}{url_articles_lists_skill_CI_CD_Pipelines_marker}</a>
 endif::[]
         {skill_platform_4}<br>
     </div>
