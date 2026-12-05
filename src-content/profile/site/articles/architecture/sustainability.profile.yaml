@@ -19,6 +19,7 @@
   source: src-content/profile/site/articles/architecture/sustainability.adoc
   tags:
     - greenIT
+    - architektur
   skills:
     - Software-Architektur
   next: ART-002-smarter-cicd

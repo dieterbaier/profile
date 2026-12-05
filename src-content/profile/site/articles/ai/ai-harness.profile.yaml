@@ -17,12 +17,13 @@ channels:
 summary_de: "Technischer Artikel über eine versionierte Arbeitsumgebung, in der Menschen und wechselnde KI-Agenten reproduzierbare und reviewfähige Architekturarbeit leisten können."
 source: src-content/profile/site/articles/ai/ai-harness.adoc
 tags:
-  - ai
+  - ki
   - docs-as-code
+  - architektur
 skills:
   - Software-Architektur
   - Docs-as-Code
-  - AI
+  - KI
 previous: ART-005-ai-als-assistent
 relations: []
 metadata_version: '1.0'

@@ -17,10 +17,10 @@ channels:
 summary_de: "Persönlicher Erfahrungsartikel: Wie KI als Architekturassistent mitarbeiten kann, ohne Verantwortung, fachliche Entscheidung und Arbeitsweise zu übernehmen."
 source: src-content/profile/site/articles/ai/ai-als-assistent.adoc
 tags:
-  - ai
+  - ki
 skills:
   - Software-Architektur
-  - AI
+  - KI
 previous: ART-004-ai-serie
 next: ART-006-ai-harness
 relations: []

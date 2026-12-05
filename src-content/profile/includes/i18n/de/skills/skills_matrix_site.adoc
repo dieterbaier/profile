@@ -66,7 +66,7 @@ ifdef::nolinks[]
 {skill_methods_6}
 endif::[]
 ifndef::nolinks[]
-        <a href="{basedir}/articles/lists/skill-AI.html">{skill_methods_6}</a>
+        <a href="{basedir}/articles/lists/skill-KI.html">{skill_methods_6}</a>
 endif::[]
     </div>
 </div>

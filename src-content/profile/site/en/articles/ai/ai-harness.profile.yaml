@@ -1,9 +1,10 @@
 id: ART-006-ai-harness-en
 type: Article
 title: "Prompting doesn't scale: an AI harness for architecture work"
-status: preview
+status: published
 owner: "Dieter Baier"
 created: '2026-12-05'
+published: '2026-12-05'
 reviewed: false
 generated: false
 language: en
@@ -21,8 +22,9 @@ source: src-content/profile/site/en/articles/ai/ai-harness.adoc
 tags:
   - ai
   - docs-as-code
+  - architecture
 skills:
-  - Software-Architektur
+  - Software-Architecture
   - Docs-as-Code
   - AI
 previous: ART-005-ai-als-assistent-en
