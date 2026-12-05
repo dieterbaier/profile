@@ -150,6 +150,21 @@ class DeploySourcesTest < Minitest::Test
     end
   end
 
+  def test_a_transfer_that_runs_after_a_failed_guard_fails
+    ['always()', 'failure()', '${{ !cancelled() }}', 'success() || failure()', 'success()'].each do |condition|
+      # Given: a deploy job whose transfer of build/site runs under <condition>
+      job = deploy_job(GUARD, { 'run' => mirror('build/site'), 'if' => condition })
+
+      # When: its workflow is checked
+      passed, err = check_workflow(job)
+
+      # Then: the check fails naming the job, build/site, and the condition
+      refute passed, "a transfer under #{condition} was accepted"
+      assert_includes err, "job deploy-site publishes build/site to ${SFTP_REMOTE_BASE}/site in step 'Step 1' " \
+                           "under its own condition `#{condition}`"
+    end
+  end
+
   def test_a_transfer_that_resolves_its_source_elsewhere_fails
     cases = {
       'a working directory for the workflow' =>

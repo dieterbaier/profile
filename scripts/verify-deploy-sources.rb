@@ -95,7 +95,17 @@ module DeploySources
       return ["#{where} publishes #{transfer.source} to #{transfer.destination}; only #{allowed} may go there"]
     end
     return [] unless GUARDED_DESTINATIONS.include?(transfer.destination)
-    return [] if steps.first(transfer.step).any? { |step| guard_step?(step, transfer.source) }
+
+    # A guard only protects a transfer that runs on its success. Any `if` on
+    # the transfer step can override that: `always()`, `failure()`, or
+    # `!cancelled()` run it after the guard failed. Without one, GitHub Actions
+    # applies `success()`.
+    step = steps[transfer.step]
+    if step.key?('if')
+      return ["#{where} publishes #{transfer.source} to #{transfer.destination} in step #{step_label(step)} " \
+              "under its own condition `#{step['if']}`; the transfer must run only on the guard's success, so it takes no if"]
+    end
+    return [] if steps.first(transfer.step).any? { |earlier| guard_step?(earlier, transfer.source) }
 
     ["#{where} publishes #{transfer.source} to #{transfer.destination} without first running " \
      "`#{guard_command(transfer.source)}` as a step of its own, without if, continue-on-error, shell, " \
