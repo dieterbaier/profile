@@ -702,6 +702,8 @@ tasks.register('testProfileStatusNotice') {
     inputs.files('scripts/validate-profile-metamodel.rb', 'test/profile_status_notice_test.rb')
     inputs.files('features/article-status-notice.feature')
     inputs.files('src-content/profile/includes/i18n/ui-de.adoc', 'src-content/profile/includes/i18n/ui-en.adoc')
+    // The rendering scenarios resolve the notice through the real cascade.
+    inputs.files('src-content/profile/includes/docheader.adoc', 'src-content/profile/includes/i18n/cascade.adoc')
 
     doLast {
         execOperations.exec {
