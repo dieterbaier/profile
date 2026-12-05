@@ -6,20 +6,25 @@
 # sanitized translation of a scenario title in
 # features/article-status-notice.feature, with Given/When/Then comment anchors
 # separating Arrange, Act, and Assert. Each test builds an isolated temporary
-# profile tree so the real repository is never touched, except the scenario
-# about this repository's own interface terms, which only reads them.
+# profile tree so the real repository is never touched. The scenarios about
+# this repository's own interface terms only read them; the rendering scenarios
+# render fixture pages against the real includes, so the language cascade under
+# test is the one the site uses. A Scenario Outline maps to one test method that
+# runs every row of its Examples table.
 
 require 'minitest/autorun'
 require 'tmpdir'
 require 'pathname'
 require 'yaml'
 require 'open3'
+require 'asciidoctor'
 
 require_relative '../scripts/validate-profile-metamodel'
 
 class ProfileStatusNoticeTest < Minitest::Test
   SCRIPT = File.expand_path('../scripts/validate-profile-metamodel.rb', __dir__)
-  REPO_I18N = Pathname.new(File.expand_path('../src-content/profile/includes/i18n', __dir__))
+  REPO_INCLUDES = Pathname.new(File.expand_path('../src-content/profile/includes', __dir__))
+  REPO_I18N = REPO_INCLUDES + 'i18n'
   STATUS_INCLUDE = "include::{docfile}/../generated/{docname}-status.adoc[opts=optional]\n"
   NOTICE_TERMS = ":ui_status_notice_preview_label: Vorabfassung.\n" \
                  ":ui_status_notice_preview_text: Noch nicht veröffentlicht.\n" \
@@ -28,7 +33,7 @@ class ProfileStatusNoticeTest < Minitest::Test
 
   # One article per status, in a tree shaped like this repository's profile
   # directory. `terms` and `include` let a scenario take one of them away.
-  def with_articles(statuses, terms: NOTICE_TERMS, include: true)
+  def with_articles(statuses, terms: NOTICE_TERMS, include: true, source: nil)
     Dir.mktmpdir('profile-status-notice-test') do |dir|
       root = Pathname.new(dir)
       (root + 'includes/i18n').mkpath
@@ -36,7 +41,8 @@ class ProfileStatusNoticeTest < Minitest::Test
 
       (root + 'site/articles').mkpath
       statuses.each do |status|
-        (root + "site/articles/#{status}.adoc").write("= #{status}\n#{include ? STATUS_INCLUDE : ''}\nText.\n")
+        body = source || "= #{status}\n#{include ? STATUS_INCLUDE : ''}\nText.\n"
+        (root + "site/articles/#{status}.adoc").write(body)
         (root + "site/articles/#{status}.profile.yaml").write(metadata("ART-900-#{status}", status, "site/articles/#{status}.adoc"))
       end
 
@@ -181,5 +187,104 @@ class ProfileStatusNoticeTest < Minitest::Test
                             .reject { |name| name.end_with?('-status.adoc') }
       end
     end
+  end
+
+  INACTIVE_INCLUDES = {
+    'in a line comment' => "// #{STATUS_INCLUDE}",
+    'inside a comment block' => "////\n#{STATUS_INCLUDE}////\n",
+    'in running text' => "Der Hinweis kommt aus `#{STATUS_INCLUDE.chomp}`.\n",
+    'as an escaped directive' => "\\#{STATUS_INCLUDE}"
+  }.freeze
+
+  def test_notice_include_that_asciidoctor_does_not_run_fails_validation
+    INACTIVE_INCLUDES.each do |where, mention|
+      # Given: an article with status preview whose source mentions the notice include only <where>
+      with_articles(%w[preview], source: "= preview\n#{mention}\nText.\n") do |validator, _artifacts, _root|
+        # When: the profile metadata is validated (done while the tree is built)
+
+        # Then: validation fails naming the article and the include line it needs
+        assert(validator.errors.any? do |error|
+          error.include?('site/articles/preview.adoc') && error.include?('generated/{docname}-status.adoc')
+        end, "#{where}: #{validator.errors.inspect}")
+      end
+    end
+  end
+
+  # The value of an interface term as the site's cascade defines it.
+  def term(language, key)
+    line = (REPO_I18N + "ui-#{language}.adoc").read(encoding: 'UTF-8')[/^:#{key}: (.*)$/, 1]
+    refute_nil line, "ui-#{language}.adoc defines no #{key}"
+    line
+  end
+
+  # Writes one article into a content root shaped like the private repository,
+  # generates its status notice the way the private target does - through the
+  # command line, against this repository's includes - and renders the page
+  # with those includes, so the cascade is the real one.
+  def render_article(status, language)
+    Dir.mktmpdir('profile-status-notice-render') do |dir|
+      root = Pathname.new(dir)
+      relative = language == 'de' ? 'site/articles' : "site/#{language}/articles"
+      articles = root + 'src-content/profile' + relative
+      articles.mkpath
+      source = articles + 'notice.adoc'
+      source.write(<<~ADOC)
+        = Notice
+        :lang: #{language}
+        include::{includesdir}/docheader.adoc[]
+
+        #{STATUS_INCLUDE}
+        Body text.
+      ADOC
+      (articles + 'notice.profile.yaml').write(
+        {
+          'id' => "ART-901-notice-#{language}", 'type' => 'Article', 'title' => 'Notice', 'status' => status,
+          'owner' => 'Test Owner', 'created' => '2026-01-01', 'language' => language,
+          'source' => "src-content/profile/#{relative}/notice.adoc",
+          'metadata_version' => ProfileArtifactValidator.supported_metadata_versions.first
+        }.to_yaml
+      )
+
+      out, err, result = Open3.capture3(
+        'ruby', SCRIPT, '--root', root.to_s, '--profile-dir', (root + 'src-content/profile').to_s,
+        '--includes-dir', REPO_INCLUDES.to_s, '--generate-status-notices'
+      )
+      assert result.success?, "#{out}\n#{err}"
+
+      Asciidoctor.convert_file(
+        source.to_s, safe: :unsafe, to_file: false, standalone: true,
+        attributes: { 'includesdir' => REPO_INCLUDES.to_s, 'linkcss' => '' }
+      )
+    end
+  end
+
+  def test_rendered_page_shows_the_notice_in_its_own_language
+    [%w[preview de], %w[preview en], %w[private de], %w[private en]].each do |status, language|
+      # Given: a <status> article in <language> that includes its status notice
+      other = language == 'de' ? 'en' : 'de'
+
+      # When: the status notices are generated and the page is rendered with this repository's interface terms
+      html = render_article(status, language)
+
+      # Then: the page shows the <language> label and text for <status>, fully resolved
+      label = CGI.escapeHTML(term(language, "ui_status_notice_#{status}_label"))
+      text = CGI.escapeHTML(term(language, "ui_status_notice_#{status}_text"))
+      assert_includes html, %(<aside class="status-notice status-notice-#{status}" role="note">), "#{status}/#{language}"
+      assert_includes html, "<strong>#{label}</strong> #{text}", "#{status}/#{language}"
+      refute_match(/\{ui_status_notice_/, html, "#{status}/#{language}: unresolved term")
+
+      # And: it shows no text of the other language
+      refute_includes html, CGI.escapeHTML(term(other, "ui_status_notice_#{status}_text")), "#{status}/#{language}"
+    end
+  end
+
+  def test_rendered_published_page_carries_no_notice_container
+    # Given: a published article that includes its status notice
+    # When: the status notices are generated and the page is rendered with this repository's interface terms
+    html = render_article('published', 'de')
+
+    # Then: the page contains no status notice element
+    refute_includes html, 'status-notice'
+    assert_includes html, 'Body text.'
   end
 end

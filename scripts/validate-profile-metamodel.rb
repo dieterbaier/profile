@@ -44,6 +44,10 @@ class ProfileArtifactValidator
   # so without interface terms for it.
   NOTICE_STATUSES = (TARGET_STATUSES.values.flatten.uniq - PUBLIC_STATUSES).sort.freeze
   STATUS_NOTICE_INCLUDE = 'generated/{docname}-status.adoc'
+  # The directive as Asciidoctor executes it: at the start of the line, not
+  # escaped, nothing after the attribute list.
+  STATUS_NOTICE_DIRECTIVE = %r{\Ainclude::\{docfile\}/\.\./generated/\{docname\}-status\.adoc\[[^\]]*\]\s*\z}.freeze
+  COMMENT_BLOCK_DELIMITER = %r{\A/{4,}\s*\z}.freeze
   # Ubiquitous tags carry no discriminating meaning across articles. They are
   # ignored when computing related-article tag overlap, and the validator warns
   # when an article relies on them. Keep meaningful topical tags (for example
@@ -912,12 +916,35 @@ class ProfileArtifactValidator
 
       path = article_source_path(article)
       next unless path.file?
-      next if path.read(encoding: 'UTF-8').include?(STATUS_NOTICE_INCLUDE)
+      next if active_status_notice_include?(path.read(encoding: 'UTF-8'))
 
       errors << "#{relative(path)} does not include its status notice; add " \
                 "'include::{docfile}/../#{STATUS_NOTICE_INCLUDE}[opts=optional]' below the title, " \
+                'on a line of its own and outside any comment, ' \
                 'or the page will not say that the article is unfinished'
     end
+  end
+
+  # Whether the text carries the include as a directive Asciidoctor runs. A
+  # mention is not enough: a line comment, a comment block - which a private
+  # article uses for exactly the material that must not be rendered - or the
+  # path quoted in prose all contain the string and include nothing.
+  def active_status_notice_include?(text)
+    open_comment = nil
+    text.each_line do |raw|
+      line = raw.chomp.rstrip
+      if open_comment
+        open_comment = nil if line == open_comment
+        next
+      end
+      if line.match?(COMMENT_BLOCK_DELIMITER)
+        open_comment = line
+        next
+      end
+      next if line.start_with?('//')
+      return true if line.match?(STATUS_NOTICE_DIRECTIVE)
+    end
+    false
   end
 
   # Outdated translations stay publishable, so they are reported to the author
