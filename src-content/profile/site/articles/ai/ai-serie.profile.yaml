@@ -1,6 +1,6 @@
 id: ART-004-ai-serie
 type: Article
-title: "AI in der Architekturarbeit: worum es in dieser Serie geht"
+title: "KI in der Architekturarbeit: worum es in dieser Serie geht"
 status: published
 owner: "Dieter Baier"
 created: '2026-08-04'
@@ -14,7 +14,7 @@ audience:
   - technical-community
 channels:
   - website
-summary_de: "Einstieg in eine zweiteilige Serie über AI als Architekturassistent: was die beiden Artikel beantworten, woher die Evidenz kommt und was die Serie behauptet."
+summary_de: "Einstieg in eine zweiteilige Serie über KI als Architekturassistent: was die beiden Artikel beantworten, woher die Evidenz kommt und was die Serie behauptet."
 source: src-content/profile/site/articles/ai/ai-serie.adoc
 tags:
   - ai

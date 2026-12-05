@@ -1,4 +1,4 @@
-= AI in der Architekturarbeit: worum es in dieser Serie geht
+= KI in der Architekturarbeit: worum es in dieser Serie geht
 ifdef::buildsite[]
 :basedir: ../..
 endif::[]
@@ -19,7 +19,7 @@ endif::[]
 
 [.highlight.info]
 --
-Ich habe meine Arbeitsweise explizit gemacht, damit eine AI darin mitarbeiten kann.
+Ich habe meine Arbeitsweise explizit gemacht, damit eine KI darin mitarbeiten kann.
 
 Der Praxistest hat danach gezeigt, dass auch diese Arbeitsweise nicht die Wahrheit besitzt. Sie muss wie jede Architektur laufend an der Realität geprüft werden.
 
@@ -30,7 +30,7 @@ toc::[]
 
 == Zwei Perspektiven auf dieselbe Entwicklung
 
-Über AI in der Softwareentwicklung lässt sich auf zwei Ebenen sprechen, und sie werden gerne vermischt.
+Über KI in der Softwareentwicklung lässt sich auf zwei Ebenen sprechen, und sie werden gerne vermischt.
 
 Die eine Ebene ist eine Haltungsfrage: Wofür bleibe ich verantwortlich, wenn ein Assistent mitarbeitet?
 
@@ -40,22 +40,22 @@ Ich habe die beiden Fragen getrennt, weil sie unterschiedliche Antworten brauche
 
 == Artikel 1: Die Haltung
 
-xref:{basedir}/articles/ai/ai-als-assistent.adoc[Wie ich mit AI arbeite, ohne ihr die Architektur zu überlassen] beantwortet die Frage:
+xref:{basedir}/articles/ai/ai-als-assistent.adoc[Wie ich mit KI arbeite, ohne ihr die Architektur zu überlassen] beantwortet die Frage:
 
 [quote]
 ____
-Wie kann AI als Architekturassistent mitarbeiten, ohne Verantwortung, fachliche Entscheidung und Arbeitsweise zu übernehmen?
+Wie kann KI als Architekturassistent mitarbeiten, ohne Verantwortung, fachliche Entscheidung und Arbeitsweise zu übernehmen?
 ____
 
-Der Artikel ist persönlich und beschreibt, was ich in der eigenen Arbeit beobachtet habe. An einer Stelle führt er die Beobachtung weiter zu einem Gedankenexperiment: dass AI nicht nur lästige Arbeit beseitigt, sondern auch nützliche Reibung — und was passiert, wenn ein Architekturentscheid kaum noch Aufwand kostet.
+Der Artikel ist persönlich und beschreibt, was ich in der eigenen Arbeit beobachtet habe. An einer Stelle führt er die Beobachtung weiter zu einem Gedankenexperiment: dass KI nicht nur lästige Arbeit beseitigt, sondern auch nützliche Reibung — und was passiert, wenn ein Architekturentscheid kaum noch Aufwand kostet.
 
 == Artikel 2: Die Mechanik
 
-xref:{basedir}/articles/ai/ai-harness.adoc[Prompting skaliert schlecht: Ein AI Harness für Architekturarbeit] beantwortet die Frage:
+xref:{basedir}/articles/ai/ai-harness.adoc[Prompting skaliert schlecht: Ein KI-Harness für Architekturarbeit] beantwortet die Frage:
 
 [quote]
 ____
-Wie sieht eine versionierte Arbeitsumgebung aus, in der Menschen und wechselnde AI-Agenten reproduzierbare und reviewfähige Architekturarbeit leisten können?
+Wie sieht eine versionierte Arbeitsumgebung aus, in der Menschen und wechselnde KI-Agenten reproduzierbare und reviewfähige Architekturarbeit leisten können?
 ____
 
 Der Artikel ist technisch und methodisch. Er beschreibt, wie Contracts, Skills, Templates, Metamodelle und deterministische Werkzeuge zusammenspielen, und wo diese Umgebung endet.
@@ -75,7 +75,7 @@ Zu den Abbildungen: Die Illustration der ADR-Fabrik in Teil 1 ist mit einem KI-B
 
 == Was die Serie behauptet
 
-Die AI entscheidet nicht anstelle des Architekten.
+Die KI entscheidet nicht anstelle des Architekten.
 
 Sie arbeitet als Assistent innerhalb einer versionierten Arbeitsumgebung. Das Repository besitzt den reviewten, autoritativen Wissensstand des Projekts, nicht die Wahrheit über das laufende System; Review, Messung und fachliche Realität bleiben unverzichtbar.
 

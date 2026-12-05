@@ -1,4 +1,4 @@
-= Prompting skaliert schlecht: Ein AI Harness für Architekturarbeit
+= Prompting skaliert schlecht: Ein KI-Harness für Architekturarbeit
 ifdef::buildsite[]
 :basedir: ../..
 endif::[]
@@ -21,7 +21,7 @@ endif::[]
 
 [.intro]
 --
-In meinem Artikel xref:{basedir}/articles/ai/ai-als-assistent.adoc[Wie ich mit AI arbeite, ohne ihr die Architektur zu überlassen] habe ich beschrieben, wie ich AI-Agenten als Assistenten einsetze. Prompting ist dabei nur ein Werkzeug, das die Agenten steuert. Es ist aber noch keine Arbeitsumgebung, in der Menschen und wechselnde AI-Agenten reproduzierbare und reviewfähige Architekturarbeit leisten können.
+In meinem Artikel xref:{basedir}/articles/ai/ai-als-assistent.adoc[Wie ich mit KI arbeite, ohne ihr die Architektur zu überlassen] habe ich beschrieben, wie ich KI-Agenten als Assistenten einsetze. Prompting ist dabei nur ein Werkzeug, das die Agenten steuert. Es ist aber noch keine Arbeitsumgebung, in der Menschen und wechselnde KI-Agenten reproduzierbare und reviewfähige Architekturarbeit leisten können.
 
 In diesem Artikel beschreibe ich, wie eine solche versionierte Arbeitsumgebung aussehen kann und welche Leitplanken ich mir dafür gesetzt habe. Sie ist aus meinem Profilprojekt entstanden und muss sich inzwischen in zwei realen Projekten bewähren. Die Arbeitsumgebung ist als Open-Source-Projekt verfügbar: https://github.com/docs-as-code-toolkit/architecture-knowledge-toolkit[Architecture Knowledge Toolkit].
 
@@ -34,7 +34,7 @@ toc::[]
 
 == Ein Prompt ist noch keine Arbeitsumgebung
 
-Mit einem Prompt bekommt man von einem AI-Agenten sehr schnell _überzeugende_ Ergebnisse. Aber woran misst man, ob das Ergebnis das ist, was man haben will?
+Mit einem Prompt bekommt man von einem KI-Agenten sehr schnell _überzeugende_ Ergebnisse. Aber woran misst man, ob das Ergebnis das ist, was man haben will?
 
 Die schnelle Antwort lautet: „Wenn geliefert wird, was ich will, ist es richtig.“ Aber was heißt _richtig_? Reicht es, dass die Funktion stimmt? Für eine kleine, abgeschlossene Aufgabe mag das genügen, und beurteilen kann man es selbst. Was aber, wenn das Ergebnis in einen größeren Zusammenhang _passen_ muss? Woran wird es dann gemessen?
 
@@ -150,9 +150,9 @@ Was er außerdem nicht sieht, liegt nicht in einer Gegenprobe, sondern im echten
 
 Der Validator stellt also sicher, dass das Wissen eine prüfbare Form hat und seine Verweise auflösen. Ob es noch stimmt, stellt er nicht fest.
 
-== Was ein AI Harness leisten muss
+== Was ein KI-Harness leisten muss
 
-Für den Begriff _AI Harness_ gibt es inzwischen Definitionen. Eine knappe Zusammenfassung gibt Florian Gahn in https://florian-gahn.de/blog/was-ist-ein-ai-harness[Was ist ein AI Harness?] (abgerufen am 4.12.2026): Ein Harness ist für ihn die Software-Infrastrukturschicht um ein KI-Modell, die Ausführung, Werkzeugzugriffe, Kontext, Zustand und Kontrollmechanismen organisiert.
+Für den Begriff _KI-Harness_ (englisch _AI Harness_) gibt es inzwischen Definitionen. Eine knappe Zusammenfassung gibt Florian Gahn in https://florian-gahn.de/blog/was-ist-ein-ai-harness[Was ist ein AI Harness?] (abgerufen am 4.12.2026): Ein Harness ist für ihn die Software-Infrastrukturschicht um ein KI-Modell, die Ausführung, Werkzeugzugriffe, Kontext, Zustand und Kontrollmechanismen organisiert.
 
 Als Analysemodell stellt er dort eine Zerlegung aus dem Survey von https://www.preprints.org/manuscript/202604.0428/v3[Meng et al.] vor, einem noch nicht begutachteten Preprint. Danach besteht ein Harness aus sechs Komponenten, `H = (E, T, C, S, L, V)`:
 
@@ -447,7 +447,7 @@ Gemeint ist damit der Schnitt des Prozesswissens selbst: rollenbezogene Pakete, 
 
 Nichts daran verbietet Rollen. Planer, Umsetzer und Prüfer als getrennte Agenten laufen zu lassen, ist eine legitime Laufzeitentscheidung; sie gehört nur nicht in das wiederverwendbare Prozesswissen, sondern in die Orchestrierung, die es benutzt.
 
-Diese Grenze ist keine allgemeine Aussage darüber, wie ein AI Harness auszusehen hat. Sie ist die Grenze, die ich für mein Toolkit gezogen habe, und sie gilt in dessen Geltungsbereich. Wer anders schneidet, trifft eine andere Entscheidung mit anderen Kosten — nicht notwendigerweise eine falsche.
+Diese Grenze ist keine allgemeine Aussage darüber, wie ein KI-Harness auszusehen hat. Sie ist die Grenze, die ich für mein Toolkit gezogen habe, und sie gilt in dessen Geltungsbereich. Wer anders schneidet, trifft eine andere Entscheidung mit anderen Kosten — nicht notwendigerweise eine falsche.
 
 Für die Zuordnung hat sich dabei eine Regel als wichtig erwiesen: Eine Rolle bekommt einen *Einstiegsablauf*, keine Liste von Abläufen. Alles, was dieser Ablauf verbindlich delegiert, kommt mit — die Zuordnung ist dadurch von selbst vollständig und kann einer Änderung an der Delegation nicht hinterherhinken. Wer stattdessen eine Liste pflegt, übernimmt genau diese Pflicht, und eine veraltete Liste bricht die Verkettung still, innerhalb des Kontexts genau einer Rolle.
 
