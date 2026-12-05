@@ -1,0 +1,102 @@
+= AI in architecture work: what this series is about
+:lang: en
+ifdef::buildsite[]
+:basedir: ../../..
+endif::[]
+include::{includesdir}/../../revinfo.adoc[]
+:author: Dieter Baier
+:author_page: index.html
+:revremark: Two articles on stance and mechanics
+:revnumber: 0.3
+:revdate: 12/2026
+:active: articles
+include::{includesdir}/docheader.adoc[]
+
+ifeval::["{type}" != "readme"]
+include::{docfile}/../generated/{docname}-tags.adoc[opts=optional]
+// Generated translation provenance; empty unless the article is a translation.
+include::{docfile}/../generated/{docname}-translation.adoc[opts=optional]
+endif::[]
+
+[.highlight.info]
+--
+I made my way of working explicit so that an AI can work within it.
+
+Putting it into practice then showed that this way of working does not own the truth either. Like any architecture, it has to be checked against reality, continuously.
+
+This series describes both: the stance with which I work with an assistant, and the environment in which that becomes reproducible.
+--
+
+toc::[]
+
+== Two perspectives on the same development
+
+There are two levels on which to talk about AI in software development, and they tend to get mixed up.
+
+One level is a question of stance: what do I remain responsible for when an assistant works alongside me?
+
+The other is a question of architecture: what does the environment look like in which this collaboration becomes reproducible and reviewable?
+
+I have kept the two questions apart because they need different answers. The first is answered with experience, the second with structure.
+
+== Article 1: The stance
+
+xref:{basedir}/en/articles/ai/ai-als-assistent.adoc[How I work with AI without handing it the architecture] answers the question:
+
+[quote]
+____
+How can AI work as an architecture assistant without taking over responsibility, domain decisions and the way of working?
+____
+
+The article is personal and describes what I have observed in my own work. At one point it carries the observation further into a thought experiment: that AI removes not only tedious work but also useful friction — and what happens when an architecture decision costs hardly any effort anymore.
+
+== Article 2: The mechanics
+
+xref:{basedir}/en/articles/ai/ai-harness.adoc[Prompting doesn't scale: an AI harness for architecture work] answers the question:
+
+[quote]
+____
+What does a versioned working environment look like in which people and changing AI agents can do reproducible, reviewable architecture work?
+____
+
+The article is technical and methodical. It describes how contracts, skills, templates, metamodels and deterministic tools work together, and where this environment ends.
+
+== Where the evidence comes from
+
+The series is not based on demo projects but on four repositories that exist anyway:
+
+* The https://github.com/dieterbaier/profile[*profile project*] was the starting point: a reproducible Docs-as-Code and publishing way of working.
+* The https://github.com/docs-as-code-toolkit/architecture-knowledge-toolkit[*Architecture Knowledge Toolkit*] makes this way of working explicit and reusable — as contracts, skills, templates, metamodels and deterministic tools.
+* The https://github.com/dieterbaier/budget[*budget*] project is the trial balloon: an application of my own, used explicitly to test where the toolkit helps, where it gets in the way, where it has gaps and where it creates a false sense of security.
+* The https://github.com/dieterbaier/letterwright[*letterwright*] project is the second real-world project: an embeddable library for letter templates, that is, a building block for applications I do not know. It was not set up as a trial balloon, but it is just as revealing: different architectural requirements, the same way of working, and the toolkit is integrated differently there.
+
+The two real-world projects are the most important part. A toolkit that is only tested against itself mostly confirms itself.
+
+About the figures: the illustration of the ADR factory in part 1 was created with an AI image generator. The three diagrams in part 2 were designed specifically for this series and are generated during the build from PlantUML sources in the article.
+
+== What the series claims
+
+AI does not decide in place of the architect.
+
+It works as an assistant inside a versioned working environment. The repository holds the project's reviewed, authoritative state of knowledge, not the truth about the running system; review, measurement and domain reality remain indispensable.
+
+A green pipeline is no proof that the right domain question was asked.
+
+== Reading order
+
+Read the first article first.
+
+It builds an understanding of the problem and trust. The second provides architecture, mechanics and the means to rebuild it — and without the first it is easily mistaken for a catalogue of tools.
+
+[.callout]
+--
+The assistant may change.
+
+The way of working stays.
+--
+
+// Generated article navigation (previous/next series links and related articles).
+ifeval::["{type}" != "readme"]
+include::{docfile}/../generated/{docname}-navigation.adoc[opts=optional]
+include::{docfile}/../generated/{docname}-comments.adoc[opts=optional]
+endif::[]
