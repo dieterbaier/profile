@@ -542,6 +542,33 @@ class ProfileLanguageTest < Minitest::Test
     end
   end
 
+  # An article's tag links lead to the tag listing of its own language. Tags may
+  # differ between an original and its translation, so a link into the default
+  # language's listings can point at a page that does not exist.
+  def test_article_tags_link_to_the_listing_of_their_own_language
+    with_artifacts(
+      [
+        { id: 'ART-001-de', slug: 'first', dir: 'site/articles', language: 'de', tags: %w[ki] },
+        { id: 'ART-001-en', slug: 'first', dir: 'site/en/articles', language: 'en', tags: %w[ai],
+          translation_of: 'ART-001-de' }
+      ],
+      ui_terms: {
+        'de' => LIST_TERMS_DE,
+        'en' => LIST_TERMS_EN
+      }
+    ) do |validator, root, artifacts|
+      validator.generate_article_lists(artifacts)
+      validator.generate_article_tag_includes(artifacts)
+
+      english = (root + 'site/en/articles/generated/first-tags.adoc').read
+      german = (root + 'site/articles/generated/first-tags.adoc').read
+
+      assert_includes english, 'href="lists/tag-ai.html"'
+      assert_includes german, 'href="lists/tag-ki.html"'
+      assert (root + 'site/en/articles/lists/tag-ai.adoc').exist?
+    end
+  end
+
   # Article chrome resolves its wording through the page it lands on, so a
   # translated article gets translated navigation without a second generator pass.
   def test_article_chrome_takes_its_wording_from_the_page_it_lands_on

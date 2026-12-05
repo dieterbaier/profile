@@ -227,20 +227,25 @@ class ProfileArtifactValidator
   end
 
   # Writes one tag-list include per article into the same adjacent `generated/`
-  # directory used by article navigation. Links are relative to the article.
+  # directory used by article navigation. Links are relative to the article and
+  # lead to the tag listing of the article's own language, because listings are
+  # generated per language and tags may differ between an original and its
+  # translation.
   def generate_article_tag_includes(artifacts)
     articles = artifacts.select { |artifact| artifact.metadata['type'] == 'Article' }
-    articles_dir = articles_base_dir(articles)
-    return [] if articles_dir.nil?
+    return [] if articles.empty?
 
     clean_generated_tag_includes
 
-    articles.map do |article|
-      tags_dir = article_source_path(article).dirname.join('generated')
-      FileUtils.mkdir_p(tags_dir)
-      tags_path = tags_dir.join("#{article_slug(article)}-tags.adoc")
-      tags_path.write(render_article_tags(article, articles_dir), encoding: 'UTF-8')
-      tags_path
+    articles.group_by { |article| artifact_language(article) }.flat_map do |_language, same_language|
+      articles_dir = articles_base_dir(same_language)
+      same_language.map do |article|
+        tags_dir = article_source_path(article).dirname.join('generated')
+        FileUtils.mkdir_p(tags_dir)
+        tags_path = tags_dir.join("#{article_slug(article)}-tags.adoc")
+        tags_path.write(render_article_tags(article, articles_dir), encoding: 'UTF-8')
+        tags_path
+      end
     end
   end
 
