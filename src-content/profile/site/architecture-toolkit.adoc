@@ -2,7 +2,7 @@
 include::{includesdir}/../../revinfo.adoc[]
 :revdate!:
 :revnumber!:
-:revremark: Werkzeuge and Kenntnisse
+:revremark: Werkzeuge und Kenntnisse
 ifdef::buildsite[]
 :basedir: .
 endif::[]
