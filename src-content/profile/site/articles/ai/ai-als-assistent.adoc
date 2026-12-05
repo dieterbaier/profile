@@ -1,0 +1,260 @@
+= Wie ich mit AI arbeite, ohne ihr die Architektur zu überlassen
+ifdef::buildsite[]
+:basedir: ../..
+endif::[]
+include::{includesdir}/../../revinfo.adoc[]
+:author: Dieter Baier
+:author_page: index.html
+:revremark: Haltung und Erfahrung
+:revnumber: 0.3
+:revdate: 12/2026
+:active: articles
+include::{includesdir}/docheader.adoc[]
+// This article's own assets, in the directory named after its ID next to this
+// file. Set after the docheader so the shared images it pulls still resolve
+// against the site-wide {imagesdir}; from here on the name means this article's
+// directory. The value stays a relative path on purpose: the same string
+// addresses the source tree and the rendered page, so promoting this article to
+// the public repository moves the files and rewrites no reference.
+:assetsdir: ART-005-ai-als-assistent
+:imagesdir: {assetsdir}
+
+ifeval::["{type}" != "readme"]
+include::{docfile}/../generated/{docname}-tags.adoc[opts=optional]
+// Generated translation provenance; empty unless the article is a translation.
+include::{docfile}/../generated/{docname}-translation.adoc[opts=optional]
+endif::[]
+
+[.intro]
+--
+Wie arbeite ich als Softwarearchitekt mit AI, ohne meine Verantwortung und meine Arbeitsweise an sie abzugeben?
+
+Dieser Artikel beschreibt meine Haltung und Erfahrung. Er ist Teil einer Serie, die auch die Mechanik beschreibt, wie Menschen und wechselnde AI-Agenten in einer versionierten Arbeitsumgebung reproduzierbare und reviewfähige Architekturarbeit leisten können.
+
+AI wird dann zu einem brauchbaren Architekturassistenten, wenn sie innerhalb einer expliziten Arbeitsweise arbeitet — und wenn ihre Ergebnisse weiterhin durch Review, Messung und fachliche Realität geprüft werden.
+--
+
+toc::[]
+
+== Ich wollte keinen Architekten aus der Maschine
+
+Zunächst will ich als Ausgangslage noch einmal beschreiben, was für mich Software-Architekturarbeit ist.
+
+Wenn man davon ausgeht, dass _Softwarearchitektur aus den Entscheidungen entsteht, die Struktur, Qualitätsmerkmale und langfristige Veränderbarkeit eines Systems maßgeblich bestimmen_, dann ist die Arbeit des Architekten die Arbeit an diesen Entscheidungen. Sie besteht darin, die richtigen Fragen (zum richtigen Zeitpunkt) zu stellen, die relevanten Annahmen sichtbar zu machen, Risiken zu erkennen, sie zu prüfen und zu dokumentieren.
+
+Jedoch ist auch klar, dass nicht jede Entscheidung auch Einzug in die Architekturdokumentation finden muss. Architektonische Entscheidungen zeichnen sich durch zwei Hauptmerkmale aus:
+
+Schwere Reversibilität (schwerwiegende Folgen, hohe Änderungskosten):: Es sind Entscheidungen, die sich im späteren Projektverlauf nur mit extrem hohem Kosten- und Zeitaufwand wieder rückgängig machen oder ändern lassen.
+
+Hohe Tragweite:: Sie bestimmen den Rahmen für alle folgenden, kleineren Entwicklungsentscheidungen und schränken den künftigen Handlungsspielraum bewusst ein, um Ordnung zu schaffen.
+
+Die Kunst der Architekturarbeit ist also nicht unbedingt, technologisch die neuesten Trends zu kennen, sondern den gesamten Projektkontext so darzustellen, dass man zum einen nachvollziehen kann, _warum_ die Software so gebaut wurde, wie sie gebaut wurde und zum anderen, um bei neuen oder geänderten Anforderungen diese innerhalb dessen umzusetzen.
+
+Diese Kunst ist nicht unbedingt leicht zu beherrschen, wenn man an komplexe Softwareprodukte denkt, die in einem komplexen Umfeld mit vielen Stakeholdern entstehen. Sie erfordert Erfahrung, Urteilsvermögen und ein tiefes Verständnis der fachlichen und technischen Zusammenhänge. Dies ohne ein strukturiertes Arbeiten und eine explizite Arbeitsweise zu erreichen, ist nahezu unmöglich. Und genau diese explizite Arbeitsweise will ich mit der AI teilen, damit sie als Assistent arbeiten kann.
+
+Ich möchte explizit NICHT, dass die AI mir als Architekten Entscheidungen abnimmt. Was ich möchte, ist, dass die AI _mitdenkt_. Sie kennt meine Arbeitsweise. Sie kennt den Projektkontext und sie hat den _Weitblick_, mich bei Widersprüchen auf diese aufmerksam zu machen, bzw. hilft mir, die richtigen Fragen zu stellen, die relevanten Annahmen sichtbar zu machen und zu prüfen und die Entscheidungen zu dokumentieren. AI soll mir helfen, die Architekturarbeit effizienter und effektiver zu gestalten.
+
+Die Bezeichnung _Assistent_ wähle ich bewusst. Denn die AI soll mir assistieren und nicht dirigieren. Genau, was ich mir von einem guten, verantwortungsvollen Entwicklungsteam wünsche: verstehen, was gefordert ist und kritisch hinterfragen, wenn etwas nicht passt.
+
+== Warum einzelne Prompts keine Arbeitsweise ergeben
+
+Wie habe ich mit der AI zu arbeiten begonnen? Wahrscheinlich wie viele andere auch: ich habe ein AI-Tool installiert (oder über den Browser erreicht) und einen _Prompt_ entworfen, der im Großen und Ganzen initial aus einer Frage bestand. Eigentlich ähnlich, wie ich bis dato _gegoogelt_ habe.
+
+Was ich sehr schnell zu schätzen lernte, war, dass ich nicht nur Ergebnisse präsentiert bekam, in denen irgendwie meine Frage behandelt wurde, sondern ich bekam eigentlich sehr schnell vernünftige Antworten, die in den Kontext meiner Frage passten. Und ich konnte die Antworten auch noch weiter verfeinern, indem ich weitere Fragen stellte. Ich konnte also mit der AI _interagieren_ und bekam Antworten, die aufeinander aufbauten.
+
+Was ich aber auch relativ schnell lernte: Mit zunehmender Gesprächsdauer wurden meine Ergebnisse nicht automatisch besser. Relevante Informationen gingen zwischen älteren Annahmen, Zwischenständen und Korrekturen unter. Dabei spielte es keine entscheidende Rolle, woher der Kontext stammte — aus dem Gespräch selbst, aus gespeicherten Notizen, die das Werkzeug über mich und meine Projekte angelegt hatte, oder aus Dateien des Repositories. Mehr verfügbarer Kontext war noch kein besser ausgewählter Kontext.
+
+Daraus entstand für mich die wichtigere Konsequenz: Projektwissen muss außerhalb einzelner Sessions strukturiert, versioniert und überprüfbar vorliegen. Eine neue Arbeitssitzung soll den relevanten Stand rekonstruieren können, ohne den gesamten bisherigen Gesprächsverlauf übernehmen zu müssen.
+
+Davon unabhängig erlebte ich die sogenannte _Halluzination_: Das Modell optimierte auf eine plausible Antwort — nicht darauf, seine Unsicherheit zuverlässig offenzulegen. Das Ergebnis klang fundiert und war trotzdem falsch. Gespeichertes Wissen über mich und meine Projekte schützt davor nicht. Es ist selbst nur eine weitere Quelle von Kontext, die falsch sein kann — und dann besonders überzeugend falsch ist, weil sie vertraut klingt.
+
+Was mir aus diesen Erfahrungen klar wurde:
+
+[.highlight.info]
+--
+Mit zunehmender Handlungsfähigkeit der AI muss die Arbeitsweise des Projekts expliziter werden — nicht die einzelne Anweisung ausführlicher.
+--
+
+=== AI braucht belastbaren Projektkontext
+
+Es wurde mir klar, dass die AI besser antwortet, wenn sie _weiß_, in welchem Kontext sie antworten muss. Lange habe ich daraus den naheliegenden Schluss gezogen: Die Antworten werden besser, je mehr sie von diesem Kontext kennt.
+
+Dieser Satz stand hier drei Wochen lang, bis mich eine Prüfung meines eigenen Fachartikels vom Gegenteil überzeugt hat. Sichtbar wurde es mir also beim Schreiben; in der Softwareentwicklung ist das Muster dasselbe, denn ein vollständig geladenes Repository ist noch keine gute Kontextauswahl. Was hilft, ist nicht die Menge, sondern die Struktur. Wissen, das typisiert, versioniert und miteinander verbunden ist, verbessert die Ausgangslage; wächst dagegen nur der Umfang, geht die relevante Aussage in ihm unter. Ein Kontext, der alles enthält, ist einem, der das Richtige enthält, unterlegen — und er ist teurer.
+
+Neben dem Kontext braucht die AI Regeln, wie sie ihn zu benutzen hat.
+
+In der Software-Architektur wäre es fatal, wenn die AI fehlenden Projektkontext durch eigene Annahmen ersetzte oder den Lösungsraum eigenmächtig erweiterte, nur weil sie im vorhandenen Wissen keinen Anknüpfungspunkt findet. Sie muss wissen, dass ein Feature-Request nicht einfach umgesetzt werden soll, sondern dass er in den bestehenden Projektkontext passen muss. D. h., sie muss die Anforderungen, Rahmenbedingungen, Stakeholderinteressen, Qualitätsziele, Risiken und bereits getroffene Entscheidungen kennen — einschließlich ihrer Begründung und Beziehungen zueinander. Kurz: denselben belastbaren Projektkontext, den auch ein menschlicher Mitarbeiter für die aktuelle Arbeit benötigt.
+
+Und das habe ich auch gelernt: Wenn ich unterschiedliche Arbeiten innerhalb einer Session von meinem Assistenten erledigen lasse, leidet die Qualität. Lasse ich zum Beispiel ein Feature in derselben Sitzung planen, entwickeln und prüfen, ist das Ergebnis in meiner Erfahrung schwächer, als wenn die Schritte in eigenen Sessions laufen. Das Muster kennt man aus den eigenen Projekten: Ein Test, den der Entwickler zu seiner eigenen Umsetzung schreibt, prüft vor allem das, was er ohnehin bedacht hat. Er ist deshalb nicht der schlechtere Test — er ergänzt die eigene Perspektive nur nicht um eine zweite. Und genau das ist der Grund, warum ich die Arbeitsweise explizit machen muss: damit die AI weiß, wie sie den Projektkontext zu benutzen hat und an welcher Stelle die Umsetzung endet und die Prüfung beginnt. Wer diese Prüfung übernimmt, legt meine Arbeitsweise allerdings nicht fest. Das ist eine eigene Frage, und sie hat mich später mehr beschäftigt als die Trennung selbst.
+
+[.highlight.info]
+--
+Die Dokumentation aller wichtigen Entscheidungen bleibt einem auch bei der Arbeit mit AI nicht erspart. Sie wird eigentlich noch wichtiger, wenn man nicht will, dass man einen übermotivierten Mitarbeiter hat, der plötzlich ein Microservice-Hochsicherheitssystem entwirft (und vielleicht auch direkt implementiert), obwohl man nur einen einfachen Monolithen haben wollte, für den auch eine simple UserId/Passwort-Authentifizierung reicht.
+--
+
+Die Architektur enthält also eine Menge an Wissen, die es bei der Entwicklung der Software gilt zu beachten. Je komplexer die Software wird, die gebaut werden soll, desto mehr gibt es zu beachten. Kein Mensch kann sich alles im Kopf behalten. So auch nicht die AI. Menschen helfen sich in der Regel, indem sie sich merken, woher sie im Falle eines Falles die Informationen bekommen, die sie gerade benötigen. Genau gleich verhält es sich auch bei der AI: Sie muss wissen, wo der relevante Projektkontext liegt, wie er zusammenhängt und was sie vor einer Änderung prüfen muss.
+
+Aus dieser Erkenntnis entstand schließlich eine versionierte Arbeitsumgebung aus Wissen, Regeln, ausführbaren Arbeitsabläufen und überprüfbaren Artefakten. Wie diese Umgebung aufgebaut ist, beschreibe ich im xref:{basedir}/articles/ai/ai-harness.adoc[zweiten Artikel]. Entscheidend ist hier zunächst, warum ich sie überhaupt brauchte.
+
+Dass eine solche Umgebung selbst gebaut und gepflegt werden muss, ist keine Eigenheit meines Vorgehens. Alexander Kaserbacher fasst den Punkt in seinem Vortrag https://www.embarc.de/harness-engineering-sas-preview-ak/[_Architekturziele für Coding Agents mit Harness Engineering_] zusammen. Die hier und im Folgenden zitierten Sätze stehen so auf den https://speakerdeck.com/alexksbr/architekturziele-fur-coding-agents-mit-harness-engineering[öffentlichen Folien des Vortrags]:
+
+[quote, Alexander Kaserbacher, "Architekturziele für Coding Agents mit Harness Engineering, SAS Preview 2026, 26. Mai 2026"]
+____
+Coding Agents sind nicht zuverlässig genug, um sie produktiv ohne Aufsicht einzusetzen. Harness Engineering automatisiert diese Aufsicht teilweise, benötigt aber selbst Engineering-Arbeit.
+____
+
+Der zweite Halbsatz ist der wichtigere, und er beschreibt genau das, was ich unterschätzt hatte. Eine solche Arbeitsumgebung ist kein einmalig formulierter Prompt und keine fertige Sicherheitsinstanz. Sie wird entworfen, sie hat Fehler, sie braucht Prüfung und sie entwickelt sich weiter (_"Harness wird entworfen, hat Bugs, braucht Tests, wird iteriert und muss sich weiterentwickeln" (Kaserbacher)_).
+
+_Eingebettet_ in so einen _Harness_ wird die AI jede Aufgabe geduldig wiederholen. Auch beim zwanzigsten Feature-Request — ohne plötzlich zu erklären, der Prozess sei diesmal wirklich unnötig. Und sie wird die Ergebnisse beharrlich und erstaunlich detailgenau produzieren — solange Arbeitsweise und Kontext tatsächlich tragen. Ob dabei zweimal dasselbe herauskommt, ist eine andere Frage; sie stellt sich weiter unten.
+
+== AI beseitigt auch nützliche Reibung
+
+image::ai-adr-factory.webp["Eine Maschine, bedient von einem AI-Assistenten, produziert Stapel von Entscheidungsdokumenten, während ich am Hebel bremse und einen einzelnen Architekturplan hochhalte", role="mobile-size-full size-50 right"]
+
+Beharrlichkeit und Detailgenauigkeit können aber kontraproduktiv sein. Stellen Sie sich vor, Sie haben die grundsätzliche Vorgehensweise, dass jede architektonische Entscheidung in einem ADR (Architecture Decision Record) dokumentiert wird.
+
+Allein aufgrund des Aufwandes, so ein ADR zu schreiben, beginnen menschliche Mitarbeiter im Projekt in der Regel abzuwägen, ob eine Entscheidung, zum Beispiel die Festlegung auf eine bestimmte Konfiguration, tatsächlich schon eine Architekturentscheidung ist. Menschliche Mitarbeiter werden abwägen, ob die Missachtung so einer Entscheidung später zu Problemen führen könnte. Sie werden abwägen, ob die Entscheidung so schwerwiegend ist, dass sie dokumentiert werden muss. Sie werden abwägen, ob die Entscheidung so weitreichend ist, dass sie dokumentiert werden muss.
+
+Bei der AI kann das anders sein. Sie weiß: "Ah, wir haben eine Entscheidung getroffen. Entscheidungen werden in ADRs dokumentiert. Also schreibe ich mal ein ADR". Man kann nicht sagen, dass die AI an dieser Stelle falsch handelt. Aber sie handelt nicht wirklich sinnvoll.
+
+Es kann also passieren, dass mit der AI schnell _zeremonielle Überdokumentation_ entsteht.
+
+Dieses Beispiel ist ein Gedankenexperiment und kein Protokoll — anders als die Fälle in den folgenden Kapiteln. Es steht hier, weil es die Bremse begründet, die ich mir dagegen eingebaut habe.
+
+Man muss auch der AI einen _Stop-Point_ setzen: "Würde ohne diesen dauerhaften Record später wahrscheinlich jemand falsch entscheiden oder eine wichtige Annahme übersehen?"
+
+[.highlight.info]
+--
+_Stop-Points_ sind bei der Beschreibung von Anweisungen und Regeln in einem Harness sehr wichtig. Sie verhindern, dass die AI zwar korrekt, aber nicht sinnvoll handelt.
+--
+
+== Warum Review, Messung und fachliche Realität unverzichtbar bleiben
+
+Je genauer die Arbeitsweise beschrieben ist, desto zuverlässiger arbeitet die AI darin. Das ist der Punkt der vorangegangenen Kapitel. Und es ist zugleich der Grund, warum die Prüfung von außen nicht wegfällt, sondern wichtiger wird: Eine AI, die sich an die Regeln hält, produziert Ergebnisse, die aussehen wie geprüfte Ergebnisse.
+
+[#jede-korrektur]
+=== Jede Korrektur erzeugt einen Stand, den noch niemand geprüft hat
+
+Ein Beispiel, an einem Stück. Zu Beginn jedes Arbeitstages lasse ich mir den Stand meiner Repositories zusammenstellen. An den Regeln, die das tun, sind an einem einzigen Tag sechs Fehler gefunden worden; drei davon erzähle ich hier, weil sie zusammen einen Bogen ergeben. Der Schritt, um den es geht, soll alle Branches auflisten, die Arbeit tragen, die noch nicht im Hauptbranch angekommen ist. Er besteht aus zwei Teilen: einem Absatz Prosa, der sagt, was er leisten soll, und einem Shell-Kommando, das es tut.
+
+Die Prosa sagt ausdrücklich: Eine Abfrage, die nicht durchläuft, ist eine vermerkte Lücke und kein leeres Ergebnis. Das Kommando begann mit einem Aufruf an die GitHub-API, dessen Ausgabe durch zwei Filter in eine Schleife lief. Schlägt dieser Aufruf fehl — Netz, Token, Rechte —, laufen die Filter über nichts, die Schleife dreht null Durchgänge, und die Kette meldet Erfolg. Genau der Fall, den die Prosa als Lücke behandelt wissen wollte, wurde als „nichts gefunden“ verbucht.
+
+Was das kostet, hatte ich einen Tag vorher gesehen, wenn auch aus einem anderen Grund: Der Tageseintrag verzeichnete ein Thema als unbearbeitet, während vier Commits dazu auf einem Branch lagen, den der Schritt gar nicht ansah. Ein späterer Leser hätte dem Eintrag geglaubt, denn er sah aus wie ein geprüfter Stand.
+
+Die Korrektur war schnell: erst die Abfrage einzeln prüfen, dann iterieren, am Ende genau ein Urteil. Die nächste Prüfrunde fand daran zwei neue Fehler. Die Abfrage las nur die erste Antwortseite — jenseits von hundert Branches hätte der Schritt „vollständig geprüft“ gemeldet, nachdem er einen Teil angesehen hatte. Und die Regel, bei gleichem Namen den lokalen Branch zu nehmen, ist nur richtig, solange der Remote-Branch in ihm enthalten ist; andernfalls verwirft sie genau die Commits, die zu finden gewesen wären. Auch das war kein Gedankenspiel: Mein lokaler Branch stand bei sechsundzwanzig Commits, der Remote-Branch bei dreißig.
+
+Der Vorgang ist https://github.com/docs-as-code-toolkit/architecture-knowledge-toolkit/pull/90[öffentlich nachlesbar], samt der Prüfläufe, mit denen jede Korrektur gegen ihren eigenen Fehlerfall getestet wurde.
+
+Keiner dieser Fehler fiel beim Schreiben auf. Sichtbar wurden sie erst in den anschließenden, getrennten Prüfrunden — jeweils in dem Moment, in dem etwas anderes repariert wurde.
+
+Alle drei haben dieselbe Form: Die Prosa des Schrittes versprach mehr, als sein ausführbares Mittel einlöste. Prosa und Kommando waren für sich genommen plausibel; zusammen waren sie eine Zusage ohne Deckung. Diese Form ist unauffälliger als ein Widerspruch zwischen zwei Dokumenten, und am gefährlichsten ist sie dort, wo sie wie Absicherung aussieht: Ein Prüfschritt, der eine Ausgabe erzeugt, aber keinen Weg hat zu scheitern, liest sich wie Abdeckung — und niemand sieht ihn sich ein zweites Mal an, gerade weil er da ist.
+
+[.highlight.warning]
+--
+Ein Guard ohne Fehlerpfad ist schlechter als gar keiner. Ein fehlender Guard ist eine bekannte Lücke; ein Guard, der nicht fehlschlagen kann, ist eine Lücke, die sich als geschlossen ausgibt.
+--
+
+Seither stelle ich an jede Zusicherung, die ich schreiben lasse, eine einzige Frage: Welche konkrete Eingabe brächte sie zum Fehlschlagen? Wer darauf keine Antwort hat, prüft nichts.
+
+Das ist die Erfahrung, die ich am wenigsten erwartet hatte. Unzuverlässig war nicht das einzelne Ergebnis, sondern der Schritt von einem Ergebnis zum nächsten. Dabei beobachtete ich wiederholt dasselbe Muster: Der gerade bearbeitete Ausschnitt wurde für den ganzen Zusammenhang gehalten. Das zeigte sich auf zwei Arten.
+
+Nach einer Korrektur zog die AI in dieselbe Richtung weiter — auch an Stellen, an denen nichts zu korrigieren war. Und wo eine Regel an einer zweiten Stelle gebraucht wurde, übernahm sie deren Wortlaut, nicht aber den Bereich, für den die Regel gilt. Die Kopie sagt dann dasselbe wie das Original und meint etwas anderes.
+
+[.highlight.info]
+--
+Die unabhängige Perspektive ist keine Station am Ende. Sie wird je Korrekturrunde fällig, weil jede Korrektur einen Stand erzeugt, den noch niemand geprüft hat.
+--
+
+In meiner Arbeitsumgebung übernimmt diese Prüfung der _Convergence Check_, den ich dafür selbst durchführe oder in einer neuen Sitzung laufen lasse. Spätestens vor dem Merge ist er Pflicht, und nach jeder Nacharbeit läuft er erneut. Wie er arbeitet, beschreibe ich im xref:{basedir}/articles/ai/ai-harness.adoc#convergence-check[zweiten Artikel].
+
+Die Arbeitsumgebung ist deshalb kein Regelwerk, das man einmal aufschreibt, sondern Software mit demselben Lebenszyklus — _plan → implement → verify → learn_. Auch Skills, Contracts und Prüfschritte werden geplant, umgesetzt, unabhängig geprüft und aus realen Fehlerfällen weiterentwickelt.
+
+Kaserbacher nennt diese Schleife den _Steering Loop_:
+
+[quote, Alexander Kaserbacher, "Architekturziele für Coding Agents mit Harness Engineering, SAS Preview 2026, 26. Mai 2026"]
+____
+Der Mensch steuert den Agent, indem er die Harness iterativ verbessert.
+____
+
+Genau das ist an jenem Tag passiert. Korrigiert wurde nicht nur der falsche Tageseintrag, sondern der Schritt, der ihn erzeugt hat — damit derselbe Fehlerfall im nächsten Lauf auffällt, statt erneut als „nichts gefunden“ durchzugehen.
+
+=== Warum der Assistent das nicht selbst findet
+
+Die naheliegende Antwort wäre, die Prüfung ebenfalls der AI zu überlassen. Sie ist darin auch gut — an fremden Artefakten. In meiner Arbeit erwies sie sich jedoch gerade an ihrem eigenen, unmittelbar zuvor korrigierten Ergebnis als besonders unzuverlässig. Und genau um diesen Stand geht es nach jeder Korrekturrunde.
+
+Der zweite Reflex ist, dafür einen zweiten Agenten zu starten. Auch das trägt nicht von selbst.
+
+[.highlight.info]
+--
+Zwei Agenten sind nicht automatisch zwei unabhängige Perspektiven. Gemeinsamer Kontext und dieselben ungeprüften Annahmen erhöhen das Risiko, dass beide denselben Fehler übersehen.
+--
+
+Dahinter steckt eine Entscheidung. Meine Arbeitsumgebung beschreibt Abläufe — Umsetzung, Abnahme — und legt bewusst nicht fest, wer sie ausführt. Ohne eine zusätzliche Orchestrierung, die das verlangt, kann deshalb derselbe Agent eine Änderung umsetzen und anschließend abnehmen. Warum ich sie trotzdem so geschnitten habe und was die Alternative gekostet hätte, steht im xref:{basedir}/articles/ai/ai-harness.adoc#agenten-austauschbar[zweiten Artikel]; hier zählt die Folge.
+
+Und selbst wenn sie es verlangte, wäre die Rollenzuweisung allein noch nicht die Lösung. Unabhängig wird eine Prüfung nicht dadurch, dass ein anderer Name über ihr steht, sondern dadurch, dass sie sich ihren Kontext neu aufbaut: aus dem Repository, statt aus dem Gesprächsverlauf, in dem die zu prüfende Annahme überhaupt erst entstanden ist. Ein Rollenwechsel ohne diesen Schnitt benennt die zweite Perspektive nur.
+
+In meiner heutigen Arbeitsweise sorge ich deshalb selbst für diese unabhängige Perspektive: Ich prüfe selbst oder starte eine neue Prüfsitzung, die nichts aus der Umsetzungssitzung mitbringt und sich ihr Bild aus dem Feature Request und den bestätigten Projektartefakten selbst macht. Dass diese Lücke besteht, steht bei mir deshalb nicht in einer Fußnote, sondern als Risiko in der Entscheidung, die sie verursacht hat. Reviewt ist dieses Risiko selbst noch nicht; auch das steht dort.
+
+=== Messung sagt, ob es läuft — nicht, ob es die richtige Frage war
+
+Eine grüne Pipeline ist ein starkes Signal und ein schwacher Beweis. Sie sagt, dass die bekannten, formalisierten Fehlerklassen nicht aufgetreten sind. Sie sagt nichts darüber, ob die Frage, die da beantwortet wurde, die richtige war.
+
+Erlebt habe ich das in https://github.com/dieterbaier/budget[`budget`], einer kleinen Haushaltsanwendung, an der ich meine Arbeitsweise gegen echte Arbeit prüfe. Die Szenarien waren vollständig grün, und trotzdem war ein ausdrücklich geforderter Nutzerpfad nicht abgedeckt: Geprüft wurden die fachlichen Abläufe im Backend, und der Fehler saß eine Schicht darüber, im Weg des Nutzers durch die Oberfläche. Gefunden hat die Lücke erst ein Review, das getrennt von der Umsetzung lief — und nach ihrer Korrektur fand dasselbe Vorgehen einen weiteren Zustandsfehler.
+
+Gegen diese Lücke half nur das Review. Gefordert war der Pfad ja; geprüft wurde eine Schicht darunter — und keine Messung merkt von selbst, dass sie auf der falschen Ebene ansetzt. Ob sich dafür überhaupt eine bauen ließe, ist offen: Sie müsste wissen, wofür das System da ist.
+
+Eine zweite Klasse trifft die Messung genauso wenig, und sie steht nicht im Code, sondern in dem, was ich über das Projekt schreibe: eine Behauptung, die das Projekt nicht belegen kann. In `budget` fand das Review unter anderem eine Formulierung, die überzog, was dieses Projekt beweisen kann. Dorthin kommt keine Pipeline — sie prüft Verhalten, und dies ist kein Verhalten, sondern eine Aussage darüber. Es ist dieselbe Zusage ohne Deckung wie oben, nur eine Ebene höher: nicht ein Prüfschritt, der mehr verspricht als sein Mittel, sondern ein Satz, der mehr verspricht als das Projekt.
+
+Derselbe Fehler begegnete mir später außerhalb der Softwareentwicklung noch einmal: beim Schreiben eines Fachartikels. Dort war die geforderte Eigenschaft die maximale Zeichenzahl des Zielmediums. Solange sie nicht automatisch mitgeprüft wurde, machte jede einzelne Verbesserung den Text inhaltlich besser — und das Gesamtergebnis gleichzeitig unbrauchbarer für das Zielmedium.
+
+Der Fall mit der Zeichenzahl ließ sich anders schließen als die Fälle in `budget`, und darin liegt der Unterschied: Die geforderte Eigenschaft war eine Zahl. Was in solchen Fällen hilft, ist, gegen eine harte, ausführbare Grenze zu rechnen statt gegen eine Beschreibung. Eine Beschreibung kann man einhalten wollen; eine Grenze rechnet nach. Im Produkt kann diese Rolle ein Payload-Budget, eine Latenzgrenze oder ein fachliches Akzeptanzkriterium übernehmen. Wo sich keine solche Grenze formulieren lässt oder die Prüfung auf der falschen Ebene ansetzt, bleibt es beim Review — so wie in `budget`.
+
+=== Die fachliche Realität hat das letzte Wort
+
+Der dritte Prüfstein liegt außerhalb des Repositories. Wenn ein bestehendes System abgelöst wird, ist häufig nur dieses System selbst das verlässliche Orakel dafür, ob die Spezifikation stimmt — nicht die Dokumentation, die es beschreibt, und erst recht nicht die Rekonstruktion, die eine AI aus dieser Dokumentation ableitet.
+
+In `budget` habe ich das am https://github.com/dieterbaier/budget/blob/0e00a1f4f3ebabcdedfeeb788a24e6006fce9c58/diary/2026-07-29-domain-model.adoc[eigenen Projekt] erlebt. Die Anwendung soll ein Haushaltsbuch in Notion ablösen, und ihre wichtigste Zahl sind die monatlichen Ausgaben. Berechnet wurden sie als Summe des laufenden Kalendermonats: spezifiziert, getestet, von jeder Prüfung bestätigt. In Notion las ich aber etwas anderes, nämlich einen Durchschnitt über alle bisher erfassten Monate. Aufgefallen ist das erst, als ich Bildschirmfotos der alten Tabelle neben Dokumentation und Code gelegt habe: Drei Zeilen teilten durch denselben krummen Wert, und den kann kein Kalendermonat liefern. Die Tests hatten in allem recht, was sie gefragt wurden. Falsch war die Frage, also die Spezifikation.
+
+Das laufende System ist damit das stärkste Orakel dafür, was heute tatsächlich geschieht. Ob dieses Verhalten fachlich richtig ist und erhalten bleiben soll, bleibt eine eigene Entscheidung: Ein Altsystem kann Fehler enthalten, und es zeigt oft historisch gewachsenes Verhalten, das im Zielsystem bewusst nicht fortgeschrieben werden soll.
+
+Das Repository ist dagegen der autoritative, reviewte Wissens- und Übergabestand des Projekts: Was entschieden, angenommen und vereinbart wurde. Das laufende System und das Repository beantworten damit verschiedene Fragen. Wo Dokumentation und Beobachtung auseinandergehen, ist zuerst die Dokumentation zu korrigieren und nicht die Beobachtung — und erst danach zu entscheiden, ob das beobachtete Verhalten überhaupt gewollt ist.
+
+Damit sind es drei Prüfsteine, und keiner ersetzt einen anderen. Sie beantworten verschiedene Fragen:
+
+Review:: Erzählen Artefakte und Umsetzung dieselbe Geschichte?
+
+Messung:: Werden formalisierte Grenzen und Kriterien eingehalten?
+
+Beobachtung und fachliche Entscheidung:: Entspricht das Ergebnis der tatsächlichen und der gewünschten Realität?
+
+== Fazit: Der Assistent darf wechseln, die Arbeitsweise bleibt
+
+Am Anfang stand die Sorge, die Architekturarbeit an eine Maschine abzugeben. Sie hat sich nicht bestätigt — aber aus einem anderen Grund als erwartet. Nicht weil die AI zu schwach dafür wäre: An den Fragen und den Annahmen arbeitet sie mit, und sie ist darin gut. Was sie nicht übernimmt, ist die Verantwortung dafür, ob es die richtigen Fragen waren und welche Entscheidung aus ihren Antworten folgt.
+
+Kaserbacher kommt von der Mechanik her zum selben Ergebnis:
+
+[quote, Alexander Kaserbacher, "Architekturziele für Coding Agents mit Harness Engineering, SAS Preview 2026, 26. Mai 2026"]
+____
+Architekturarbeit wird wichtiger: Kontext verstehen, Ziele klären, Regeln formulieren.
+____
+
+Mit wachsender Handlungsfähigkeit des Agenten verschwindet Architekturarbeit also nicht. Sie verlagert sich — auf explizite Ziele, überprüfbare Leitplanken, die Auswahl des Kontextes und das fachliche Urteil darüber, ob das Richtige entsteht.
+
+Verändert hat sich etwas anderes. Ich schreibe meine Arbeitsweise heute auf, weil sonst niemand sie kennt, der morgen mitarbeitet. Das war vorher eine Tugend und ist jetzt eine Voraussetzung. Und es hatte einen Nebeneffekt, den ich nicht kommen sah: Eine Arbeitsweise, die man einer Maschine erklären muss, wird dabei zum ersten Mal wirklich explizit. Die Lücken, die ein neuer Kollege nach zwei Wochen bemerkt hätte, fallen schon in der ersten Sitzung auf.
+
+Die Überschrift dieses Kapitels ist keine Vermutung, sondern etwas, das ich inzwischen geprüft habe. Der Übergabepunkt zwischen zwei Arbeitssitzungen liegt bei mir nicht im Gesprächsverlauf, sondern im Repository — als Eintrag, den der nächste liest, gleich mit welchem Werkzeug er ihn öffnet. An dem Tag, von dem dieser Artikel mehrfach erzählt, hat das getragen: der Eintrag lag im Repository, war ohne Gedächtnis auffindbar und ließ sich gegen die Realität abgleichen; und genau dieser Abgleich hat den Fehler gefunden.
+
+[.highlight.info]
+--
+Der Assistent ist austauschbar. Der Projektkontext und die Arbeitsweise sind es nicht.
+--
+
+Ein letzter Punkt, und er ist mir wichtiger als alles Vorherige: Für diese Arbeitsweise gilt derselbe Lebenszyklus, den ich weiter oben für die Arbeitsumgebung beschrieben habe. Sie wird geplant, umgesetzt, geprüft und aus der Realität nachgeschärft, und fertig ist sie damit nie. Sie ändert sich nicht nur, wenn sie Fehler enthält, sondern auch, wenn sich die Arbeit ändert, für die sie gedacht ist. Die sechs Fehler in meinen eigenen Prüfregeln, von denen ich drei erzählt habe, fielen an einem einzigen Tag auf, und keiner davon beim Schreiben.
+
+Wer seine Arbeitsweise explizit macht, gewinnt also keine Sicherheit. Er gewinnt eine Stelle, an der man nachsehen kann.
+
+// Generated article navigation (previous/next series links and related articles).
+ifeval::["{type}" != "readme"]
+include::{docfile}/../generated/{docname}-navigation.adoc[opts=optional]
+include::{docfile}/../generated/{docname}-comments.adoc[opts=optional]
+endif::[]

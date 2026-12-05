@@ -1,0 +1,26 @@
+id: ART-006-ai-harness
+type: Article
+title: "Prompting skaliert schlecht: Ein AI Harness für Architekturarbeit"
+status: preview
+owner: "Dieter Baier"
+created: '2026-08-04'
+reviewed: false
+generated: false
+language: de
+audience:
+  - employers
+  - clients
+  - technical-community
+channels:
+  - website
+summary_de: "Technischer Artikel über eine versionierte Arbeitsumgebung, in der Menschen und wechselnde AI-Agenten reproduzierbare und reviewfähige Architekturarbeit leisten können."
+source: src-content/profile/site/articles/ai/ai-harness.adoc
+tags:
+  - ai
+  - docs-as-code
+skills:
+  - Software-Architektur
+  - Docs-as-Code
+previous: ART-005-ai-als-assistent
+relations: []
+metadata_version: '1.0'

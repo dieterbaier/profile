@@ -1,0 +1,25 @@
+id: ART-005-ai-als-assistent
+type: Article
+title: "Wie ich mit AI arbeite, ohne ihr die Architektur zu überlassen"
+status: preview
+owner: "Dieter Baier"
+created: '2026-08-04'
+reviewed: false
+generated: false
+language: de
+audience:
+  - employers
+  - clients
+  - technical-community
+channels:
+  - website
+summary_de: "Persönlicher Erfahrungsartikel: Wie AI als Architekturassistent mitarbeiten kann, ohne Verantwortung, fachliche Entscheidung und Arbeitsweise zu übernehmen."
+source: src-content/profile/site/articles/ai/ai-als-assistent.adoc
+tags:
+  - ai
+skills:
+  - Software-Architektur
+previous: ART-004-ai-serie
+next: ART-006-ai-harness
+relations: []
+metadata_version: '1.0'

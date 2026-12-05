@@ -1,0 +1,101 @@
+= AI in der Architekturarbeit: worum es in dieser Serie geht
+ifdef::buildsite[]
+:basedir: ../..
+endif::[]
+include::{includesdir}/../../revinfo.adoc[]
+:author: Dieter Baier
+:author_page: index.html
+:revremark: Zwei Artikel über Haltung und Mechanik
+:revnumber: 0.3
+:revdate: 12/2026
+:active: articles
+include::{includesdir}/docheader.adoc[]
+
+ifeval::["{type}" != "readme"]
+include::{docfile}/../generated/{docname}-tags.adoc[opts=optional]
+// Generated translation provenance; empty unless the article is a translation.
+include::{docfile}/../generated/{docname}-translation.adoc[opts=optional]
+endif::[]
+
+[.highlight.info]
+--
+Ich habe meine Arbeitsweise explizit gemacht, damit eine AI darin mitarbeiten kann.
+
+Der Praxistest hat danach gezeigt, dass auch diese Arbeitsweise nicht die Wahrheit besitzt. Sie muss wie jede Architektur laufend an der Realität geprüft werden.
+
+Diese Serie beschreibt beides: die Haltung, mit der ich mit einem Assistenten arbeite, und die Umgebung, in der das reproduzierbar wird.
+--
+
+toc::[]
+
+== Zwei Perspektiven auf dieselbe Entwicklung
+
+Über AI in der Softwareentwicklung lässt sich auf zwei Ebenen sprechen, und sie werden gerne vermischt.
+
+Die eine Ebene ist eine Haltungsfrage: Wofür bleibe ich verantwortlich, wenn ein Assistent mitarbeitet?
+
+Die andere ist eine Architekturfrage: Wie sieht die Umgebung aus, in der diese Zusammenarbeit reproduzierbar und reviewfähig wird?
+
+Ich habe die beiden Fragen getrennt, weil sie unterschiedliche Antworten brauchen. Die erste beantwortet man mit Erfahrung, die zweite mit Struktur.
+
+== Artikel 1: Die Haltung
+
+xref:{basedir}/articles/ai/ai-als-assistent.adoc[Wie ich mit AI arbeite, ohne ihr die Architektur zu überlassen] beantwortet die Frage:
+
+[quote]
+____
+Wie kann AI als Architekturassistent mitarbeiten, ohne Verantwortung, fachliche Entscheidung und Arbeitsweise zu übernehmen?
+____
+
+Der Artikel ist persönlich und beschreibt, was ich in der eigenen Arbeit beobachtet habe. An einer Stelle führt er die Beobachtung weiter zu einem Gedankenexperiment: dass AI nicht nur lästige Arbeit beseitigt, sondern auch nützliche Reibung — und was passiert, wenn ein Architekturentscheid kaum noch Aufwand kostet.
+
+== Artikel 2: Die Mechanik
+
+xref:{basedir}/articles/ai/ai-harness.adoc[Prompting skaliert schlecht: Ein AI Harness für Architekturarbeit] beantwortet die Frage:
+
+[quote]
+____
+Wie sieht eine versionierte Arbeitsumgebung aus, in der Menschen und wechselnde AI-Agenten reproduzierbare und reviewfähige Architekturarbeit leisten können?
+____
+
+Der Artikel ist technisch und methodisch. Er beschreibt, wie Contracts, Skills, Templates, Metamodelle und deterministische Werkzeuge zusammenspielen, und wo diese Umgebung endet.
+
+== Woher die Evidenz kommt
+
+Die Serie beruht nicht auf Demoprojekten, sondern auf vier Repositories, die es ohnehin gibt:
+
+* Das https://github.com/dieterbaier/profile[*Profilprojekt*] war der Ausgangspunkt: eine reproduzierbare Docs-as-Code- und Publishing-Arbeitsweise.
+* Das https://github.com/docs-as-code-toolkit/architecture-knowledge-toolkit[*Architecture Knowledge Toolkit*] macht diese Arbeitsweise explizit und wiederverwendbar — als Contracts, Skills, Templates, Metamodelle und deterministische Werkzeuge.
+* Das Projekt https://github.com/dieterbaier/budget[*budget*] ist der Testballon: eine eigene Anwendung, an der ausdrücklich geprüft wird, wo das Toolkit hilft, wo es stört, wo es Lücken hat und wo es falsche Sicherheit vermittelt.
+* Das Projekt https://github.com/dieterbaier/letterwright[*letterwright*] ist das zweite Praxisprojekt: eine einbettbare Bibliothek für Briefvorlagen, also ein Baustein für Anwendungen, die ich nicht kenne. Es ist nicht als Testballon angelegt, aber ebenso aufschlussreich: andere architektonische Anforderungen, dieselbe Arbeitsweise, und das Toolkit ist dort anders eingebunden.
+
+Die beiden Praxisprojekte sind der wichtigste Teil. Ein Toolkit, das nur an sich selbst geprüft wird, bestätigt vor allem sich selbst.
+
+Zu den Abbildungen: Die Illustration der ADR-Fabrik in Teil 1 ist mit einem KI-Bildgenerator entstanden. Die drei Diagramme in Teil 2 sind eigens für diese Serie entworfen und werden beim Build aus PlantUML-Quellen im Artikel erzeugt.
+
+== Was die Serie behauptet
+
+Die AI entscheidet nicht anstelle des Architekten.
+
+Sie arbeitet als Assistent innerhalb einer versionierten Arbeitsumgebung. Das Repository besitzt den reviewten, autoritativen Wissensstand des Projekts, nicht die Wahrheit über das laufende System; Review, Messung und fachliche Realität bleiben unverzichtbar.
+
+Eine grüne Pipeline ist kein Beweis dafür, dass die richtige fachliche Frage gestellt wurde.
+
+== Reihenfolge
+
+Lesen Sie den ersten Artikel zuerst.
+
+Er schafft Problemverständnis und Vertrauen. Der zweite liefert Architektur, Mechanik und Nachbaubarkeit — und ist ohne den ersten leicht als Werkzeugkatalog misszuverstehen.
+
+[.callout]
+--
+Der Assistent darf wechseln.
+
+Die Arbeitsweise bleibt.
+--
+
+// Generated article navigation (previous/next series links and related articles).
+ifeval::["{type}" != "readme"]
+include::{docfile}/../generated/{docname}-navigation.adoc[opts=optional]
+include::{docfile}/../generated/{docname}-comments.adoc[opts=optional]
+endif::[]
