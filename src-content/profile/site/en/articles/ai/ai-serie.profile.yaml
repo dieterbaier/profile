@@ -1,9 +1,10 @@
 id: ART-004-ai-serie-en
 type: Article
 title: "AI in architecture work: what this series is about"
-status: preview
+status: published
 owner: "Dieter Baier"
 created: '2026-12-05'
+published: '2026-12-05'
 reviewed: false
 generated: false
 language: en
@@ -21,7 +22,7 @@ source: src-content/profile/site/en/articles/ai/ai-serie.adoc
 tags:
   - ai
 skills:
-  - Software-Architektur
+  - Software-Architecture
   - AI
 next: ART-005-ai-als-assistent-en
 relations: []

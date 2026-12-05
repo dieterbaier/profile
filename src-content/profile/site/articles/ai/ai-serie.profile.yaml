@@ -17,10 +17,10 @@ channels:
 summary_de: "Einstieg in eine zweiteilige Serie über KI als Architekturassistent: was die beiden Artikel beantworten, woher die Evidenz kommt und was die Serie behauptet."
 source: src-content/profile/site/articles/ai/ai-serie.adoc
 tags:
-  - ai
+  - ki
 skills:
   - Software-Architektur
-  - AI
+  - KI
 next: ART-005-ai-als-assistent
 relations: []
 metadata_version: '1.0'
