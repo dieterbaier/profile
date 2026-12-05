@@ -61,26 +61,32 @@ module DeploySources
   end
 
   # Every problem found in the workflows below `root`, as messages naming the
-  # workflow, the job, and the directory.
-  def workflow_violations(root)
+  # workflow, the job, and the directory. `destinations` is the registry; a
+  # test passes its own to show how a new destination behaves.
+  def workflow_violations(root, destinations: DESTINATIONS)
     workflow_files(root).flat_map do |path|
       workflow = YAML.safe_load(File.read(path)) || {}
       label = Pathname.new(path).relative_path_from(Pathname.new(root)).to_s
-      workflow.fetch('jobs', {}).flat_map { |name, job| job_violations(label, name, job || {}) }
+      workflow_dir = workflow.dig('defaults', 'run', 'working-directory')
+      workflow.fetch('jobs', {}).flat_map do |name, job|
+        job_violations(label, name, job || {}, destinations: destinations, workflow_dir: workflow_dir)
+      end
     end
   end
 
-  def job_violations(workflow, name, job)
+  def job_violations(workflow, name, job, destinations: DESTINATIONS, workflow_dir: nil)
     steps = job.fetch('steps', [])
     transfers = steps.each_with_index.flat_map { |step, index| transfers_in(name, index, step) }
-    where = "#{workflow}, job #{name}"
+    return [] if transfers.empty?
 
-    transfers.flat_map { |transfer| transfer_violations(where, transfer, steps) } +
-      (transfers.empty? ? [] : leaked_targets(where, steps))
+    where = "#{workflow}, job #{name}"
+    transfers.flat_map { |transfer| transfer_violations(where, transfer, steps, destinations) } +
+      directory_violations(where, job, steps, transfers, workflow_dir) +
+      leaked_targets(where, steps, destinations)
   end
 
-  def transfer_violations(where, transfer, steps)
-    allowed = DESTINATIONS[transfer.destination]
+  def transfer_violations(where, transfer, steps, destinations)
+    allowed = destinations[transfer.destination]
     if allowed.nil?
       return ["#{where} transfers #{transfer.source} to #{transfer.destination}, which is not a registered " \
               "destination; register it with the one target it may receive in #{GUARD_SCRIPT}"]
@@ -89,35 +95,71 @@ module DeploySources
       return ["#{where} publishes #{transfer.source} to #{transfer.destination}; only #{allowed} may go there"]
     end
     return [] unless GUARDED_DESTINATIONS.include?(transfer.destination)
-    return [] if guarded?(steps.first(transfer.step), transfer.source)
+    return [] if steps.first(transfer.step).any? { |step| guard_step?(step, transfer.source) }
 
     ["#{where} publishes #{transfer.source} to #{transfer.destination} without first running " \
-     "#{GUARD_SCRIPT} --public-target #{transfer.source}"]
+     "`#{guard_command(transfer.source)}` as a step of its own, without if, continue-on-error, shell, " \
+     'or working-directory']
+  end
+
+  def guard_command(source)
+    "ruby #{GUARD_SCRIPT} --public-target #{source}"
+  end
+
+  # The one form of the guard the check accepts. Anything that could let the
+  # step be skipped, let it fail without stopping the job, or resolve its
+  # argument against another directory than the transfer does is not a guard:
+  # an `if`, `continue-on-error`, another `shell`, a `working-directory`, or
+  # a script that does more than run the check.
+  def guard_step?(step, source)
+    return false if %w[if continue-on-error shell working-directory].any? { |key| step.key?(key) }
+
+    lines = step['run'].to_s.lines.map(&:strip).reject(&:empty?)
+    return false unless lines.size == 1
+
+    words = Shellwords.split(lines.first) rescue []
+    words.size == 4 && words[0] == 'ruby' && normalize(words[1]) == GUARD_SCRIPT &&
+      words[2] == '--public-target' && normalize(words[3]) == source
+  end
+
+  # A transfer and its guard name their directory relative to the workspace.
+  # Anything that moves the directory either resolves against breaks that:
+  # a default working directory for the workflow or the job, one on the
+  # transfer step, or a `cd` or lftp `lcd` inside it.
+  def directory_violations(where, job, steps, transfers, workflow_dir)
+    found = []
+    found << "#{where} runs in working directory #{workflow_dir} set for the workflow" if workflow_dir
+    job_dir = job.dig('defaults', 'run', 'working-directory')
+    found << "#{where} runs in working directory #{job_dir} set for the job" if job_dir
+    transfers.map(&:step).uniq.each do |index|
+      step = steps[index]
+      found << "#{where} transfers in step #{step_label(step)} from working directory #{step['working-directory']}" if step['working-directory']
+      if commands(step['run'].to_s).any? { |words| %w[cd lcd].include?(words.first) }
+        found << "#{where} changes directory in step #{step_label(step)} before transferring"
+      end
+    end
+    found.map { |message| "#{message}; a transfer must name its source relative to the workspace" }
   end
 
   # A non-public target named anywhere in a job that transfers to the webspace
   # can reach it by a way the transfer line does not show, for example a copy
-  # into the public target.
-  def leaked_targets(where, steps)
+  # into the public target. The one exception is a transfer of a target to the
+  # destination registered for it, which the registry already allows.
+  def leaked_targets(where, steps, destinations)
     steps.flat_map do |step|
-      text = [step['run'], step.dig('with', 'path')].compact.join("\n")
+      run = step['run'].to_s.lines.reject { |line| registered_transfer?(line, destinations) }.join
+      text = [run, step.dig('with', 'path')].compact.join("\n")
       NON_PUBLIC_TARGETS.select { |target| mentions?(text, target) }
                         .map { |target| "#{where} reads #{target} in step #{step_label(step)}; a job that deploys must not touch a non-public target" }
     end.uniq
   end
 
-  def mentions?(text, target)
-    text.match?(%r{(?<![\w/-])(?:\./)?#{Regexp.escape(target)}(?![\w-])})
+  def registered_transfer?(line, destinations)
+    transfers_in(nil, nil, { 'run' => line }).any? { |transfer| destinations[transfer.destination] == transfer.source }
   end
 
-  def guarded?(earlier_steps, source)
-    earlier_steps.any? do |step|
-      commands(step['run'].to_s).any? do |words|
-        script = words.index { |word| normalize(word) == GUARD_SCRIPT }
-        flag = words.index('--public-target')
-        script && flag && normalize(words[flag + 1].to_s) == source
-      end
-    end
+  def mentions?(text, target)
+    text.match?(%r{(?<![\w/-])(?:\./)?#{Regexp.escape(target)}(?![\w-])})
   end
 
   def transfers_in(job, index, step)
