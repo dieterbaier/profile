@@ -135,7 +135,7 @@ con ..> ff : evidence\n<size:11>(not checked by the validator)</size>
 
 The script is a fitness function. It runs on every `npm run build`, locally and in the pipeline, measures the built JavaScript and fails the build if it is over the limit. Its error message also says what _not_ to do then: "Either make it smaller or change the budget deliberately in QS-003 -- but change it as a decision, with the number that justifies it, rather than to make this pass."
 
-Exactly that case occurred. A feature with a second route brought the application bundle to 88.8 kilobytes, at a then limit of 70 kilobytes. Since then QS-003 allows 92 kilobytes and records the rationale and the price of raising it. Why a lighter router would not have been enough either I tell in my https://www.sigs.de/artikel/wenn-die-spec-nicht-reicht-architecture-aware-spec-driven-development-mit-ai/[article in IT Spektrum]; what interests us here is what the tools see of it.
+Exactly that case occurred. A feature with a second route brought the application bundle to 88.8 kilobytes, against the 70-kilobyte limit in force at the time. Since then QS-003 allows 92 kilobytes and records the rationale and the price of raising it. Why a lighter router would not have been enough either I tell in my https://www.sigs.de/artikel/wenn-die-spec-nicht-reicht-architecture-aware-spec-driven-development-mit-ai/[article in IT Spektrum]; what interests us here is what the tools see of it.
 
 The toolkit's metamodel validator runs in `budget` on every build of the documentation, locally via `./build.sh validate` and in the pipeline. As of 10 November 2026 it finds 60 artefacts, no error and no warning. If I mistype the target of the `verifies` relation in CON-008, it fails:
 
@@ -427,7 +427,7 @@ That describes the easy half. The harder question comes as soon as several agent
 
 The distinction is not academic. A platform that decomposes its *agents* by role is far from cutting its *capabilities* by role. Colloquially both are called _role-based_, and only the second is a decision about how the harness is built.
 
-=== The cut goes by capability
+=== The toolkit is organised around capabilities
 
 My workflows are named after work with a verifiable result:
 
@@ -492,7 +492,7 @@ Letting several agents work in parallel only shifts this boundary. In `letterwri
 
 The third boundary is the most important, and no tool moves it. Whether a limit is raised or the code improved, whether a risk is accepted, a regression deliberately tolerated or an ADR changed rather than superseded, is decided by a person. The harness can prepare these decisions, make the options and their price visible and record what was decided. It cannot make them. That includes letting a bad result stand. A Convergence Check that reports _not converged_ has done its job. It is not an instruction to bend the artefacts until the check is satisfied.
 
-What lies beyond all three boundaries I described in the xref:{basedir}/en/articles/ai/ai-als-assistent.adoc[first article]: a function that is specified and tested but cannot be reached from the interface; a statement that promises more than the project can back up; a calculation that, with a green pipeline, answers a question no one asked. `budget` keeps a record of who found which error, and human review appears there as often as automation. The column no tool reaches is the youngest: errors that only became visible when looking at the system being replaced.
+What lies beyond all three boundaries I described in the xref:{basedir}/en/articles/ai/ai-als-assistent.adoc[first article]: a function that is specified and tested but cannot be reached from the interface; a statement that promises more than the project can back up; a calculation that, with a green pipeline, answers a question no one asked. `budget` keeps a record of who found which error, and human review appears there at least as often as automation. The most recent are the errors no tool reaches: they only became visible when looking at the system being replaced.
 
 How far this holds I leave open. I work on `budget` and `letterwright` alone, both are young, and the toolkit is still changing all the time. The three parallel agents above gave a foretaste of teamwork: they needed the same agreements a team has to make. I have not experienced it with several people. A different limitation applies to the Convergence Check. It could only find the contradiction in ADR-028 because QS-018 was already in the repository and linked. How well it works in a grown body of artefacts without such artefacts, I have not tried.
 
