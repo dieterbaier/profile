@@ -1,0 +1,29 @@
+id: ART-005-ai-als-assistent-en
+type: Article
+title: "How I work with AI without handing it the architecture"
+status: preview
+owner: "Dieter Baier"
+created: '2026-12-05'
+reviewed: false
+generated: false
+language: en
+translation_of: ART-005-ai-als-assistent
+translation_source_digest: 52c8beca101c6dfad52f494038936a24e37c8304932eb6b8459c101a33d97280
+audience:
+  - employers
+  - clients
+  - technical-community
+channels:
+  - website
+summary: "Personal experience article on AI as an architecture assistant."
+summary_en: "Personal experience article: how AI can work as an architecture assistant without taking over responsibility, domain decisions and the way of working."
+source: src-content/profile/site/en/articles/ai/ai-als-assistent.adoc
+tags:
+  - ai
+skills:
+  - Software-Architektur
+  - AI
+previous: ART-004-ai-serie-en
+next: ART-006-ai-harness-en
+relations: []
+metadata_version: '1.0'
