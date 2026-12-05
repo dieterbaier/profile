@@ -1,4 +1,4 @@
-= Wie ich mit AI arbeite, ohne ihr die Architektur zu überlassen
+= Wie ich mit KI arbeite, ohne ihr die Architektur zu überlassen
 ifdef::buildsite[]
 :basedir: ../..
 endif::[]
@@ -29,11 +29,11 @@ endif::[]
 
 [.intro]
 --
-Wie arbeite ich als Softwarearchitekt mit AI, ohne meine Verantwortung und meine Arbeitsweise an sie abzugeben?
+Wie arbeite ich als Softwarearchitekt mit KI, ohne meine Verantwortung und meine Arbeitsweise an sie abzugeben?
 
-Dieser Artikel beschreibt meine Haltung und Erfahrung. Er ist Teil einer Serie, die auch die Mechanik beschreibt, wie Menschen und wechselnde AI-Agenten in einer versionierten Arbeitsumgebung reproduzierbare und reviewfähige Architekturarbeit leisten können.
+Dieser Artikel beschreibt meine Haltung und Erfahrung. Er ist Teil einer Serie, die auch die Mechanik beschreibt, wie Menschen und wechselnde KI-Agenten in einer versionierten Arbeitsumgebung reproduzierbare und reviewfähige Architekturarbeit leisten können.
 
-AI wird dann zu einem brauchbaren Architekturassistenten, wenn sie innerhalb einer expliziten Arbeitsweise arbeitet — und wenn ihre Ergebnisse weiterhin durch Review, Messung und fachliche Realität geprüft werden.
+KI wird dann zu einem brauchbaren Architekturassistenten, wenn sie innerhalb einer expliziten Arbeitsweise arbeitet — und wenn ihre Ergebnisse weiterhin durch Review, Messung und fachliche Realität geprüft werden.
 --
 
 toc::[]
@@ -52,17 +52,17 @@ Hohe Tragweite:: Sie bestimmen den Rahmen für alle folgenden, kleineren Entwick
 
 Die Kunst der Architekturarbeit ist also nicht unbedingt, technologisch die neuesten Trends zu kennen, sondern den gesamten Projektkontext so darzustellen, dass man zum einen nachvollziehen kann, _warum_ die Software so gebaut wurde, wie sie gebaut wurde und zum anderen, um bei neuen oder geänderten Anforderungen diese innerhalb dessen umzusetzen.
 
-Diese Kunst ist nicht unbedingt leicht zu beherrschen, wenn man an komplexe Softwareprodukte denkt, die in einem komplexen Umfeld mit vielen Stakeholdern entstehen. Sie erfordert Erfahrung, Urteilsvermögen und ein tiefes Verständnis der fachlichen und technischen Zusammenhänge. Dies ohne ein strukturiertes Arbeiten und eine explizite Arbeitsweise zu erreichen, ist nahezu unmöglich. Und genau diese explizite Arbeitsweise will ich mit der AI teilen, damit sie als Assistent arbeiten kann.
+Diese Kunst ist nicht unbedingt leicht zu beherrschen, wenn man an komplexe Softwareprodukte denkt, die in einem komplexen Umfeld mit vielen Stakeholdern entstehen. Sie erfordert Erfahrung, Urteilsvermögen und ein tiefes Verständnis der fachlichen und technischen Zusammenhänge. Dies ohne ein strukturiertes Arbeiten und eine explizite Arbeitsweise zu erreichen, ist nahezu unmöglich. Und genau diese explizite Arbeitsweise will ich mit der KI teilen, damit sie als Assistent arbeiten kann.
 
-Ich möchte explizit NICHT, dass die AI mir als Architekten Entscheidungen abnimmt. Was ich möchte, ist, dass die AI _mitdenkt_. Sie kennt meine Arbeitsweise. Sie kennt den Projektkontext und sie hat den _Weitblick_, mich bei Widersprüchen auf diese aufmerksam zu machen, bzw. hilft mir, die richtigen Fragen zu stellen, die relevanten Annahmen sichtbar zu machen und zu prüfen und die Entscheidungen zu dokumentieren. AI soll mir helfen, die Architekturarbeit effizienter und effektiver zu gestalten.
+Ich möchte explizit NICHT, dass die KI mir als Architekten Entscheidungen abnimmt. Was ich möchte, ist, dass die KI _mitdenkt_. Sie kennt meine Arbeitsweise. Sie kennt den Projektkontext und sie hat den _Weitblick_, mich bei Widersprüchen auf diese aufmerksam zu machen, bzw. hilft mir, die richtigen Fragen zu stellen, die relevanten Annahmen sichtbar zu machen und zu prüfen und die Entscheidungen zu dokumentieren. KI soll mir helfen, die Architekturarbeit effizienter und effektiver zu gestalten.
 
-Die Bezeichnung _Assistent_ wähle ich bewusst. Denn die AI soll mir assistieren und nicht dirigieren. Genau, was ich mir von einem guten, verantwortungsvollen Entwicklungsteam wünsche: verstehen, was gefordert ist und kritisch hinterfragen, wenn etwas nicht passt.
+Die Bezeichnung _Assistent_ wähle ich bewusst. Denn die KI soll mir assistieren und nicht dirigieren. Genau, was ich mir von einem guten, verantwortungsvollen Entwicklungsteam wünsche: verstehen, was gefordert ist und kritisch hinterfragen, wenn etwas nicht passt.
 
 == Warum einzelne Prompts keine Arbeitsweise ergeben
 
-Wie habe ich mit der AI zu arbeiten begonnen? Wahrscheinlich wie viele andere auch: ich habe ein AI-Tool installiert (oder über den Browser erreicht) und einen _Prompt_ entworfen, der im Großen und Ganzen initial aus einer Frage bestand. Eigentlich ähnlich, wie ich bis dato _gegoogelt_ habe.
+Wie habe ich mit der KI zu arbeiten begonnen? Wahrscheinlich wie viele andere auch: ich habe ein KI-Tool installiert (oder über den Browser erreicht) und einen _Prompt_ entworfen, der im Großen und Ganzen initial aus einer Frage bestand. Eigentlich ähnlich, wie ich bis dato _gegoogelt_ habe.
 
-Was ich sehr schnell zu schätzen lernte, war, dass ich nicht nur Ergebnisse präsentiert bekam, in denen irgendwie meine Frage behandelt wurde, sondern ich bekam eigentlich sehr schnell vernünftige Antworten, die in den Kontext meiner Frage passten. Und ich konnte die Antworten auch noch weiter verfeinern, indem ich weitere Fragen stellte. Ich konnte also mit der AI _interagieren_ und bekam Antworten, die aufeinander aufbauten.
+Was ich sehr schnell zu schätzen lernte, war, dass ich nicht nur Ergebnisse präsentiert bekam, in denen irgendwie meine Frage behandelt wurde, sondern ich bekam eigentlich sehr schnell vernünftige Antworten, die in den Kontext meiner Frage passten. Und ich konnte die Antworten auch noch weiter verfeinern, indem ich weitere Fragen stellte. Ich konnte also mit der KI _interagieren_ und bekam Antworten, die aufeinander aufbauten.
 
 Was ich aber auch relativ schnell lernte: Mit zunehmender Gesprächsdauer wurden meine Ergebnisse nicht automatisch besser. Relevante Informationen gingen zwischen älteren Annahmen, Zwischenständen und Korrekturen unter. Dabei spielte es keine entscheidende Rolle, woher der Kontext stammte — aus dem Gespräch selbst, aus gespeicherten Notizen, die das Werkzeug über mich und meine Projekte angelegt hatte, oder aus Dateien des Repositories. Mehr verfügbarer Kontext war noch kein besser ausgewählter Kontext.
 
@@ -74,27 +74,27 @@ Was mir aus diesen Erfahrungen klar wurde:
 
 [.highlight.info]
 --
-Mit zunehmender Handlungsfähigkeit der AI muss die Arbeitsweise des Projekts expliziter werden — nicht die einzelne Anweisung ausführlicher.
+Mit zunehmender Handlungsfähigkeit der KI muss die Arbeitsweise des Projekts expliziter werden — nicht die einzelne Anweisung ausführlicher.
 --
 
-=== AI braucht belastbaren Projektkontext
+=== KI braucht belastbaren Projektkontext
 
-Es wurde mir klar, dass die AI besser antwortet, wenn sie _weiß_, in welchem Kontext sie antworten muss. Lange habe ich daraus den naheliegenden Schluss gezogen: Die Antworten werden besser, je mehr sie von diesem Kontext kennt.
+Es wurde mir klar, dass die KI besser antwortet, wenn sie _weiß_, in welchem Kontext sie antworten muss. Lange habe ich daraus den naheliegenden Schluss gezogen: Die Antworten werden besser, je mehr sie von diesem Kontext kennt.
 
 Dieser Satz stand hier drei Wochen lang, bis mich eine Prüfung meines eigenen Fachartikels vom Gegenteil überzeugt hat. Sichtbar wurde es mir also beim Schreiben; in der Softwareentwicklung ist das Muster dasselbe, denn ein vollständig geladenes Repository ist noch keine gute Kontextauswahl. Was hilft, ist nicht die Menge, sondern die Struktur. Wissen, das typisiert, versioniert und miteinander verbunden ist, verbessert die Ausgangslage; wächst dagegen nur der Umfang, geht die relevante Aussage in ihm unter. Ein Kontext, der alles enthält, ist einem, der das Richtige enthält, unterlegen — und er ist teurer.
 
-Neben dem Kontext braucht die AI Regeln, wie sie ihn zu benutzen hat.
+Neben dem Kontext braucht die KI Regeln, wie sie ihn zu benutzen hat.
 
-In der Software-Architektur wäre es fatal, wenn die AI fehlenden Projektkontext durch eigene Annahmen ersetzte oder den Lösungsraum eigenmächtig erweiterte, nur weil sie im vorhandenen Wissen keinen Anknüpfungspunkt findet. Sie muss wissen, dass ein Feature-Request nicht einfach umgesetzt werden soll, sondern dass er in den bestehenden Projektkontext passen muss. D. h., sie muss die Anforderungen, Rahmenbedingungen, Stakeholderinteressen, Qualitätsziele, Risiken und bereits getroffene Entscheidungen kennen — einschließlich ihrer Begründung und Beziehungen zueinander. Kurz: denselben belastbaren Projektkontext, den auch ein menschlicher Mitarbeiter für die aktuelle Arbeit benötigt.
+In der Software-Architektur wäre es fatal, wenn die KI fehlenden Projektkontext durch eigene Annahmen ersetzte oder den Lösungsraum eigenmächtig erweiterte, nur weil sie im vorhandenen Wissen keinen Anknüpfungspunkt findet. Sie muss wissen, dass ein Feature-Request nicht einfach umgesetzt werden soll, sondern dass er in den bestehenden Projektkontext passen muss. D. h., sie muss die Anforderungen, Rahmenbedingungen, Stakeholderinteressen, Qualitätsziele, Risiken und bereits getroffene Entscheidungen kennen — einschließlich ihrer Begründung und Beziehungen zueinander. Kurz: denselben belastbaren Projektkontext, den auch ein menschlicher Mitarbeiter für die aktuelle Arbeit benötigt.
 
-Und das habe ich auch gelernt: Wenn ich unterschiedliche Arbeiten innerhalb einer Session von meinem Assistenten erledigen lasse, leidet die Qualität. Lasse ich zum Beispiel ein Feature in derselben Sitzung planen, entwickeln und prüfen, ist das Ergebnis in meiner Erfahrung schwächer, als wenn die Schritte in eigenen Sessions laufen. Das Muster kennt man aus den eigenen Projekten: Ein Test, den der Entwickler zu seiner eigenen Umsetzung schreibt, prüft vor allem das, was er ohnehin bedacht hat. Er ist deshalb nicht der schlechtere Test — er ergänzt die eigene Perspektive nur nicht um eine zweite. Und genau das ist der Grund, warum ich die Arbeitsweise explizit machen muss: damit die AI weiß, wie sie den Projektkontext zu benutzen hat und an welcher Stelle die Umsetzung endet und die Prüfung beginnt. Wer diese Prüfung übernimmt, legt meine Arbeitsweise allerdings nicht fest. Das ist eine eigene Frage, und sie hat mich später mehr beschäftigt als die Trennung selbst.
+Und das habe ich auch gelernt: Wenn ich unterschiedliche Arbeiten innerhalb einer Session von meinem Assistenten erledigen lasse, leidet die Qualität. Lasse ich zum Beispiel ein Feature in derselben Sitzung planen, entwickeln und prüfen, ist das Ergebnis in meiner Erfahrung schwächer, als wenn die Schritte in eigenen Sessions laufen. Das Muster kennt man aus den eigenen Projekten: Ein Test, den der Entwickler zu seiner eigenen Umsetzung schreibt, prüft vor allem das, was er ohnehin bedacht hat. Er ist deshalb nicht der schlechtere Test — er ergänzt die eigene Perspektive nur nicht um eine zweite. Und genau das ist der Grund, warum ich die Arbeitsweise explizit machen muss: damit die KI weiß, wie sie den Projektkontext zu benutzen hat und an welcher Stelle die Umsetzung endet und die Prüfung beginnt. Wer diese Prüfung übernimmt, legt meine Arbeitsweise allerdings nicht fest. Das ist eine eigene Frage, und sie hat mich später mehr beschäftigt als die Trennung selbst.
 
 [.highlight.info]
 --
-Die Dokumentation aller wichtigen Entscheidungen bleibt einem auch bei der Arbeit mit AI nicht erspart. Sie wird eigentlich noch wichtiger, wenn man nicht will, dass man einen übermotivierten Mitarbeiter hat, der plötzlich ein Microservice-Hochsicherheitssystem entwirft (und vielleicht auch direkt implementiert), obwohl man nur einen einfachen Monolithen haben wollte, für den auch eine simple UserId/Passwort-Authentifizierung reicht.
+Die Dokumentation aller wichtigen Entscheidungen bleibt einem auch bei der Arbeit mit KI nicht erspart. Sie wird eigentlich noch wichtiger, wenn man nicht will, dass man einen übermotivierten Mitarbeiter hat, der plötzlich ein Microservice-Hochsicherheitssystem entwirft (und vielleicht auch direkt implementiert), obwohl man nur einen einfachen Monolithen haben wollte, für den auch eine simple UserId/Passwort-Authentifizierung reicht.
 --
 
-Die Architektur enthält also eine Menge an Wissen, die es bei der Entwicklung der Software gilt zu beachten. Je komplexer die Software wird, die gebaut werden soll, desto mehr gibt es zu beachten. Kein Mensch kann sich alles im Kopf behalten. So auch nicht die AI. Menschen helfen sich in der Regel, indem sie sich merken, woher sie im Falle eines Falles die Informationen bekommen, die sie gerade benötigen. Genau gleich verhält es sich auch bei der AI: Sie muss wissen, wo der relevante Projektkontext liegt, wie er zusammenhängt und was sie vor einer Änderung prüfen muss.
+Die Architektur enthält also eine Menge an Wissen, die es bei der Entwicklung der Software gilt zu beachten. Je komplexer die Software wird, die gebaut werden soll, desto mehr gibt es zu beachten. Kein Mensch kann sich alles im Kopf behalten. So auch nicht die KI. Menschen helfen sich in der Regel, indem sie sich merken, woher sie im Falle eines Falles die Informationen bekommen, die sie gerade benötigen. Genau gleich verhält es sich auch bei der KI: Sie muss wissen, wo der relevante Projektkontext liegt, wie er zusammenhängt und was sie vor einer Änderung prüfen muss.
 
 Aus dieser Erkenntnis entstand schließlich eine versionierte Arbeitsumgebung aus Wissen, Regeln, ausführbaren Arbeitsabläufen und überprüfbaren Artefakten. Wie diese Umgebung aufgebaut ist, beschreibe ich im xref:{basedir}/articles/ai/ai-harness.adoc[zweiten Artikel]. Entscheidend ist hier zunächst, warum ich sie überhaupt brauchte.
 
@@ -107,32 +107,32 @@ ____
 
 Der zweite Halbsatz ist der wichtigere, und er beschreibt genau das, was ich unterschätzt hatte. Eine solche Arbeitsumgebung ist kein einmalig formulierter Prompt und keine fertige Sicherheitsinstanz. Sie wird entworfen, sie hat Fehler, sie braucht Prüfung und sie entwickelt sich weiter (_"Harness wird entworfen, hat Bugs, braucht Tests, wird iteriert und muss sich weiterentwickeln" (Kaserbacher)_).
 
-_Eingebettet_ in so einen _Harness_ wird die AI jede Aufgabe geduldig wiederholen. Auch beim zwanzigsten Feature-Request — ohne plötzlich zu erklären, der Prozess sei diesmal wirklich unnötig. Und sie wird die Ergebnisse beharrlich und erstaunlich detailgenau produzieren — solange Arbeitsweise und Kontext tatsächlich tragen. Ob dabei zweimal dasselbe herauskommt, ist eine andere Frage; sie stellt sich weiter unten.
+_Eingebettet_ in so einen _Harness_ wird die KI jede Aufgabe geduldig wiederholen. Auch beim zwanzigsten Feature-Request — ohne plötzlich zu erklären, der Prozess sei diesmal wirklich unnötig. Und sie wird die Ergebnisse beharrlich und erstaunlich detailgenau produzieren — solange Arbeitsweise und Kontext tatsächlich tragen. Ob dabei zweimal dasselbe herauskommt, ist eine andere Frage; sie stellt sich weiter unten.
 
-== AI beseitigt auch nützliche Reibung
+== KI beseitigt auch nützliche Reibung
 
-image::ai-adr-factory.webp["Eine Maschine, bedient von einem AI-Assistenten, produziert Stapel von Entscheidungsdokumenten, während ich am Hebel bremse und einen einzelnen Architekturplan hochhalte", role="mobile-size-full size-50 right"]
+image::ai-adr-factory.webp["Eine Maschine, bedient von einem KI-Assistenten, produziert Stapel von Entscheidungsdokumenten, während ich am Hebel bremse und einen einzelnen Architekturplan hochhalte", role="mobile-size-full size-50 right"]
 
 Beharrlichkeit und Detailgenauigkeit können aber kontraproduktiv sein. Stellen Sie sich vor, Sie haben die grundsätzliche Vorgehensweise, dass jede architektonische Entscheidung in einem ADR (Architecture Decision Record) dokumentiert wird.
 
 Allein aufgrund des Aufwandes, so ein ADR zu schreiben, beginnen menschliche Mitarbeiter im Projekt in der Regel abzuwägen, ob eine Entscheidung, zum Beispiel die Festlegung auf eine bestimmte Konfiguration, tatsächlich schon eine Architekturentscheidung ist. Menschliche Mitarbeiter werden abwägen, ob die Missachtung so einer Entscheidung später zu Problemen führen könnte. Sie werden abwägen, ob die Entscheidung so schwerwiegend ist, dass sie dokumentiert werden muss. Sie werden abwägen, ob die Entscheidung so weitreichend ist, dass sie dokumentiert werden muss.
 
-Bei der AI kann das anders sein. Sie weiß: "Ah, wir haben eine Entscheidung getroffen. Entscheidungen werden in ADRs dokumentiert. Also schreibe ich mal ein ADR". Man kann nicht sagen, dass die AI an dieser Stelle falsch handelt. Aber sie handelt nicht wirklich sinnvoll.
+Bei der KI kann das anders sein. Sie weiß: "Ah, wir haben eine Entscheidung getroffen. Entscheidungen werden in ADRs dokumentiert. Also schreibe ich mal ein ADR". Man kann nicht sagen, dass die KI an dieser Stelle falsch handelt. Aber sie handelt nicht wirklich sinnvoll.
 
-Es kann also passieren, dass mit der AI schnell _zeremonielle Überdokumentation_ entsteht.
+Es kann also passieren, dass mit der KI schnell _zeremonielle Überdokumentation_ entsteht.
 
 Dieses Beispiel ist ein Gedankenexperiment und kein Protokoll — anders als die Fälle in den folgenden Kapiteln. Es steht hier, weil es die Bremse begründet, die ich mir dagegen eingebaut habe.
 
-Man muss auch der AI einen _Stop-Point_ setzen: "Würde ohne diesen dauerhaften Record später wahrscheinlich jemand falsch entscheiden oder eine wichtige Annahme übersehen?"
+Man muss auch der KI einen _Stop-Point_ setzen: "Würde ohne diesen dauerhaften Record später wahrscheinlich jemand falsch entscheiden oder eine wichtige Annahme übersehen?"
 
 [.highlight.info]
 --
-_Stop-Points_ sind bei der Beschreibung von Anweisungen und Regeln in einem Harness sehr wichtig. Sie verhindern, dass die AI zwar korrekt, aber nicht sinnvoll handelt.
+_Stop-Points_ sind bei der Beschreibung von Anweisungen und Regeln in einem Harness sehr wichtig. Sie verhindern, dass die KI zwar korrekt, aber nicht sinnvoll handelt.
 --
 
 == Warum Review, Messung und fachliche Realität unverzichtbar bleiben
 
-Je genauer die Arbeitsweise beschrieben ist, desto zuverlässiger arbeitet die AI darin. Das ist der Punkt der vorangegangenen Kapitel. Und es ist zugleich der Grund, warum die Prüfung von außen nicht wegfällt, sondern wichtiger wird: Eine AI, die sich an die Regeln hält, produziert Ergebnisse, die aussehen wie geprüfte Ergebnisse.
+Je genauer die Arbeitsweise beschrieben ist, desto zuverlässiger arbeitet die KI darin. Das ist der Punkt der vorangegangenen Kapitel. Und es ist zugleich der Grund, warum die Prüfung von außen nicht wegfällt, sondern wichtiger wird: Eine KI, die sich an die Regeln hält, produziert Ergebnisse, die aussehen wie geprüfte Ergebnisse.
 
 [#jede-korrektur]
 === Jede Korrektur erzeugt einen Stand, den noch niemand geprüft hat
@@ -160,7 +160,7 @@ Seither stelle ich an jede Zusicherung, die ich schreiben lasse, eine einzige Fr
 
 Das ist die Erfahrung, die ich am wenigsten erwartet hatte. Unzuverlässig war nicht das einzelne Ergebnis, sondern der Schritt von einem Ergebnis zum nächsten. Dabei beobachtete ich wiederholt dasselbe Muster: Der gerade bearbeitete Ausschnitt wurde für den ganzen Zusammenhang gehalten. Das zeigte sich auf zwei Arten.
 
-Nach einer Korrektur zog die AI in dieselbe Richtung weiter — auch an Stellen, an denen nichts zu korrigieren war. Und wo eine Regel an einer zweiten Stelle gebraucht wurde, übernahm sie deren Wortlaut, nicht aber den Bereich, für den die Regel gilt. Die Kopie sagt dann dasselbe wie das Original und meint etwas anderes.
+Nach einer Korrektur zog die KI in dieselbe Richtung weiter — auch an Stellen, an denen nichts zu korrigieren war. Und wo eine Regel an einer zweiten Stelle gebraucht wurde, übernahm sie deren Wortlaut, nicht aber den Bereich, für den die Regel gilt. Die Kopie sagt dann dasselbe wie das Original und meint etwas anderes.
 
 [.highlight.info]
 --
@@ -182,7 +182,7 @@ Genau das ist an jenem Tag passiert. Korrigiert wurde nicht nur der falsche Tage
 
 === Warum der Assistent das nicht selbst findet
 
-Die naheliegende Antwort wäre, die Prüfung ebenfalls der AI zu überlassen. Sie ist darin auch gut — an fremden Artefakten. In meiner Arbeit erwies sie sich jedoch gerade an ihrem eigenen, unmittelbar zuvor korrigierten Ergebnis als besonders unzuverlässig. Und genau um diesen Stand geht es nach jeder Korrekturrunde.
+Die naheliegende Antwort wäre, die Prüfung ebenfalls der KI zu überlassen. Sie ist darin auch gut — an fremden Artefakten. In meiner Arbeit erwies sie sich jedoch gerade an ihrem eigenen, unmittelbar zuvor korrigierten Ergebnis als besonders unzuverlässig. Und genau um diesen Stand geht es nach jeder Korrekturrunde.
 
 Der zweite Reflex ist, dafür einen zweiten Agenten zu starten. Auch das trägt nicht von selbst.
 
@@ -213,7 +213,7 @@ Der Fall mit der Zeichenzahl ließ sich anders schließen als die Fälle in `bud
 
 === Die fachliche Realität hat das letzte Wort
 
-Der dritte Prüfstein liegt außerhalb des Repositories. Wenn ein bestehendes System abgelöst wird, ist häufig nur dieses System selbst das verlässliche Orakel dafür, ob die Spezifikation stimmt — nicht die Dokumentation, die es beschreibt, und erst recht nicht die Rekonstruktion, die eine AI aus dieser Dokumentation ableitet.
+Der dritte Prüfstein liegt außerhalb des Repositories. Wenn ein bestehendes System abgelöst wird, ist häufig nur dieses System selbst das verlässliche Orakel dafür, ob die Spezifikation stimmt — nicht die Dokumentation, die es beschreibt, und erst recht nicht die Rekonstruktion, die eine KI aus dieser Dokumentation ableitet.
 
 In `budget` habe ich das am https://github.com/dieterbaier/budget/blob/0e00a1f4f3ebabcdedfeeb788a24e6006fce9c58/diary/2026-07-29-domain-model.adoc[eigenen Projekt] erlebt. Die Anwendung soll ein Haushaltsbuch in Notion ablösen, und ihre wichtigste Zahl sind die monatlichen Ausgaben. Berechnet wurden sie als Summe des laufenden Kalendermonats: spezifiziert, getestet, von jeder Prüfung bestätigt. In Notion las ich aber etwas anderes, nämlich einen Durchschnitt über alle bisher erfassten Monate. Aufgefallen ist das erst, als ich Bildschirmfotos der alten Tabelle neben Dokumentation und Code gelegt habe: Drei Zeilen teilten durch denselben krummen Wert, und den kann kein Kalendermonat liefern. Die Tests hatten in allem recht, was sie gefragt wurden. Falsch war die Frage, also die Spezifikation.
 
@@ -231,7 +231,7 @@ Beobachtung und fachliche Entscheidung:: Entspricht das Ergebnis der tatsächlic
 
 == Fazit: Der Assistent darf wechseln, die Arbeitsweise bleibt
 
-Am Anfang stand die Sorge, die Architekturarbeit an eine Maschine abzugeben. Sie hat sich nicht bestätigt — aber aus einem anderen Grund als erwartet. Nicht weil die AI zu schwach dafür wäre: An den Fragen und den Annahmen arbeitet sie mit, und sie ist darin gut. Was sie nicht übernimmt, ist die Verantwortung dafür, ob es die richtigen Fragen waren und welche Entscheidung aus ihren Antworten folgt.
+Am Anfang stand die Sorge, die Architekturarbeit an eine Maschine abzugeben. Sie hat sich nicht bestätigt — aber aus einem anderen Grund als erwartet. Nicht weil die KI zu schwach dafür wäre: An den Fragen und den Annahmen arbeitet sie mit, und sie ist darin gut. Was sie nicht übernimmt, ist die Verantwortung dafür, ob es die richtigen Fragen waren und welche Entscheidung aus ihren Antworten folgt.
 
 Kaserbacher kommt von der Mechanik her zum selben Ergebnis:
 

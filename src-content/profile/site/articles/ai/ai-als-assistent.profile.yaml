@@ -1,6 +1,6 @@
 id: ART-005-ai-als-assistent
 type: Article
-title: "Wie ich mit AI arbeite, ohne ihr die Architektur zu überlassen"
+title: "Wie ich mit KI arbeite, ohne ihr die Architektur zu überlassen"
 status: published
 owner: "Dieter Baier"
 created: '2026-08-04'
@@ -14,7 +14,7 @@ audience:
   - technical-community
 channels:
   - website
-summary_de: "Persönlicher Erfahrungsartikel: Wie AI als Architekturassistent mitarbeiten kann, ohne Verantwortung, fachliche Entscheidung und Arbeitsweise zu übernehmen."
+summary_de: "Persönlicher Erfahrungsartikel: Wie KI als Architekturassistent mitarbeiten kann, ohne Verantwortung, fachliche Entscheidung und Arbeitsweise zu übernehmen."
 source: src-content/profile/site/articles/ai/ai-als-assistent.adoc
 tags:
   - ai
