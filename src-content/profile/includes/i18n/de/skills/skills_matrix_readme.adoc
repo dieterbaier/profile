@@ -14,6 +14,7 @@ image:{img_shields_io}/{skill_architecture_1_badge}-{skill_architecture_badge_co
 
 *{skill_methods_title}* +
 image:{img_shields_io}/{skill_methods_1_badge}-{skill_methods_badge_color}[{skill_methods_1}] image:{img_shields_io}/{skill_methods_2_badge}-{skill_methods_badge_color}[{skill_methods_2}] image:{img_shields_io}/{skill_methods_docascode_badge}-{skill_methods_badge_color}[{skill_methods_docascode}] image:{img_shields_io}/{skill_methods_4_badge}-{skill_methods_badge_color}[{skill_methods_4}] image:{img_shields_io}/{skill_methods_5_badge}-{skill_methods_badge_color}[{skill_methods_5}]
+image:{img_shields_io}/{skill_methods_6_badge}-{skill_methods_badge_color}[{skill_methods_6}]
 
 *{skill_platform_title}* +
 image:{img_shields_io}/{skill_platform_1_badge}-{skill_platform_badge_color}[{skill_platform_1}] image:{img_shields_io}/{skill_platform_2_badge}-{skill_platform_badge_color}[{skill_platform_2}] image:{img_shields_io}/{skill_platform_cicd_badge}-{skill_platform_badge_color}[{skill_platform_cicd}] image:{img_shields_io}/{skill_platform_4_badge}-{skill_platform_badge_color}[{skill_platform_4}]
