@@ -5,8 +5,8 @@ ein Entwurf allein dadurch öffentlich wird, dass er im Repository liegt.
 
 *Status:* in flight. Die erste echte Promotion ist gelaufen: ART-004 bis
 ART-006 liegen als `preview` auf `main` (PR #149, `302f386`), der Lauf
-`47509286939` ist grün. Die private Seite steht als `profile-private#148` offen.
-Als Nächstes kommt die Umstellung auf `published`. Offen sind der Preview-Pfad
+`47509286939` ist grün. Die private Seite ist über `profile-private#148`
+integriert. Als Nächstes kommt die Umstellung auf `published`. Offen sind der Preview-Pfad
 und beide Deployments.
 
 == The plan
@@ -89,8 +89,6 @@ enthält nur noch die vollständigen Wendungen aus den Notizen (`962b52d`).
 
 Die nächsten Schritte, in dieser Reihenfolge:
 
-. Die private Seite der Promotion integrieren (`profile-private#148`). Die
-  Promotion committet nichts; bis dahin liegt ihr Ergebnis nur im Index.
 . Einen neuen Branch von `main` anlegen und `status: published` für ART-004 bis
   ART-006 setzen.
 . Lokal `./gradlew buildSite` und die Seite in `build/site` lesen. Sie ist
