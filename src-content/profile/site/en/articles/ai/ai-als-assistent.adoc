@@ -1,0 +1,257 @@
+= How I work with AI without handing it the architecture
+:lang: en
+ifdef::buildsite[]
+:basedir: ../../..
+endif::[]
+include::{includesdir}/../../revinfo.adoc[]
+:author: Dieter Baier
+:author_page: index.html
+:revremark: Stance and experience
+:revnumber: 0.3
+:revdate: 12/2026
+:active: articles
+include::{includesdir}/docheader.adoc[]
+// This article's own assets — see the German original for what the two lines do.
+// The translation owns its directory, named after this artifact's ID.
+:assetsdir: ART-005-ai-als-assistent-en
+:imagesdir: {assetsdir}
+
+ifeval::["{type}" != "readme"]
+include::{docfile}/../generated/{docname}-tags.adoc[opts=optional]
+// Generated translation provenance; empty unless the article is a translation.
+include::{docfile}/../generated/{docname}-translation.adoc[opts=optional]
+endif::[]
+
+[.intro]
+--
+How do I, as a software architect, work with AI without handing my responsibility and my way of working over to it?
+
+This article describes my stance and my experience. It is part of a series that also describes the mechanics of how people and changing AI agents can do reproducible, reviewable architecture work in a versioned working environment.
+
+AI becomes a useful architecture assistant when it works within an explicit way of working — and when its results are still checked by review, measurement and domain reality.
+--
+
+toc::[]
+
+== I did not want an architect out of the machine
+
+As a starting point, let me describe once more what architecture work means to me.
+
+If you assume that _software architecture emerges from the decisions that substantially determine a system's structure, quality attributes and long-term changeability_, then the architect's work is work on those decisions. It consists of asking the right questions (at the right time), making the relevant assumptions visible, recognising risks, and checking and documenting them.
+
+It is equally clear, though, that not every decision has to make its way into the architecture documentation. Architectural decisions are marked by two main characteristics:
+
+Hard to reverse (serious consequences, high cost of change):: These are decisions that, later in the project, can only be undone or changed at extremely high cost in money and time.
+
+Wide reach:: They set the frame for all subsequent, smaller development decisions and deliberately narrow the future room for manoeuvre in order to create order.
+
+So the art of architecture work is not necessarily knowing the latest technology trends. It is presenting the entire project context so that you can understand, on the one hand, _why_ the software was built the way it was built and, on the other, implement new or changed requirements within it.
+
+This art is not necessarily easy to master when you think of complex software products that come into being in a complex environment with many stakeholders. It takes experience, judgement and a deep understanding of the domain and technical relationships. Achieving it without structured work and an explicit way of working is close to impossible. And it is exactly this explicit way of working that I want to share with the AI so that it can work as an assistant.
+
+I explicitly do NOT want the AI to take decisions off my hands as the architect. What I want is for the AI to _think along_. It knows my way of working. It knows the project context, and it has the _foresight_ to point out contradictions to me, or it helps me ask the right questions, make the relevant assumptions visible and check them, and document the decisions. AI should help me make architecture work more efficient and more effective.
+
+I choose the term _assistant_ deliberately. The AI is meant to assist me, not to direct me. Exactly what I would wish for from a good, responsible development team: understand what is asked, and question it critically when something does not fit.
+
+== Why individual prompts do not add up to a way of working
+
+How did I start working with AI? Probably like many others: I installed an AI tool (or reached one through the browser) and wrote a _prompt_ that, by and large, initially consisted of a question. Not unlike the way I used to _google_ things.
+
+What I very quickly came to appreciate was that I was not just presented with results that somehow dealt with my question; I actually got sensible answers very quickly that fit the context of my question. And I could refine the answers further by asking more questions. So I could _interact_ with the AI and got answers that built on each other.
+
+But I also learned fairly quickly that my results did not automatically get better as the conversation grew longer. Relevant information got lost among older assumptions, intermediate states and corrections. It made no decisive difference where the context came from — the conversation itself, stored notes the tool had made about me and my projects, or files in the repository. More available context was not yet better-selected context.
+
+From this I drew the more important conclusion: project knowledge has to exist outside individual sessions, structured, versioned and verifiable. A new working session should be able to reconstruct the relevant state without having to take over the entire previous conversation.
+
+Independently of that, I experienced what is called _hallucination_: the model optimised for a plausible answer — not for reliably disclosing its uncertainty. The result sounded well-founded and was wrong nonetheless. Stored knowledge about me and my projects does not protect against this. It is itself just another source of context that can be wrong — and then it is particularly convincingly wrong, because it sounds familiar.
+
+What these experiences made clear to me:
+
+[.highlight.info]
+--
+As AI becomes more capable of acting, the project's way of working has to become more explicit — not the individual instruction more elaborate.
+--
+
+=== AI needs reliable project context
+
+It became clear to me that the AI answers better when it _knows_ the context in which it has to answer. For a long time I drew the obvious conclusion from this: the more of this context it knows, the better the answers.
+
+That sentence stood here for three weeks, until a review of my own article for a trade journal convinced me of the opposite. So I saw it while writing; in software development the pattern is the same, because a fully loaded repository is not yet a good selection of context. What helps is not quantity but structure. Knowledge that is typed, versioned and connected improves the starting position; if only the volume grows, the relevant statement drowns in it. A context that contains everything is inferior to one that contains the right things — and it is more expensive.
+
+Besides context, the AI needs rules for how to use it.
+
+In software architecture it would be fatal if the AI replaced missing project context with assumptions of its own or widened the solution space on its own authority, just because it finds no point of reference in the existing knowledge. It has to know that a feature request is not simply to be implemented but has to fit into the existing project context. That is, it has to know the requirements, constraints, stakeholder interests, quality goals, risks and the decisions already taken — including their rationale and how they relate to each other. In short: the same reliable project context a human team member needs for the current work.
+
+And I learned this too: when I let my assistant do different kinds of work within one session, quality suffers. If, for example, I have a feature planned, developed and checked in the same session, the result in my experience is weaker than when the steps run in sessions of their own. The pattern is familiar from your own projects: a test a developer writes for their own implementation mostly checks what they had already thought of. That does not make it the worse test — it just does not add a second perspective to the first. And that is exactly why I have to make the way of working explicit: so that the AI knows how to use the project context and where implementation ends and checking begins. Who does the checking, though, is not fixed by my way of working. That is a question of its own, and later it occupied me more than the separation itself.
+
+[.highlight.info]
+--
+Working with AI does not spare you from documenting all important decisions. It actually becomes even more important if you do not want an overmotivated team member who suddenly designs (and perhaps immediately implements) a high-security microservice system when all you wanted was a simple monolith for which a plain user ID/password authentication is enough.
+--
+
+So the architecture holds a great deal of knowledge that has to be respected while developing the software. The more complex the software to be built, the more there is to respect. No one can keep everything in their head. Nor can the AI. People usually help themselves by remembering where to get the information they need when it comes to it. It is exactly the same with the AI: it has to know where the relevant project context lives, how it fits together and what it has to check before a change.
+
+This insight eventually led to a versioned working environment of knowledge, rules, executable workflows and verifiable artefacts. How this environment is built I describe in the xref:{basedir}/en/articles/ai/ai-harness.adoc[second article]. What matters here first is why I needed it at all.
+
+That such an environment has to be built and maintained is no peculiarity of my approach. Alexander Kaserbacher sums up the point in his talk https://www.embarc.de/harness-engineering-sas-preview-ak/[_Architekturziele für Coding Agents mit Harness Engineering_] (in German). The sentences quoted here and below appear on the https://speakerdeck.com/alexksbr/architekturziele-fur-coding-agents-mit-harness-engineering[public slides of the talk]; the translations are mine:
+
+[quote, Alexander Kaserbacher, "Architekturziele für Coding Agents mit Harness Engineering, SAS Preview 2026, 26 May 2026 (translated)"]
+____
+Coding agents are not reliable enough to be used productively without supervision. Harness engineering partly automates this supervision, but itself requires engineering work.
+____
+
+The second half of the sentence is the more important one, and it describes exactly what I had underestimated. Such a working environment is not a prompt formulated once and not a finished safety authority. It is designed, it has bugs, it needs checking and it keeps evolving (_"The harness is designed, has bugs, needs tests, is iterated and has to keep evolving" (Kaserbacher)_).
+
+_Embedded_ in such a _harness_, the AI will patiently repeat every task. Even on the twentieth feature request — without suddenly declaring that this time the process really is unnecessary. And it will produce the results persistently and with astonishing attention to detail — as long as the way of working and the context actually hold. Whether the same thing comes out twice is another question; it comes up further down.
+
+== AI also removes useful friction
+
+image::ai-adr-factory.webp["A machine, operated by an AI assistant, produces stacks of decision documents while I brake at the lever and hold up a single architecture plan", role="mobile-size-full size-50 right"]
+
+Persistence and attention to detail can be counterproductive, though. Imagine you have the basic practice that every architectural decision is documented in an ADR (Architecture Decision Record).
+
+Simply because of the effort of writing such an ADR, human team members usually start weighing whether a decision, for example settling on a particular configuration, really is an architecture decision yet. Human team members will weigh whether ignoring such a decision could cause problems later. They will weigh whether the decision is serious enough that it must be documented. They will weigh whether the decision is far-reaching enough that it must be documented.
+
+With AI this can be different. It knows: "Ah, we made a decision. Decisions are documented in ADRs. So I'll write an ADR." You cannot say the AI is acting wrongly at this point. But it is not really acting sensibly.
+
+So it can happen that, with AI, _ceremonial over-documentation_ quickly piles up.
+
+This example is a thought experiment, not a record — unlike the cases in the following chapters. It is here because it justifies the brake I built in against it.
+
+You have to give the AI a _stop point_ too: "Without this durable record, would someone later probably make a wrong decision or overlook an important assumption?"
+
+[.highlight.info]
+--
+_Stop points_ matter a great deal when describing instructions and rules in a harness. They keep the AI from acting correctly but not sensibly.
+--
+
+== Why review, measurement and domain reality remain indispensable
+
+The more precisely the way of working is described, the more reliably the AI works within it. That is the point of the preceding chapters. And it is at the same time the reason why checking from the outside does not go away but becomes more important: an AI that sticks to the rules produces results that look like checked results.
+
+[#jede-korrektur]
+=== Every correction produces a state no one has checked yet
+
+An example, in one piece. At the start of every working day I have the state of my repositories compiled for me. Six errors were found in the rules that do this on a single day; I tell three of them here because together they form an arc. The step in question is supposed to list all branches that carry work not yet in the main branch. It has two parts: a paragraph of prose that says what it is supposed to achieve, and a shell command that does it.
+
+The prose says explicitly: a query that does not run through is a recorded gap, not an empty result. The command began with a call to the GitHub API whose output ran through two filters into a loop. If that call fails — network, token, permissions — the filters run over nothing, the loop makes zero passes, and the chain reports success. Exactly the case the prose wanted treated as a gap was booked as "nothing found".
+
+What that costs I had seen a day earlier, albeit for a different reason: the day's entry recorded a topic as untouched while four commits on it sat on a branch the step did not look at at all. A later reader would have believed the entry, because it looked like a checked state.
+
+The correction was quick: check the query on its own first, then iterate, and at the end exactly one verdict. The next round of checking found two new errors in it. The query read only the first page of the response — beyond a hundred branches the step would have reported "fully checked" after looking at part of them. And the rule of taking the local branch when the names match is only correct as long as the remote branch is contained in it; otherwise it discards exactly the commits that were to be found. That was no mind game either: my local branch stood at twenty-six commits, the remote branch at thirty.
+
+The whole episode is https://github.com/docs-as-code-toolkit/architecture-knowledge-toolkit/pull/90[publicly traceable], including the check runs with which each correction was tested against its own failure case.
+
+None of these errors showed up while writing. They became visible only in the subsequent, separate rounds of checking — each time at the moment something else was being repaired.
+
+All three have the same shape: the step's prose promised more than its executable means delivered. Prose and command were each plausible on their own; together they were a promise without cover. This shape is less conspicuous than a contradiction between two documents, and it is most dangerous where it looks like a safeguard: a check step that produces output but has no way to fail reads like coverage — and no one looks at it a second time, precisely because it is there.
+
+[.highlight.warning]
+--
+A guard without a failure path is worse than none at all. A missing guard is a known gap; a guard that cannot fail is a gap that passes itself off as closed.
+--
+
+Since then I put one single question to every assertion I have written: which concrete input would make it fail? Without an answer to that, it checks nothing.
+
+This is the experience I had expected least. What was unreliable was not the individual result but the step from one result to the next. I repeatedly observed the same pattern: the excerpt just being worked on was taken for the whole context. That showed in two ways.
+
+After a correction, the AI kept pulling in the same direction — even in places where there was nothing to correct. And where a rule was needed in a second place, it took over its wording but not the scope the rule applies to. The copy then says the same as the original and means something else.
+
+[.highlight.info]
+--
+The independent perspective is not a station at the end. It falls due with every round of corrections, because every correction produces a state no one has checked yet.
+--
+
+In my working environment this check is done by the _Convergence Check_, which I either run myself or have run in a new session. It is mandatory before the merge at the latest, and it runs again after every round of rework. How it works I describe in the xref:{basedir}/en/articles/ai/ai-harness.adoc#convergence-check[second article].
+
+The working environment is therefore not a set of rules you write down once, but software with the same lifecycle — _plan → implement → verify → learn_. Skills, contracts and check steps, too, are planned, implemented, checked independently and evolved from real failure cases.
+
+Kaserbacher calls this loop the _steering loop_:
+
+[quote, Alexander Kaserbacher, "Architekturziele für Coding Agents mit Harness Engineering, SAS Preview 2026, 26 May 2026 (translated)"]
+____
+The human steers the agent by iteratively improving the harness.
+____
+
+That is exactly what happened that day. What was corrected was not only the wrong day entry but the step that produced it — so that the same failure case is noticed in the next run instead of slipping through again as "nothing found".
+
+=== Why the assistant does not find this itself
+
+The obvious answer would be to leave the checking to the AI as well. And it is good at it — on other people's artefacts. In my work, however, it proved particularly unreliable on its own result that had just been corrected. And that is exactly the state at stake after every round of corrections.
+
+The second reflex is to start a second agent for it. That does not hold up by itself either.
+
+[.highlight.info]
+--
+Two agents are not automatically two independent perspectives. Shared context and the same unchecked assumptions increase the risk that both overlook the same error.
+--
+
+There is a decision behind this. My working environment describes workflows — implementation, acceptance — and deliberately does not specify who carries them out. Without additional orchestration that demands it, the same agent can therefore implement a change and then accept it. Why I cut it this way anyway and what the alternative would have cost is in the xref:{basedir}/en/articles/ai/ai-harness.adoc#agenten-austauschbar[second article]; here what counts is the consequence.
+
+And even if it did demand it, assigning roles alone would not yet be the solution. A check does not become independent because a different name is written above it, but because it builds its context anew: from the repository, instead of from the conversation in which the assumption to be checked arose in the first place. A change of role without this cut merely names the second perspective.
+
+In my current way of working I therefore provide this independent perspective myself: I check myself, or I start a new review session that brings nothing over from the implementation session and forms its own picture from the feature request and the confirmed project artefacts. That this gap exists is therefore not in a footnote for me, but recorded as a risk in the decision that caused it. The risk itself has not been reviewed yet; that is recorded there too.
+
+=== Measurement tells you whether it runs — not whether it was the right question
+
+A green pipeline is a strong signal and weak proof. It says that the known, formalised classes of error did not occur. It says nothing about whether the question being answered was the right one.
+
+I experienced this in https://github.com/dieterbaier/budget[`budget`], a small household-budget application on which I test my way of working against real work. The scenarios were completely green, and still an explicitly required user path was not covered: what was checked were the domain workflows in the backend, and the error sat one layer above, in the user's path through the interface. The gap was found only by a review that ran separately from the implementation — and after it had been corrected, the same approach found another state error.
+
+Only review helped against this gap. The path was required, after all; what was checked was one layer below — and no measurement notices by itself that it is aimed at the wrong level. Whether one could be built for it at all is open: it would have to know what the system is for.
+
+A second class escapes measurement just as much, and it is not in the code but in what I write about the project: a claim the project cannot back up. In `budget`, among other things, the review found a phrasing that overstated what this project can prove. No pipeline reaches there — it checks behaviour, and this is not behaviour but a statement about it. It is the same promise without cover as above, just one level higher: not a check step that promises more than its means, but a sentence that promises more than the project.
+
+I met the same error again later outside software development: while writing an article for a trade journal. There the required property was the target medium's maximum character count. As long as it was not checked automatically along the way, every single improvement made the text better in substance — and at the same time made the overall result less usable for the target medium.
+
+The character-count case could be closed differently from the cases in `budget`, and therein lies the difference: the required property was a number. What helps in such cases is to calculate against a hard, executable limit rather than against a description. A description is something you can intend to comply with; a limit does the arithmetic. In the product, this role can be taken by a payload budget, a latency limit or a domain acceptance criterion. Where no such limit can be formulated, or where the check is aimed at the wrong level, it remains a matter for review — as in `budget`.
+
+=== Domain reality has the last word
+
+The third touchstone lies outside the repository. When an existing system is being replaced, that system itself is often the only reliable oracle for whether the specification is right — not the documentation that describes it, and certainly not the reconstruction an AI derives from that documentation.
+
+In `budget` I experienced this on my https://github.com/dieterbaier/budget/blob/0e00a1f4f3ebabcdedfeeb788a24e6006fce9c58/diary/2026-07-29-domain-model.adoc[own project]. The application is meant to replace a household budget book in Notion, and its most important figure is the monthly spending. It was calculated as the sum of the current calendar month: specified, tested, confirmed by every check. In Notion, however, I read something else, namely an average over all months recorded so far. This came to light only when I put screenshots of the old table next to the documentation and the code: three rows divided by the same odd value, and no calendar month can produce that. The tests were right about everything they were asked. What was wrong was the question, that is, the specification.
+
+The running system is thus the strongest oracle for what actually happens today. Whether this behaviour is right in domain terms and should be kept remains a decision of its own: a legacy system can contain errors, and it often shows historically grown behaviour that is deliberately not to be carried forward into the target system.
+
+The repository, by contrast, is the project's authoritative, reviewed state of knowledge and handover: what was decided, assumed and agreed. The running system and the repository thus answer different questions. Where documentation and observation diverge, it is the documentation that has to be corrected first, not the observation — and only then to be decided whether the observed behaviour is wanted at all.
+
+That makes three touchstones, and none replaces another. They answer different questions:
+
+Review:: Do the artefacts and the implementation tell the same story?
+
+Measurement:: Are formalised limits and criteria met?
+
+Observation and domain decision:: Does the result match the actual and the desired reality?
+
+== Conclusion: the assistant may change, the way of working stays
+
+At the beginning there was the worry of handing architecture work over to a machine. It has not come true — but for a different reason than expected. Not because the AI is too weak for it: it works on the questions and the assumptions alongside me, and it is good at that. What it does not take over is the responsibility for whether they were the right questions and which decision follows from its answers.
+
+Kaserbacher arrives at the same result from the mechanics:
+
+[quote, Alexander Kaserbacher, "Architekturziele für Coding Agents mit Harness Engineering, SAS Preview 2026, 26 May 2026 (translated)"]
+____
+Architecture work becomes more important: understanding context, clarifying goals, formulating rules.
+____
+
+So as the agent becomes more capable of acting, architecture work does not disappear. It shifts — to explicit goals, verifiable guardrails, the selection of context and the domain judgement of whether the right thing is being built.
+
+Something else has changed. Today I write down my way of working because otherwise no one who joins tomorrow knows it. Before, that was a virtue; now it is a prerequisite. And it had a side effect I did not see coming: a way of working that you have to explain to a machine becomes truly explicit for the first time. The gaps a new colleague would have noticed after two weeks show up in the very first session.
+
+The heading of this chapter is not a guess but something I have since checked. For me, the handover point between two working sessions is not in the conversation but in the repository — as an entry the next one reads, whatever tool they open it with. On the day this article tells of several times, that held: the entry was in the repository, could be found without memory and could be compared against reality; and it was exactly this comparison that found the error.
+
+[.highlight.info]
+--
+The assistant is replaceable. The project context and the way of working are not.
+--
+
+One last point, and it matters more to me than everything before: this way of working is subject to the same lifecycle I described above for the working environment. It is planned, implemented, checked and sharpened against reality, and it is never finished. It changes not only when it contains errors but also when the work it is meant for changes. The six errors in my own check rules, three of which I have told here, came to light on a single day, and none of them while writing.
+
+So whoever makes their way of working explicit does not gain certainty. They gain a place where you can look things up.
+
+// Generated article navigation (previous/next series links and related articles).
+ifeval::["{type}" != "readme"]
+include::{docfile}/../generated/{docname}-navigation.adoc[opts=optional]
+include::{docfile}/../generated/{docname}-comments.adoc[opts=optional]
+endif::[]
