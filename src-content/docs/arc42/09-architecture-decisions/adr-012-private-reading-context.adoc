@@ -169,11 +169,20 @@ The decision holds; the rules it accepts are at different stages.
 | Private target rendered from private source alone | implemented | `buildSitePrivate` in `build.gradle`, https://github.com/dieterbaier/profile/issues/86[#86]
 | Theme, includes, and page chrome come from this repository | implemented | `--includes-dir` in `scripts/validate-profile-metamodel.rb` and the `includesdir` attribute, https://github.com/dieterbaier/profile/issues/86[#86]
 | Collision between private and public source is an error | decided, not implemented | https://github.com/dieterbaier/profile/issues/94[#94]
-| The pipeline keeps non-public targets out of the public deployment | decided, not implemented | https://github.com/dieterbaier/profile/issues/95[#95]
+| The pipeline keeps non-public targets out of the public deployment | implemented | `verifyDeploySources` and the `--public-target` step of `deploy-site`, both from `scripts/verify-deploy-sources.rb`, https://github.com/dieterbaier/profile/issues/95[#95]
 |===
 
 Until https://github.com/dieterbaier/profile/issues/94[#94] closes, a private
 draft can carry an artifact `id` or an output path that a public artifact already
-uses, and nothing says so until the article is promoted. Until
-https://github.com/dieterbaier/profile/issues/95[#95] closes, no check stops a
-workflow edit from pointing the public deployment at a non-public target.
+uses, and nothing says so until the article is promoted.
+
+The pipeline rule is checked twice, as the publication selection is. CI reads
+every workflow on each pipeline change: a transfer to the webspace must send the
+one target registered for its destination, a job that deploys must not name a
+non-public target, and the public site job must check its source first. That
+check reads the directory right before the transfer and refuses any page marked
+`noindex` or carrying a status notice, and a directory without pages, which a
+mirror with `--delete` would turn into an empty site. It catches a wrong
+directory the workflow does not show. A new destination, such as the preview host of
+https://github.com/dieterbaier/profile/issues/79[#79], is registered in the
+script with the one target it may receive.
