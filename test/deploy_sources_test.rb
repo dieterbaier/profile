@@ -286,6 +286,79 @@ class DeploySourcesTest < Minitest::Test
     end
   end
 
+  def test_an_lftp_call_with_a_prefix_is_read_as_lftp
+    {
+      'a variable assignment' => 'LFTP_PASSWORD="$SFTP_PASSWORD" lftp --env-password -u "$SFTP_USER" sftp://$SFTP_HOST',
+      'sudo' => 'sudo lftp -u "$SFTP_USER","$SFTP_PASSWORD" sftp://$SFTP_HOST'
+    }.each do |prefix, call|
+      # Given: a deploy job that starts lftp with <prefix> and mirrors build/architecture to the public site
+      script = mirror('build/architecture').sub(/\Alftp .*<<EOF/, "#{call} <<EOF")
+      job = deploy_job(GUARD.sub('build/site', 'build/architecture'), script)
+
+      # When: its workflow is checked
+      passed, err = check_workflow(job)
+
+      # Then: the check fails naming the job and build/architecture
+      refute passed, "lftp after #{prefix} was not read"
+      assert_includes err, 'job deploy-site publishes build/architecture to ${SFTP_REMOTE_BASE}/site; only build/site may go there'
+    end
+  end
+
+  def test_lftp_fed_by_a_here_string_is_refused
+    # Given: a deploy job that feeds lftp its commands from a here-string
+    job = deploy_job(GUARD, 'lftp -u "$U","$P" sftp://host <<< "mirror -R ./build/site ${SFTP_REMOTE_BASE}/site"')
+
+    # When: its workflow is checked
+    passed, err = check_workflow(job)
+
+    # Then: the check fails naming the job and the lftp call
+    refute passed
+    assert_includes err, 'lftp is read only when it takes its commands from a heredoc'
+  end
+
+  def test_a_workflow_with_yaml_anchors_is_read
+    Dir.mktmpdir do |root|
+      # Given: a workflow whose deploy job takes its environment from a YAML anchor
+      FileUtils.mkdir_p(File.join(root, '.github/workflows'))
+      File.write(File.join(root, '.github/workflows/deploy.yml'), <<~YAML)
+        env: &webspace
+          SFTP_HOST: host
+        jobs:
+          deploy-site:
+            runs-on: ubuntu-latest
+            env: *webspace
+            steps:
+              - name: Guard
+                run: #{GUARD}
+              - name: Deploy
+                run: |
+        #{mirror('build/site').gsub(/^/, ' ' * 10)}
+      YAML
+
+      # When: its workflow is checked
+      _, err, status = Open3.capture3('ruby', SCRIPT, '--workflows', root)
+
+      # Then: no problem is reported
+      assert status.success?, err
+    end
+  end
+
+  def test_a_workflow_that_is_not_valid_yaml_is_refused
+    Dir.mktmpdir do |root|
+      # Given: a workflow file that is not valid YAML
+      FileUtils.mkdir_p(File.join(root, '.github/workflows'))
+      File.write(File.join(root, '.github/workflows/deploy.yml'), "jobs: [\n")
+
+      # When: its workflow is checked
+      _, err, status = Open3.capture3('ruby', SCRIPT, '--workflows', root)
+
+      # Then: the check fails naming the file, without a stack trace
+      refute status.success?
+      assert_includes err, '::error::.github/workflows/deploy.yml cannot be read as YAML'
+      refute_includes err, '.rb:'
+    end
+  end
+
   def test_a_transfer_that_runs_after_a_failed_guard_fails
     ['always()', 'failure()', '${{ !cancelled() }}', 'success() || failure()', 'success()'].each do |condition|
       # Given: a deploy job whose transfer of build/site runs under <condition>

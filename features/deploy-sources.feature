@@ -134,6 +134,31 @@ Feature: Deploy sources
       | PATH for the job          |
       | a write to GITHUB_ENV     |
 
+  Scenario Outline: An lftp call with a prefix is read as lftp
+    Given a deploy job that starts lftp with <prefix> and mirrors build/architecture to the public site
+    When its workflow is checked
+    Then the check fails naming the job and build/architecture
+
+    Examples:
+      | prefix                |
+      | a variable assignment |
+      | sudo                  |
+
+  Scenario: lftp fed by a here-string is refused
+    Given a deploy job that feeds lftp its commands from a here-string
+    When its workflow is checked
+    Then the check fails naming the job and the lftp call
+
+  Scenario: A workflow with YAML anchors is read
+    Given a workflow whose deploy job takes its environment from a YAML anchor
+    When its workflow is checked
+    Then no problem is reported
+
+  Scenario: A workflow that is not valid YAML is refused
+    Given a workflow file that is not valid YAML
+    When its workflow is checked
+    Then the check fails naming the file, without a stack trace
+
   Scenario Outline: A transfer that runs after a failed guard fails
     Given a deploy job whose transfer of build/site runs under <condition>
     When its workflow is checked
