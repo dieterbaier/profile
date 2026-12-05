@@ -133,7 +133,7 @@ con ..> ff : evidence\n<size:11>(vom Validator nicht geprüft)</size>
 
 Das Skript ist eine Fitness Function. Es läuft bei jedem `npm run build`, lokal wie in der Pipeline, misst das gebaute JavaScript und bricht den Build ab, wenn es über der Grenze liegt. Seine Fehlermeldung sagt auch, was dann _nicht_ zu tun ist: „Either make it smaller or change the budget deliberately in QS-003 -- but change it as a decision, with the number that justifies it, rather than to make this pass.“
 
-Genau dieser Fall ist eingetreten. Ein Feature mit zweiter Route brachte das Anwendungsbundle auf 88,8 Kilobyte, bei damals 70 erlaubten. Seither erlaubt QS-003 92 Kilobyte und hält Begründung und Preis der Anhebung fest. Warum auch ein leichterer Router nicht gereicht hätte, erzähle ich in meinem https://www.sigs.de/artikel/wenn-die-spec-nicht-reicht-architecture-aware-spec-driven-development-mit-ai/[Artikel in IT Spektrum]; hier interessiert, was die Werkzeuge davon sehen.
+Genau dieser Fall ist eingetreten. Ein Feature mit zweiter Route brachte das Anwendungsbundle auf 88,8 Kilobyte, bei einem damaligen Limit von 70 Kilobyte. Seither erlaubt QS-003 92 Kilobyte und hält Begründung und Preis der Anhebung fest. Warum auch ein leichterer Router nicht gereicht hätte, erzähle ich in meinem https://www.sigs.de/artikel/wenn-die-spec-nicht-reicht-architecture-aware-spec-driven-development-mit-ai/[Artikel in IT Spektrum]; hier interessiert, was die Werkzeuge davon sehen.
 
 Der Metamodell-Validator des Toolkits läuft in `budget` bei jedem Build der Dokumentation, lokal über `./build.sh validate` und in der Pipeline. Auf dem Stand vom 10. November 2026 findet er 60 Artefakte, keinen Fehler und keine Warnung. Vertippe ich in CON-008 das Ziel der `verifies`-Beziehung, schlägt er fehl:
 
@@ -242,7 +242,7 @@ Der Agent wählt für eine Aufgabe einen Skill, und der Skill bringt mit, welche
 
 Die Beziehungen zwischen den Artefakten sind dabei der eigentliche Punkt, wie im Beispiel aus `budget` oben. Ein Harness, das nur Dateien bereitstellt, überlässt es dem Agenten, die Zusammenhänge selbst zu finden. Ein Harness, das die Beziehungen hält, kann ihm gezielt das geben, was der Schritt braucht, und muss ihm nicht alles auf einmal vorlegen.
 
-Welchen Weg eine einzelne Änderung durch diese Umgebung nimmt, mit Architecture Impact vor der Umsetzung und Slices für reviewbare Schritte, beschreibe ich im https://www.sigs.de/artikel/wenn-die-spec-nicht-reicht-architecture-aware-spec-driven-development-mit-ai/[Artikel in IT Spektrum]. Eine Regel daraus gilt für das ganze Harness: Berührt eine Änderung eine Entscheidung, ein Qualitätsziel oder ein Risiko, legt der Agent das einem Menschen zur Entscheidung vor, statt es stillschweigend aufzulösen.
+Welchen Weg eine einzelne Änderung durch diese Umgebung nimmt, mit Architecture Impact vor der Umsetzung und Slices für reviewbare Schritte, beschreibe ich im oben erwähnten Artikel in IT Spektrum. Eine Regel daraus gilt für das ganze Harness: Berührt eine Änderung eine Entscheidung, ein Qualitätsziel oder ein Risiko, legt der Agent das einem Menschen zur Entscheidung vor, statt es stillschweigend aufzulösen.
 
 Die Delivery-Evidenz erzeugt er dabei, aber er setzt nicht ihren Maßstab. Was ein Test prüfen muss und welche Grenze eine Messung einhalten muss, folgt aus den Szenarien und dem Architekturwissen. Schlägt eine Messung fehl, passt der Agent sie nicht an, bis sie grün ist. Ob der Code falsch ist oder die Grenze, entscheidet ein Mensch.
 
