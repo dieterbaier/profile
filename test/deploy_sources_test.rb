@@ -1,0 +1,210 @@
+# frozen_string_literal: true
+
+# Behaviour specification bridge for the deploy source check.
+#
+# Bridged from features/deploy-sources.feature by the sanitized scenario title.
+
+require 'fileutils'
+require 'minitest/autorun'
+require 'open3'
+require 'tmpdir'
+require 'yaml'
+require_relative '../scripts/verify-deploy-sources'
+
+class DeploySourcesTest < Minitest::Test
+  ROOT = File.expand_path('..', __dir__)
+  SCRIPT = File.join(ROOT, 'scripts/verify-deploy-sources.rb')
+  GUARD = 'ruby scripts/verify-deploy-sources.rb --public-target build/site'
+
+  def mirror(source, destination = '${SFTP_REMOTE_BASE}/site')
+    <<~SH
+      lftp -u "$SFTP_USER","$SFTP_PASSWORD" sftp://$SFTP_HOST:$SFTP_PORT <<EOF
+      set sftp:auto-confirm yes
+      mirror -R --delete --verbose ./#{source} #{destination}
+      bye
+      EOF
+    SH
+  end
+
+  def deploy_job(*runs)
+    steps = [{ 'uses' => 'actions/download-artifact@v8', 'with' => { 'name' => 'docs', 'path' => 'build' } }]
+    runs.each_with_index { |run, index| steps << { 'name' => "Step #{index}", 'run' => run } }
+    { 'runs-on' => 'ubuntu-latest', 'steps' => steps }
+  end
+
+  # Writes the job as the only workflow of a repository and runs the script's
+  # CLI on it, so the failure message is the one CI prints.
+  def check_workflow(job)
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, '.github/workflows'))
+      File.write(File.join(root, '.github/workflows/deploy.yml'), YAML.dump('jobs' => { 'deploy-site' => job }))
+      _, err, status = Open3.capture3('ruby', SCRIPT, '--workflows', root)
+      [status.success?, err]
+    end
+  end
+
+  def check_target(dir)
+    _, err, status = Open3.capture3('ruby', SCRIPT, '--public-target', dir)
+    [status.success?, err]
+  end
+
+  def test_the_public_deployment_publishes_the_public_target
+    # Given: the workflows of this repository
+    refute_empty DeploySources.workflow_files(ROOT)
+
+    # When: their deploy jobs are checked
+    violations = DeploySources.workflow_violations(ROOT)
+
+    # Then: no problem is reported
+    assert_empty violations
+  end
+
+  def test_a_public_deployment_pointed_at_another_target_fails
+    %w[build/site-private build/site-preview build].each do |source|
+      # Given: a deploy job that mirrors <source> to the public site
+      job = deploy_job("ruby scripts/verify-deploy-sources.rb --public-target #{source}", mirror(source))
+
+      # When: its workflow is checked
+      passed, err = check_workflow(job)
+
+      # Then: the check fails naming the job and <source>
+      refute passed, "#{source} was accepted"
+      assert_includes err, 'job deploy-site'
+      assert_includes err, "publishes #{source} to ${SFTP_REMOTE_BASE}/site"
+    end
+  end
+
+  def test_a_transfer_to_an_unregistered_destination_fails
+    # Given: a deploy job that mirrors build/site-preview to a destination nobody registered
+    job = deploy_job(mirror('build/site-preview', '${SFTP_REMOTE_BASE}/drafts'))
+
+    # When: its workflow is checked
+    passed, err = check_workflow(job)
+
+    # Then: the check fails naming the job and the destination
+    refute passed
+    assert_includes err, 'job deploy-site'
+    assert_includes err, '${SFTP_REMOTE_BASE}/drafts, which is not a registered destination'
+  end
+
+  def test_a_non_public_target_copied_into_the_public_target_fails
+    # Given: a deploy job that copies build/site-preview into build/site before mirroring build/site
+    job = deploy_job('cp -r ./build/site-preview/. build/site/', GUARD, mirror('build/site'))
+
+    # When: its workflow is checked
+    passed, err = check_workflow(job)
+
+    # Then: the check fails naming the job and build/site-preview
+    refute passed
+    assert_includes err, "job deploy-site reads build/site-preview in step 'Step 0'"
+  end
+
+  def test_the_public_deployment_checks_its_source_before_the_transfer
+    # Given: a deploy job that mirrors build/site to the public site without checking it first
+    job = deploy_job(mirror('build/site'), GUARD)
+
+    # When: its workflow is checked
+    passed, err = check_workflow(job)
+
+    # Then: the check fails naming the job and build/site
+    refute passed
+    assert_includes err, 'job deploy-site publishes build/site to ${SFTP_REMOTE_BASE}/site without first running'
+  end
+
+  def test_a_check_of_another_directory_does_not_count
+    # Given: a deploy job that checks build/architecture and then mirrors build/site to the public site
+    job = deploy_job('ruby scripts/verify-deploy-sources.rb --public-target build/architecture', mirror('build/site'))
+
+    # When: its workflow is checked
+    passed, err = check_workflow(job)
+
+    # Then: the check fails naming the job and build/site
+    refute passed
+    assert_includes err, 'job deploy-site publishes build/site to ${SFTP_REMOTE_BASE}/site without first running'
+  end
+
+  def test_a_target_with_pages_of_a_non_public_target_is_refused
+    pages = {
+      'noindex' => '<head><meta name="robots" content="noindex, nofollow"></head>',
+      'status notice' => '<aside class="status-notice status-notice-preview" role="note"></aside>'
+    }
+    pages.each do |mark, html|
+      Dir.mktmpdir do |dir|
+        # Given: a target whose page carries <mark>
+        FileUtils.mkdir_p(File.join(dir, 'articles'))
+        File.write(File.join(dir, 'index.html'), '<html><head></head><body></body></html>')
+        File.write(File.join(dir, 'articles/draft.html'), "<html>#{html}</html>")
+
+        # When: the target is checked before the transfer
+        passed, err = check_target(dir)
+
+        # Then: the check fails naming the page and <mark>
+        refute passed, "a page with #{mark} was accepted"
+        assert_includes err, "#{File.join(dir, 'articles/draft.html')} carries #{mark}"
+        refute_includes err, 'index.html'
+      end
+    end
+  end
+
+  def test_the_public_target_passes_the_check_before_the_transfer
+    Dir.mktmpdir do |dir|
+      # Given: a target whose pages carry neither noindex nor a status notice
+      File.write(File.join(dir, 'index.html'),
+                 '<html><head><link rel="stylesheet" href="style.css"></head><body><p>status-notice</p></body></html>')
+
+      # When: the target is checked before the transfer
+      passed, err = check_target(dir)
+
+      # Then: no problem is reported
+      assert passed, err
+    end
+  end
+
+  def test_a_missing_target_is_refused
+    Dir.mktmpdir do |dir|
+      # Given: a deploy job whose target directory does not exist
+      missing = File.join(dir, 'site')
+
+      # When: the target is checked before the transfer
+      passed, err = check_target(missing)
+
+      # Then: the check fails naming the directory
+      refute passed
+      assert_includes err, "#{missing} does not exist"
+    end
+  end
+
+  def test_a_target_without_pages_is_refused
+    Dir.mktmpdir do |dir|
+      # Given: a target that holds assets but no page
+      FileUtils.mkdir_p(File.join(dir, 'stylesheet'))
+      File.write(File.join(dir, 'stylesheet/style.css'), 'body {}')
+      File.write(File.join(dir, 'favicon.ico'), '')
+
+      # When: the target is checked before the transfer
+      passed, err = check_target(dir)
+
+      # Then: the check fails naming the directory, because mirroring it would empty the public site
+      refute passed
+      assert_includes err, "#{dir} holds no page; mirroring it would empty the destination"
+    end
+  end
+
+  def test_the_check_runs_on_every_pipeline_change
+    # Given: the workflows of this repository
+    jobs = YAML.safe_load(File.read(File.join(ROOT, '.github/workflows/update-profile.yml'))).fetch('jobs')
+
+    # When: the pull request check and the build job are read
+    runs = %w[pr-check build-docs].to_h do |name|
+      [name, jobs.fetch(name).fetch('steps').map { |step| step['run'].to_s }.join("\n")]
+    end
+
+    # Then: both run the deploy source check, so it fails before any deploy job starts
+    runs.each { |name, run| assert_match(/\bverifyDeploySources\b/, run, "#{name} does not run the check") }
+    deploy_jobs = jobs.select { |_, job| job.fetch('steps', []).any? { |step| step['run'].to_s.include?('mirror -R') } }
+    refute_empty deploy_jobs
+    deploy_jobs.each do |name, job|
+      assert_includes Array(job['needs']), 'build-docs', "#{name} could start without the check"
+    end
+  end
+end

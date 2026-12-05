@@ -238,6 +238,23 @@ tasks.register('verifyThemeBrowserBaseline') {
     }
 }
 
+// Asked of the pipeline rather than of a target: every other control on a
+// target is about its content, none about which directory a deploy job sends.
+// The deploy job asks the target too, with the same script, right before it
+// transfers anything. Issue #95, ADR-012.
+tasks.register('verifyDeploySources') {
+    description = 'Fails when a workflow could publish a non-public target to a public destination.'
+    group = 'verification'
+    inputs.file('scripts/verify-deploy-sources.rb')
+    inputs.dir('.github/workflows')
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', 'scripts/verify-deploy-sources.rb', '--workflows', projectDir.absolutePath
+        }
+    }
+}
+
 // The tasks that render article sources into a publishable target. Named once
 // so the validation contract below and its test refer to the same list.
 def publicRenderTasks = ['buildSite']
@@ -1437,6 +1454,19 @@ tasks.register('testCiActionRuntime') {
     doLast {
         execOperations.exec {
             commandLine 'ruby', '-Itest', 'test/ci_action_runtime_test.rb'
+        }
+    }
+}
+
+tasks.register('testDeploySources') {
+    description = 'Runs the deploy source behaviour tests.'
+    group = 'verification'
+    inputs.files(fileTree('.github/workflows'), 'scripts/verify-deploy-sources.rb',
+                 'test/deploy_sources_test.rb', 'features/deploy-sources.feature')
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', '-Itest', 'test/deploy_sources_test.rb'
         }
     }
 }

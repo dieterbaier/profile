@@ -137,6 +137,10 @@ jobs:
 
           echo "IS_BUILT=true" >> $GITHUB_OUTPUT
 
+          # Every deploy job needs this one, so a workflow that would publish a
+          # non-public target fails here, before any of them starts. Issue #95.
+          TASKS="verifyDeploySources $TASKS"
+
           # The build runs through build.sh so CI and local builds share one
           # container invocation and image tag. Forward the Gradle cache to the
           # cached host directory.
@@ -191,6 +195,7 @@ jobs:
             generateArticleSummaries \
             checkAgentAdapters \
             verifyThemeBrowserBaseline \
+            verifyDeploySources \
             testAll
 
   deploy-site:
@@ -207,10 +212,23 @@ jobs:
       SFTP_REMOTE_BASE: ${{ vars.SFTP_REMOTE_BASE }}
 
     steps:
+      # Checked out first, because a checkout clears the workspace the artifact
+      # is put into. Only the guard script is needed.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+
       - uses: actions/download-artifact@v8
         with:
           name: docs
           path: build
+
+      # Reads the target, not this file: it catches a wrong directory the
+      # workflow does not show, such as a build that wrote preview or private
+      # pages into build/site. It runs before anything leaves the runner,
+      # including the article IDs below. Issue #95.
+      - name: Refuse a non-public target
+        run: ruby scripts/verify-deploy-sources.rb --public-target build/site
 
       - name: Checkout article comments repository
         uses: actions/checkout@v7
