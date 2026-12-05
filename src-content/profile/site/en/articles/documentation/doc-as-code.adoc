@@ -22,6 +22,8 @@ ifeval::["{type}" != "readme"]
 include::{docfile}/../generated/{docname}-tags.adoc[opts=optional]
 // Generated translation provenance; empty unless the article is a translation.
 include::{docfile}/../generated/{docname}-translation.adoc[opts=optional]
+// Generated status notice; empty once the article is published.
+include::{docfile}/../generated/{docname}-status.adoc[opts=optional]
 endif::[]
 
 :include_next_articles_variante1: false

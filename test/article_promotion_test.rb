@@ -52,14 +52,14 @@ class ArticlePromotionTest < Minitest::Test
 
   def article_files(id, slug, body, status: 'private')
     {
-      "#{DIR}/#{slug}.adoc" => "= #{slug}\n:assetsdir: #{id}\n:imagesdir: {assetsdir}\n\n#{body}",
+      "#{DIR}/#{slug}.adoc" => "= #{slug}\n:assetsdir: #{id}\n:imagesdir: {assetsdir}\ninclude::{docfile}/../generated/{docname}-status.adoc[opts=optional]\n\n#{body}",
       "#{DIR}/#{slug}.profile.yaml" => sidecar(id, slug, status: status),
       "#{DIR}/#{id}/picture.webp" => 'binary'
     }
   end
 
   PUBLIC_BASE = {
-    'src-content/profile/includes/i18n/ui-de.adoc' => ":ui_article_list_all: Alle Artikel\n",
+    'src-content/profile/includes/i18n/ui-de.adoc' => ":ui_article_list_all: Alle Artikel\n:ui_status_notice_preview_label: Vorabfassung.\n:ui_status_notice_preview_text: Noch nicht veröffentlicht.\n:ui_status_notice_private_label: Privater Entwurf.\n:ui_status_notice_private_text: Nicht öffentlich.\n",
     'src-content/profile/site/articles/articles.adoc' => "= Artikel\n"
   }.freeze
 

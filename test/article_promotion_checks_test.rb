@@ -45,7 +45,7 @@ class ArticlePromotionChecksTest < Minitest::Test
     Dir.mktmpdir('promotion-private') do |private_root|
       Dir.mktmpdir('promotion-public') do |public_root|
         write(public_root, {
-          'src-content/profile/includes/i18n/ui-de.adoc' => ":ui_article_list_all: Alle Artikel\n",
+          'src-content/profile/includes/i18n/ui-de.adoc' => ":ui_article_list_all: Alle Artikel\n:ui_status_notice_preview_label: Vorabfassung.\n:ui_status_notice_preview_text: Noch nicht veröffentlicht.\n:ui_status_notice_private_label: Privater Entwurf.\n:ui_status_notice_private_text: Nicht öffentlich.\n",
           'src-content/profile/site/articles/articles.adoc' => "= Artikel\n"
         }.merge(public_files))
         write(private_root, private_files)
@@ -127,7 +127,8 @@ class ArticlePromotionChecksTest < Minitest::Test
 
   def test_a_clean_article_passes_every_check
     # Given: a private article with a sidecar, an asset directory, and a comment block
-    body = "image::picture.webp[]\n\n////\nprivate\n////\n"
+    body = "include::{docfile}/../generated/{docname}-status.adoc[opts=optional]\n\n" \
+           "image::picture.webp[]\n\n////\nprivate\n////\n"
     files = private_article('ART-805-e', 'e', body, assetsdir: 'ART-805-e', assets: { 'picture.webp' => 'binary' })
     with_trees(files) do |private_root, public_root|
       # When: the promotion checks run
