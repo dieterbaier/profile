@@ -176,17 +176,26 @@ Until https://github.com/dieterbaier/profile/issues/94[#94] closes, a private
 draft can carry an artifact `id` or an output path that a public artifact already
 uses, and nothing says so until the article is promoted.
 
-The pipeline rule is checked twice, as the publication selection is. CI reads
-every workflow on each pipeline change: a transfer to the webspace must send the
-one target registered for its destination, a job that deploys must not name a
-non-public target, and the public site job must check its source first. That
-check reads the directory right before the transfer and refuses any page marked
-`noindex` or carrying a status notice, and a directory without pages, which a
-mirror with `--delete` would turn into an empty site. It catches a wrong
-directory the workflow does not show. The workflow check accepts that guard in
-one form only: a step of its own that cannot be skipped or fail quietly, a
-transfer without a condition of its own, so it runs only on the guard's
-success, and both resolving their directory against the workspace.
+The pipeline rule is checked twice, as the publication selection is.
+
+CI reads every workflow on each pipeline change. A transfer to the webspace must
+send the one target registered for its destination, a job that deploys must not
+name a non-public target, and some job must publish `build/site` in a form the
+check reads. What it cannot read in a deploying job it refuses rather than
+ignores: lftp without a heredoc, lftp commands other than the few it knows,
+`mirror` options it does not understand, other transfer tools, and actions in a
+job that holds the webspace credentials.
+
+The public site job runs a check of its source in the step right before the
+transfer, so no step can change the directory in between. That check reads the
+directory and refuses any page marked `noindex` or carrying a status notice, and
+a directory without pages, which a mirror with `--delete` would turn into an
+empty site. It catches a wrong directory the workflow does not show. The
+workflow check accepts it in one form only: a step of its own that cannot be
+skipped or fail quietly, a transfer without a condition of its own, so it runs
+only on the guard's success, both resolving their directory against the
+workspace, and no environment that could change what `ruby` runs.
+
 A new destination, such as the preview host of
 https://github.com/dieterbaier/profile/issues/79[#79], is registered in the
 script with the one target it may receive; that registration is the only
