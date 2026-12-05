@@ -1,0 +1,520 @@
+= Prompting doesn't scale: an AI harness for architecture work
+:lang: en
+ifdef::buildsite[]
+:basedir: ../../..
+endif::[]
+include::{includesdir}/../../revinfo.adoc[]
+:author: Dieter Baier
+:author_page: index.html
+:revremark: Technical and methodical implementation
+:revnumber: 0.3
+:revdate: 12/2026
+:active: articles
+include::{includesdir}/docheader.adoc[]
+// The translation owns its asset directory, named after this artifact's ID.
+:assetsdir: ART-006-ai-harness-en
+:imagesdir: {assetsdir}
+
+ifeval::["{type}" != "readme"]
+include::{docfile}/../generated/{docname}-tags.adoc[opts=optional]
+// Generated translation provenance; empty unless the article is a translation.
+include::{docfile}/../generated/{docname}-translation.adoc[opts=optional]
+endif::[]
+
+[.intro]
+--
+In my article xref:{basedir}/en/articles/ai/ai-als-assistent.adoc[How I work with AI without handing it the architecture] I described how I use AI agents as assistants. Prompting is just one tool there, the one that steers the agents. But it is not yet a working environment in which people and changing AI agents can do reproducible, reviewable architecture work.
+
+In this article I describe what such a versioned working environment can look like and which guardrails I have set myself for it. It grew out of my profile project and now has to prove itself in two real projects. The working environment is available as an open-source project: https://github.com/docs-as-code-toolkit/architecture-knowledge-toolkit[Architecture Knowledge Toolkit].
+
+My first real-world project was https://github.com/dieterbaier/budget[`budget`], an application of my own: a household budget book for a single user, with a backend and an installable web interface. Since then https://github.com/dieterbaier/letterwright[`letterwright`] has joined, and that is a different thing: not a product but a building block for other people's applications, an embeddable library for letter templates. Its architecture has to adapt to applications I do not know. At the very top of its ranked quality goals are accessibility, fidelity between preview and PDF, and integrability into host applications, followed by resource consumption per letter. Different architectural requirements, the same way of working. The toolkit is also integrated differently in the two projects, and both ways stick to its rules. You can choose, and as always every choice has its price.
+
+The path a single feature takes through this environment, from the specification through the architecture impact analysis to the Convergence Check, I described in IT Spektrum 1/2027: https://www.sigs.de/artikel/wenn-die-spec-nicht-reicht-architecture-aware-spec-driven-development-mit-ai/[Wenn die Spec nicht reicht: Architecture-aware Spec-Driven Development mit AI] (in German). This article is about the environment in which such workflows run.
+--
+
+toc::[]
+
+== A prompt is not yet a working environment
+
+With a prompt you get _convincing_ results from an AI agent very quickly. But how do you measure whether the result is what you want?
+
+The quick answer is: "If it delivers what I want, it's right." But what does _right_ mean? Is it enough that the function works? For a small, self-contained task that may be enough, and you can judge it yourself. But what if the result has to _fit_ into a larger context? What is it measured against then?
+
+This shifts the actual work. Generating becomes cheap; checking does not. And checking then means more than reviewing the diff: it means establishing whether the result fits the existing system.
+
+If the agent lacks a reliable foundation, it fills the gaps with assumptions of its own and makes decisions no one made. With the next prompt the assumptions may already be different, and the result looks different.
+
+A grown piece of software, however, is subject to many constraints: external requirements, non-functional requirements, decisions already taken and known risks. An agent has to know these constraints if its assumptions and decisions are to fit the system. They belong in the context it works with.
+
+This context fits into no prompt. A prompt steers the agent for one task and one session, and even when stored and versioned it remains bound to that task. A feature specification goes one step further but remains bound to its feature: it describes what this feature is supposed to do and can at most refer to overarching decisions. Neither a single prompt nor the collection of feature specs therefore secures a complete, current and traceable architecture context.
+
+What is missing is a working environment that holds the knowledge about the system durably, in such a way that people and changing agents work from the same state. For their work to remain verifiable, this environment has to be versioned and reproducible.
+
+== From Docs-as-Code to Architecture Knowledge as Code
+
+I knew the first step towards this from my profile project: Docs-as-Code. Documentation lives as text in the repository, is versioned, checked in review and built by a pipeline. That makes documentation reproducible. It does not yet say anything about whether it is correct.
+
+For an agent this difference is decisive, because it takes documentation at its word. Anyone who wants to record what the system is therefore usually starts by writing more down, and that has limits.
+
+A decision without a rationale is a documented opinion. That is already more than you often find, but neither a person nor an agent can use it to judge whether it still holds. Only with its context, the alternatives considered and the rationale does it become traceable. An ADR achieves exactly that.
+
+A quality requirement without a measure remains an adjective. "The app should load fast" leaves open whether a change violates the requirement or whether the requirement itself no longer fits. Only a quality scenario with a concrete value makes this decidable.
+
+If instead you put all the feature specs together, you know what the system can do, but not why it is built the way it is. What you decided for and against, which quality it has to maintain and which risk you carry deliberately is in none of them individually. A spec can refer to it, but the sum of the specs keeps it neither complete nor current.
+
+And even someone who has carefully described architecture decisions, quality scenarios and risks has at first created _only_ documentation. That does not prove the code matches it. Documentation no one checks against the system goes stale silently.
+
+That is not a shortcoming of Docs-as-Code. Versioned, reviewable text is already a lot, and a rationale or a risk remains valuable knowledge even if it never becomes executable. The step to _Architecture Knowledge as Code_ is a requirement I add on top: the knowledge should become verifiable, as far as that is possible.
+
+* Every architecture artefact gets a stable ID and metadata, and its relations to other artefacts are stated explicitly in it instead of only in running text. A metamodel validator checks their structure and whether the references resolve on every build.
+* Observable behaviour is written in scenarios that run as tests. If the code does something other than a scenario says, it turns red.
+* Quality scenarios get, where possible, a fitness function: a script that measures on every build whether the system meets the value set in the scenario.
+
+These checks see different things. The validator checks the form of the knowledge: a valid link says that the target exists, not that the relation is right in substance. Tests and fitness functions check selected properties of the system. For me, "as code" therefore means: versioned, checked in review and, as far as it is formalised, compared against the system by machine.
+
+=== An example: from quality goal to evidence
+
+How this fits together can be followed completely at one point in `budget`, my first real-world project.
+
+It starts with a quality goal: the application should be economical with resources. As a goal, that is still an adjective. It becomes decidable in the quality scenario https://github.com/dieterbaier/budget/blob/0e00a1f4f3ebabcdedfeeb788a24e6006fce9c58/docs/arc42/10-quality-requirements/qs-003-web-client-payload.adoc[`QS-003-web-client-payload`]: the web interface's application bundle stays at no more than 92 kilobytes gzip-compressed, the runtime of the installable app, service worker and Workbox, at no more than 10 kilobytes. That the scenario refines the quality goal is not only in the text but in the file's metadata:
+
+[source,yaml]
+----
+id: QS-003-web-client-payload
+type: QualityScenario
+relations:
+- type: refines
+  target: DOC-01001-quality-goals
+----
+
+The measurement hangs on a constraint, `CON-008-web-client-payload-budget`. It refines the architecture decision on resource efficiency and says what the scenario is checked with:
+
+[source,yaml]
+----
+id: CON-008-web-client-payload-budget
+type: Constraint
+relations:
+- type: refines
+  target: ADR-019-resource-efficiency
+- type: verifies
+  target: QS-003-web-client-payload
+  evidence: application/web/scripts/check-bundle-budget.mjs
+----
+
+Together the two files form a chain from the quality goal to the script that checks it. The dashed edge is the only one the validator does not check; more on that in a moment.
+
+[plantuml, ai-harness-chain-en, svg, alt="Relations in budget: QS-003 refines the quality goals, CON-008 refines ADR-019 and verifies QS-003, and as evidence CON-008 points to the script check-bundle-budget.mjs; the validator does not check this edge"]
+----
+@startuml
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam defaultFontSize 14
+skinparam ArrowColor #333333
+skinparam ArrowFontSize 13
+skinparam rectangle {
+  RoundCorner 8
+  BorderColor #555555
+  BackgroundColor #FFFFFF
+}
+skinparam nodesep 60
+skinparam ranksep 60
+left to right direction
+
+rectangle "DOC-01001\n<size:12>Quality goals</size>" as qg
+rectangle "QS-003\n<size:12>Bundle ≤ 92 kB gzip</size>" as qs
+rectangle "ADR-019\n<size:12>Resource efficiency</size>" as adr
+rectangle "CON-008\n<size:12>Payload budget</size>" as con
+rectangle "check-bundle-budget.mjs\n<size:12>fails the build</size>" as ff
+
+qs --> qg : refines
+con --> adr : refines
+con --> qs : verifies
+con ..> ff : evidence\n<size:11>(not checked by the validator)</size>
+@enduml
+----
+
+The script is a fitness function. It runs on every `npm run build`, locally and in the pipeline, measures the built JavaScript and fails the build if it is over the limit. Its error message also says what _not_ to do then: "Either make it smaller or change the budget deliberately in QS-003 -- but change it as a decision, with the number that justifies it, rather than to make this pass."
+
+Exactly that case occurred. A feature with a second route brought the application bundle to 88.8 kilobytes, against the 70-kilobyte limit in force at the time. Since then QS-003 allows 92 kilobytes and records the rationale and the price of raising it. Why a lighter router would not have been enough either I tell in my https://www.sigs.de/artikel/wenn-die-spec-nicht-reicht-architecture-aware-spec-driven-development-mit-ai/[article in IT Spektrum]; what interests us here is what the tools see of it.
+
+The toolkit's metamodel validator runs in `budget` on every build of the documentation, locally via `./build.sh validate` and in the pipeline. As of 10 November 2026 it finds 60 artefacts, no error and no warning. If I mistype the target of the `verifies` relation in CON-008, it fails:
+
+----
+Errors:
+  - docs/arc42/02-architecture-constraints/con-008-web-client-payload-budget.adoc relation #2 references unknown artifact id 'QS-003-web-client-paylaod'
+
+Validation failed.
+----
+
+So a relation that points into nothing does not get through. In the same counter-test I also bent the path under `evidence` to a script that does not exist. The validator says nothing about that, because it does not check this field.
+
+What else it does not see lies not in a counter-test but in the real body of artefacts. https://github.com/dieterbaier/budget/blob/0e00a1f4f3ebabcdedfeeb788a24e6006fce9c58/docs/arc42/09-architecture-decisions/adr-019-resource-efficiency.adoc[ADR-019] still lists as an advantage that the 70-kilobyte limit prevents an earlier decision from being rolled back. Since the increase that is no longer true, and QS-003 even says so explicitly. All relations resolve, all mandatory fields are set, the pipeline is green — and a decision claims a protection that no longer exists. It came to light only while researching this article. Likewise no one checks that the fitness function carries its limit as a constant in the script instead of reading it from QS-003: the number in the scenario and the number in the code match because a person changed both.
+
+So the validator ensures that the knowledge has a verifiable form and that its references resolve. Whether it is still correct, it does not establish.
+
+== What an AI harness has to do
+
+There are now definitions for the term _AI harness_. Florian Gahn gives a concise summary in https://florian-gahn.de/blog/was-ist-ein-ai-harness[Was ist ein AI Harness?] (in German, retrieved 4 December 2026): for him, a harness is the software infrastructure layer around an AI model that organises execution, tool access, context, state and control mechanisms.
+
+As an analysis model, he presents a decomposition from the survey by https://www.preprints.org/manuscript/202604.0428/v3[Meng et al.], a preprint that has not yet been peer-reviewed. According to it, a harness consists of six components, `H = (E, T, C, S, L, V)`:
+
+Execution Loop (*E*):: controls the cycle of observing, thinking and acting, including termination conditions and error handling.
+Tool Registry (*T*):: provides the model with a catalogue of tools with defined interfaces.
+Context Manager (*C*):: decides what the model gets to see.
+State Store (*S*):: holds the state a task needs across its individual steps; preserving it beyond sessions is optional.
+Lifecycle Hooks & Guardrails (*L*):: offer intervention points before and after calls, for instance to enforce rules; approval by people is one possible example.
+Evaluation Interface (*V*):: captures runs, intermediate states and success signals in structured form so that they can be evaluated.
+
+I do not build most of this myself. The execution loop, tools, sandbox and logging come with the agent tools I work with: Claude Code, Codex, GitHub Copilot and others. This layer is often called an _operating system_ for agents, and for the runtime the image fits: it manages resources, permissions and processes.
+
+By the term _harness_ I therefore mean something narrower, namely the layer that determines _what_ the agent works with and _against what_ its result is measured. In this decomposition that is mainly the content of *C*, that is, which knowledge belongs in the context, and part of *L*, that is, which rules apply and where a person decides. The separation is not perfectly clean: the handovers in the repository take over the optional part of *S*, memory across sessions, and measurement and the Convergence Check contribute to *V*, even though they are not runtime telemetry. And a rule in the repository is not yet a guardrail in the sense of *L*: it applies because the agent reads it, not because the runtime enforces it. This layer lives in the repository, not in the runtime. This is exactly where the operating-system metaphor ends: an operating system does not know what a program does right. A harness for architecture work has to know it, or at least know where it is written down.
+
+For developing an application, this layer needs three kinds of knowledge that refer to each other in one direction:
+
+Feature knowledge:: what is supposed to change, that is, epic and user story and the observable behaviour derived from them.
+Architecture knowledge:: what applies beyond the individual change, that is, decisions, quality scenarios and risks.
+Delivery evidence:: what proves that the change has been implemented, that is, code, tests, validators and measurements.
+
+The figure shows who works with what in the harness:
+
+[plantuml, ai-harness-overview-en, svg, alt="Overview of the harness: guides the agent reads before acting, feature and architecture knowledge in the project repository, and sensors that check the result afterwards; the human sets feature knowledge and accepts architecture knowledge"]
+----
+@startuml
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam defaultFontSize 14
+skinparam ArrowColor #333333
+skinparam ArrowFontSize 13
+skinparam rectangle {
+  RoundCorner 8
+  BorderColor #555555
+  BackgroundColor #FFFFFF
+}
+skinparam package {
+  BorderColor #999999
+  BackgroundColor #F6F6F6
+  FontStyle bold
+}
+skinparam actor {
+  BorderColor #555555
+  BackgroundColor #FFFFFF
+}
+skinparam nodesep 50
+skinparam ranksep 60
+
+actor "Agent\n<size:12>changing</size>" as agent
+actor "Human" as human
+
+package "Guides\n<size:12>before acting</size>" {
+  rectangle "Contracts\n<size:12>overarching rules</size>" as contracts
+  rectangle "Skills\n<size:12>rules for one task</size>" as skills
+  rectangle "Templates and\nmetamodel" as templates
+}
+
+package "Project repository" {
+  rectangle "Feature knowledge\n<size:12>issue, scenarios</size>" as feature
+  rectangle "Architecture knowledge\n<size:12>ADRs, quality scenarios, risks</size>\n<size:12>with metadata and relations</size>" as knowledge
+  rectangle "Code and tests" as code
+  rectangle "generated views" as views
+}
+
+package "Sensors\n<size:12>after acting</size>" {
+  rectangle "Validator\n<size:12>same answer for the same state</size>" as validator
+  rectangle "Convergence Check\n<size:12>across all artefacts</size>" as cc
+}
+
+agent -down-> skills : chooses for\nthe task
+skills -left-> contracts : refer to
+skills -right-> templates : use
+agent -down-> knowledge : writes as\na proposal
+agent -down-> code : writes
+agent -down-> feature : refines
+human -down-> feature : sets
+human -down-> knowledge : accepts\nor rejects
+knowledge -right-> views : generator\nproduces
+validator -up-> knowledge : checks form\nand relations
+cc -up-> knowledge : compares
+cc -up-> code : compares
+cc -up-> feature : compares
+templates -[hidden]down-> knowledge
+@enduml
+----
+
+The agent chooses a skill for a task, and the skill brings along which contract applies and which template prescribes the form. A person sets the feature knowledge; the agent makes it concrete. Whatever architecture knowledge the agent writes remains a proposal until a person accepts it. Whether the result is any good is only told by the sensors: the validator checks form and relations, the Convergence Check compares the artefacts of a change with each other.
+
+The relations between the artefacts are the real point here, as in the `budget` example above. A harness that only provides files leaves it to the agent to find the connections itself. A harness that holds the relations can give it precisely what the step needs, and does not have to put everything in front of it at once.
+
+The path a single change takes through this environment, with architecture impact before implementation and slices for reviewable steps, I describe in the IT Spektrum article mentioned above. One rule from it applies to the whole harness: if a change touches a decision, a quality goal or a risk, the agent puts it to a person for a decision instead of resolving it silently.
+
+The agent produces the delivery evidence along the way, but it does not set its standard. What a test has to check and which limit a measurement has to meet follows from the scenarios and the architecture knowledge. If a measurement fails, the agent does not adjust it until it is green. Whether the code is wrong or the limit, a person decides.
+
+== Contracts, skills and templates have different jobs
+
+Knowledge alone does not yet tell an agent how to work with it. For that it needs rules, and in my toolkit they live in three kinds of artefacts:
+
+Semantic contracts:: describe overarching expectations: how a project is clarified, built, documented, checked and evolved, regardless of whether people, generators or agents do the work.
+Skills:: activate the rules for a concrete task and sharpen them for that task.
+Templates and metamodels:: give the artefacts a structure that can be checked.
+
+All three are _guides_: they tell the agent beforehand how it is supposed to work. Whether it did, they do not say. That takes _sensors_, and they are the subject of the chapter after next. I take the pair of terms from Birgitta Böckeler. In https://martinfowler.com/articles/harness-engineering.html[Harness engineering for coding agent users] she describes guides as control that takes effect before the agent acts, and sensors as feedback afterwards. In her observation, one alone is not enough: without sensors an agent follows rules without ever learning whether they worked; without guides it repeats the same mistakes.
+
+An architecture decision shows how the three kinds work together:
+
+* The contract specifies that decisions are recorded as an ADR with a Pugh matrix and that only a decision checked by people may get the status _Accepted_.
+* The ADR skill invokes this rule when a decision has to be written. It says what to read beforehand, which existing risks and quality scenarios to check, and that every artefact produced remains a proposal until a person accepts it.
+* The ADR template prescribes the sections and metadata, and the toolkit's validator checks this metadata and the relations.
+
+The rules are written down only once. More specific files refer to the contract instead of copying it, and in case of contradictions the narrower scope wins: user instruction, then skill, then `AGENTS.md`, then contract. This order is a rule of my toolkit and applies only within its files. The instructions and permissions the respective agent tool brings along itself rank above it and cannot be overridden by any contract.
+
+An agent follows these rules often, but not reliably. It works _to the best of its knowledge_, and that is exactly where the limit lies: what a session overlooked while writing, it usually overlooks again when reviewing, because it brings the same assumptions along. An agent can support the checking, but only in a new review session that brings nothing over from the implementation session and forms its own picture from the feature request and the confirmed project artefacts. I decide on acceptance.
+
+How much to record is also a rule. The skill for the architecture impact analysis asks whether a change touches architecturally relevant behaviour, boundaries, interfaces, quality attributes or risks; whether a decision really is architecturally relevant is decided by a person in the end. My rule of thumb: I write an ADR when I could seriously have decided differently and when someone working on a different feature later needs to know about this decision. I consider too many ADRs a problem for an agent too, because every recorded decision is context it has to read and weigh. On top of that: an agent makes an ADR cheap, and with that the friction disappears that used to keep people from recording every implementation detail as an architecture decision.
+
+Anchoring this trade-off as a check in the ADR skill is the subject of https://github.com/docs-as-code-toolkit/architecture-knowledge-toolkit/issues/66[issue #66] in the toolkit.
+
+== The repository owns the truth
+
+The sentence needs a qualification I already made in the xref:{basedir}/en/articles/ai/ai-als-assistent.adoc[first article]. The repository does not own the truth about the running system; domain reality has the last word on that. It owns the project's reviewed, authoritative state of knowledge and handover: what was decided, assumed and agreed. There is no second source for this state, and that is exactly what makes it usable for changing agents.
+
+The first consequence is simple: what is not in the repository does not exist for the next session. A chat history, an agent's memory or a comment in the pull request are working material. In the https://github.com/dieterbaier/letterwright/pull/122[review] of https://github.com/dieterbaier/letterwright/blob/abe15bd6cd3658028f3285b46b454e4ebb546669/src/docs/arc42/09-architecture-decisions/adr-028-cleanup-and-deduplication-of-template-versions.adoc[ADR-028] in `letterwright`, the finding therefore ends with the request to "document [the answer] in the repository and not only answer it in the comment" (translated). The conversation does not disappear in the process; it becomes provenance. https://github.com/dieterbaier/letterwright/blob/abe15bd6cd3658028f3285b46b454e4ebb546669/src/docs/arc42/09-architecture-decisions/adr-024-sprache-der-ubiquitous-language-im-code.adoc[ADR-024], the decision on the language of code and documentation, lists the conversations with me as sources in its metadata, dated and with what was decided in them, down to the fact that I accepted a different option from the one proposed. The conversation justifies the decision; the ADR is binding.
+
+The second consequence is that "authoritative" is a state of each individual artefact and not a label for the whole repository. Whatever an agent creates stands at `draft` or `proposed` and carries `reviewed: false` until a person accepts it. A change in substance to an accepted artefact resets this state. That is what happened to https://github.com/dieterbaier/letterwright/blob/abe15bd6cd3658028f3285b46b454e4ebb546669/src/docs/arc42/10-quality-requirements/qs-018-growth-of-database-and-template-versions.adoc[QS-018] in the same pull request, and that is what happened to https://github.com/dieterbaier/letterwright/blob/abe15bd6cd3658028f3285b46b454e4ebb546669/src/docs/arc42/09-architecture-decisions/adr-029-resource-gate-and-path-filter-in-the-build.adoc[ADR-029]: one day after acceptance it was back at `proposed` because the requirement had changed, and only after another review was it back at `accepted`. Whether the ADR is changed or superseded by a new one, I decided; it had not been implemented yet, so it was changed. The same applies to deviations that are deliberately accepted. A waiver says why and for what the exception applies, and it lives in the repository, not in the memory of whoever granted it.
+
+The third consequence concerns what precisely does _not_ count as evidence. Rendered documentation, generated overviews and traceability views are derived from the sources. An agent reads the sources, not the derivative; otherwise it checks a generator's output against itself.
+
+How far the sentence holds, though, depends on maintenance. A repository can contradict itself, and no tool notices. In `letterwright`, ADR-024 has specified since the end of November that the architecture documentation is in English, and the `AGENTS.md` says the same. The project's contract still says that architecture content is written in German, and of all things cites the `AGENTS.md` for it. The conflict rule resolves this for an agent that reads both files: the narrower scope wins. A person who opens only the contract reads an outdated rule. The README is similar: it already describes the measurement of resource consumption in the present tense, although it has been decided but not yet built.
+
+None of these contradictions is a formal error; the validator is satisfied. So the repository owns the truth in the sense that it is the only place where the truth may be written, not in the sense that only true things are automatically written there. The difference is only caught by review that reads the artefacts against each other.
+
+== Deterministic tools check what can be checked
+
+A language model does not reliably give the same answer to the same question. For formulating an ADR that is no problem; for the question whether all references point to existing artefacts, it is. Whatever can be written down as a rule therefore belongs in a tool that always answers the same way for the same state. In Böckeler's terms these are _computational_ sensors, as distinct from _inferential_ sensors such as a review by a language model.
+
+In the toolkit these are two kinds of tools. Validators check the invariants the metamodel specifies: every artefact has a stable ID and the mandatory fields of its type, every relation has an allowed type and points to an artefact that exists. Generators produce from the same sources the views someone would otherwise have to maintain by hand, such as overviews and traceability between artefacts. What a generator produces is not changed by hand, not even by an agent. Both run locally and in the pipeline in the same container, so that "green on my machine" and "green in the pipeline" mean the same thing. For quality goals there are also fitness functions, like the payload measurement in the example above. In `letterwright` they are to measure memory, CPU time and transferred data against the state of `main` on every pull request; that has been decided and described as quality scenarios, but the implementation is still pending.
+
+There is a second reason for this order. A finding that could read differently on the next run costs attention every time, because someone has to clarify whether it is right. Whatever a script can establish, I therefore let a script establish. A language model only gets what is still open afterwards.
+
+What remains is not little. A green pipeline says that the knowledge has a valid form. It does not say that it is correct, and it does not recognise a wrong domain question. What that looks like day to day is shown by a https://github.com/dieterbaier/letterwright/pull/122[pull request] from `letterwright`. It introduced ADR-028, a decision on how old versions of letter templates are cleaned up without a stored letter losing its template.
+
+The first Convergence Check, the comparison before the merge described in the next chapter, found that the ADR contradicted an already reviewed quality scenario. QS-018 promised that a new version does not store unchanged parts again. ADR-028 copied exactly those parts. Both files were formally flawless, and `./build.sh validate` reported no error and no warning. After the rework, the second check found an error that would have made every cleanup of a version with images fail under MariaDB: the ADR required foreign keys without cascade and, in the next section, deleted the version before the references to its images. Again zero errors and zero warnings. Only the third check reported no more blocking findings. As is now usual for me, the checks did not run in the session that had written the ADR.
+
+In between lay a decision that neither of the two tools was allowed to make. During the rework a new limit of three percent for database growth had made its way into the quality scenario. The check considered this a new requirement without a measurement basis, and I decided to only measure and report the size for now, until reliable values are available.
+
+In this one pull request, within just under half an hour between the first and third check, you can read off who contributed what, and these are the three kinds of checking I keep apart. The validator confirmed on both faulty states that form and references were right, and within its remit it missed nothing. The two contradictions were found by an agent that read the artefacts side by side. And whether the new limit on database growth applies, I decided. None of the three could have taken over the work of another here. For the validator to find the contradictions, someone would have had to know beforehand which statements can contradict each other and write them down as a checkable rule. For a known case that works. These two were not.
+
+[#convergence-check]
+== The Convergence Check: a gate before the merge
+
+Every artefact of a change is checked at its own time: the issue when it is sliced, the scenario at specification, the ADR at decision, the code in review. What is missing is the view across all of them together. Two artefacts can each be right on their own and still contradict each other, like ADR-028 and QS-018 in the pull request above. That is exactly what the toolkit has a dedicated https://github.com/docs-as-code-toolkit/architecture-knowledge-toolkit/blob/65d44128a100102da8a2e8704232a6b516938e2e/skills/convergence-check/SKILL.md[skill] for, the _Convergence Check_.
+
+The skill calls it a gate. It adds no work of its own but reads what the other steps have left behind and judges whether it fits together. It is mandatory at least once before a pull request counts as ready to merge and an issue as done. After every round of rework it runs again, because the rework has produced a state no one has checked yet.
+
+The figure shows it as a gate: what it reads, which outcomes it knows and when it checks again. Who runs it the figure leaves open, as the skill does.
+
+[plantuml, ai-harness-gate-en, svg, alt="The Convergence Check as a gate: it reads the artefacts of the change, including waivers already recorded, and answers seven questions. Converged and Converged with recorded waivers lead to the merge by a person. Not converged leads to rework or a follow-up issue, Blocked pending to a human decision or the missing check, Blocked unavailable to a different approach or to passing the question on; in these three cases it checks again afterwards"]
+----
+@startuml
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+skinparam defaultFontSize 14
+skinparam ArrowColor #333333
+skinparam ActivityBorderColor #555555
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityDiamondBorderColor #555555
+skinparam ActivityDiamondBackgroundColor #FFFFFF
+
+start
+:Pull request with a new state;
+repeat
+  :Read the artefacts of the change
+  <size:12>issue, scenarios, ADRs, quality scenarios, risks,</size>
+  <size:12>code, tests, pull request, recorded waivers</size>;
+  :Answer seven questions
+  <size:12>every finding with its origin:</size>
+  <size:12>tool, agent or human</size>;
+  if (Outcome?) then (Converged or\nConverged with\nrecorded waivers)
+  elseif (Not converged) then
+    :rework, or deliberately move
+    to a follow-up issue;
+  elseif (Blocked: pending) then
+    :a human decides, for instance on a
+    waiver with a rationale, or the
+    missing check runs;
+  else (Blocked: unavailable)
+    :change the approach, or pass the
+    question to where it can
+    be answered;
+  endif
+repeat while (converged?) is (no:\ncheck again) not (yes)
+:Human merges;
+stop
+@enduml
+----
+
+The questions cover seven areas: whether the change still fits the intent and scope of its requirement, whether every changed behaviour has a scenario, whether the architectural consequences have been assessed, whether every necessary decision exists as an ADR, whether the path from the requirement to the pull request can be traced, whether code and tests implement and check what is specified, and whether issue, pull request, documentation and code describe the same end state. The same story does not mean the same text. An issue describes an intent, a scenario a behaviour, an ADR a decision and its price. Convergence means: no contradiction and no missing mandatory evidence.
+
+Two rules keep the check honest. The first is the question from the xref:{basedir}/en/articles/ai/ai-als-assistent.adoc#jede-korrektur[first article], applied to the check itself: for every question it must be clear which finding would make it fail for this change. If it cannot fail here, it is _not applicable_ and is reported as such, not as passed. The second concerns the origin of a finding. Each one states which of the three kinds of checking it comes from: whether a tool established it, an agent proposes it, or only a person can decide it. An agent that reports "traceability complete" without a validator behind it is claiming something it cannot know.
+
+The outcome is one of four states, and each has a consequence:
+
+[cols="2,3,3",options="header"]
+|===
+| Outcome | Meaning | What follows
+
+| Converged
+| No open contradiction, no missing mandatory evidence.
+| The change can be merged.
+
+| Converged with recorded waivers
+| A person has explicitly accepted deviations, each with a traceable rationale.
+| Merge; the waivers stay in the repository.
+
+| Not converged
+| Contradictions, missing references, missing checks or unrecorded decisions.
+| Rework, or deliberately move to a follow-up issue, then check again.
+
+| Blocked
+| A piece of evidence or a decision is missing without which no verdict is possible.
+| Obtain what is missing, or pass the question to where it can be answered.
+|===
+
+_Not converged_ is not a failure but a normal outcome, so far even the most frequent one in my checks. A check repairs nothing. It may not rewrite an accepted requirement, weaken a decision or bend a reference so that the artefacts fit together. Evidence made to fit is exactly the error it is meant to find.
+
+Who runs it is not specified by the skill. But a check that inherits the context of the implementation also inherits its blind spots. I therefore check myself or start it in a new review session that brings nothing over from the implementation session and forms its own picture from the feature request and the confirmed project artefacts. How I organise this and where that too runs into a limit is in <<harness-grenze>>.
+
+How much difference this makes I have not only seen on code. The two articles of this series have also gone through several Convergence Checks, many in a fresh session, some I did myself, and the first ones all ended with _Not converged_. One found that this article's conclusion claimed a correction at the source reaches every project that uses that spot, while the chapter on _Reference, don't copy_ proves the opposite. Both passages were in my text, and both sounded right on their own.
+
+== Reference, don't copy: one way of working for several projects
+
+A toolkit used in several projects has the same problem as any shared library: copies drift apart. The rule against this is called _Reference, don't copy_ in the toolkit. Skills, feature descriptions and contracts are not copied into the project. The project's `AGENTS.md` only says where an agent finds them: via an environment variable, in a local checkout or in the public repository. Only the project's own delta lives in the project, that is, local skills that extend the way of working without repeating it.
+
+It does not work entirely without copying, though, and the exception is not a concession but follows from the job. Whatever has to run in the project's build and pipeline is copied: the metamodel schema, the templates, the validator and the generators. A check that changes without a commit in the project can report the same state green yesterday and red today. The cut therefore runs not between important and unimportant, but between guidance and checking. The guidance is referenced so that all projects read the same current way of working. The checking is copied so that every project knows what it was checked against.
+
+For a copy to remain traceable, the project has to record where it came from. In `budget` this is in the https://github.com/dieterbaier/budget/blob/0e00a1f4f3ebabcdedfeeb788a24e6006fce9c58/AGENTS.md[`AGENTS.md`]: the copied tools come from a specific commit of the toolkit dated 29 July 2026 and differ from the original in exactly five lines, all of them path adjustments. Keeping this list short is intentional. As long as the deviation consists only of paths, an update is a copy operation. As soon as logic differs, it becomes a merge.
+
+Since that state, the toolkit has moved on by 50 commits. In September a second lifecycle axis came into the metamodel: an artefact can since be marked as no longer valid without losing its review status. The skills for ADRs and risks and the metadata rules explain the new field. This guidance reached `budget` immediately, because it is read via the local checkout. The schema and validator in `budget`, on the other hand, do not know the field, because copies do not update themselves. Guidance and checking there today come from different states of the same toolkit.
+
+That is not a flaw in the rule but its price, and it can be managed. Updating the copy is a change of its own with its own review, and the toolkit helps by describing changes to copied tools for the projects. For the new axis, for instance, it says that schema and validator may only be updated together: a new schema next to an old validator accepts the new fields, but no one enforces their rules. An old schema next to a new validator, by contrast, is safe.
+
+What remains open is the guidance side, and here my two real-world projects have decided differently. Neither of them violates the rule; it leaves the choice, and in both cases the choice has its price. For long-term dependencies the toolkit recommends a fixed reference, a tag or a commit; there are no tags yet. In `budget` the local checkout wins, because it comes before the recorded commit in the lookup order. Which version of a skill an agent read there for a particular change, no one records. `letterwright`, by contrast, includes the toolkit as a Git submodule, pinned to a commit, and the agent reads the skills from exactly that directory. There the guidance, too, is a recorded state, and a new version only comes into the project with a commit that moves the pin. So `budget` gets improvements to the way of working immediately and in return does not know exactly which one it used. `letterwright` knows exactly and has to fetch every improvement explicitly.
+
+That does not solve everything. `letterwright`'s pipeline does not fetch the submodule; it works only with the copies. That copy and pin match is checked by no tool; at the last update a person raised both in the same commit. It is the same pattern as with the limit in QS-003 and its constant in the script: two places that only fit together because someone changes both.
+
+A recorded state pays off as soon as an error turns up in the toolkit. In `letterwright` the documentation builds wrote a cache into the project. A pull request that was supposed to hide it via `.gitignore` was not merged. The cause was fixed in the toolkit, and `letterwright` then moved its pin. The path goes via the source, and the pin makes visible from when on a project has the fix.
+
+[#agenten-austauschbar]
+== Agents are replaceable, project knowledge is not
+
+The way of working lives in the repository; the runtime does not. What a particular tool needs in order to find it is a thin adapter: a file that points to the entry point and contains nothing else. It must not copy the content of the workflows, otherwise every tool eventually runs its own, slightly outdated version. The adapter says where the truth is; it is not the truth.
+
+That describes the easy half. The harder question comes as soon as several agents are involved — and it is almost always asked as one question, although it is three.
+
+=== Three questions usually asked as one
+
+[cols="1,3", options="header"]
+|===
+| Question | What it decides
+
+| Cut
+| Along which axis process knowledge is broken down into units: by capability or by role.
+
+| Assignment
+| Which units an executing agent gets: what the task needs, or a fixed role-specific subset.
+
+| Agent decomposition
+| How many agents carry out a change, with which context and which permissions.
+|===
+
+The distinction is not academic. A platform that decomposes its *agents* by role is far from cutting its *capabilities* by role. Colloquially both are called _role-based_, and only the second is a decision about how the harness is built.
+
+=== The toolkit is organised around capabilities
+
+My workflows are named after work with a verifiable result:
+
+* determine architectural impact,
+* specify behaviour,
+* implement an issue,
+* review a pull request,
+* accept convergence.
+
+None is named after a worker. The same agent combines the ones a task needs. This is recorded in the toolkit itself, as https://github.com/docs-as-code-toolkit/architecture-knowledge-toolkit/blob/65d44128a100102da8a2e8704232a6b516938e2e/src/docs/arc42/09-architecture-decisions/adr-008-skill-decomposition-boundary.adoc[ADR-008].
+
+The reason is ownership. Cutting by capability keeps every rule with exactly one owner, and the others refer to it instead of repeating it.
+
+Cutting by role multiplies the owners: planner, implementer and reviewer all three need architecture knowledge, contract knowledge and lifecycle knowledge, so each gets its own version of it. A change to the lifecycle is then no longer one edit but one per role — and you forget the third.
+
+What is meant here is the cut of the process knowledge itself: role-specific packages that each own their architecture, contract and lifecycle knowledge. Role-based agents that merely refer to jointly owned capabilities are something else — they remain explicitly possible, precisely one level up.
+
+=== Roles are allowed, one level above this toolkit
+
+Nothing in this forbids roles. Running planner, implementer and reviewer as separate agents is a legitimate runtime decision; it just does not belong in the reusable process knowledge but in the orchestration that uses it.
+
+This boundary is not a general statement about what an AI harness has to look like. It is the boundary I have drawn for my toolkit, and it applies within its scope. Whoever cuts differently makes a different decision with different costs — not necessarily a wrong one.
+
+For the assignment, one rule has proved important: a role gets an *entry workflow*, not a list of workflows. Everything this workflow delegates as binding comes along — which makes the assignment complete by itself, and it cannot lag behind a change to the delegation. Whoever maintains a list instead takes on exactly this duty, and an outdated list silently breaks the chain, within the context of exactly one role.
+
+=== What this cut leaves open
+
+It does not specify _who_ carries something out. A workflow describes work, not a subject. It could still require that a different instance runs the acceptance, that it rebuilds its context from the repository, or that a person accepts. But the orchestration has to enforce this, and for me it deliberately sits one level above the toolkit. Without it, the same agent can build a change and then run the decisive acceptance on it.
+
+That is the price of the boundary I drew, not an oversight. It does not follow from cutting by capability, and cutting by role does not remove it by itself: separate roles guarantee neither separate instances nor an independent context. It follows from my toolkit not making the assignment of workflows to executors itself. I have recorded the consequence as a risk instead of keeping quiet about it. It is still a proposal I have not reviewed, but ADR-008 already lists it as https://github.com/docs-as-code-toolkit/architecture-knowledge-toolkit/blob/65d44128a100102da8a2e8704232a6b516938e2e/src/docs/arc42/11-risks-and-technical-debt/r-007-gate-results-lack-independence.adoc[R-007], an acceptance result that looks like an independent check without being one. ADR-008 itself, however, still justifies this relation with the cut and attributes independence "for free" to cutting by role. R-007, on the other hand, names the fresh execution of the acceptance and its enforcement as the effective control, and this text follows R-007. I have recorded the contradiction in the ADR as https://github.com/docs-as-code-toolkit/architecture-knowledge-toolkit/issues/116[issue #116] in the toolkit. How to deal with it is in <<harness-grenze>>.
+
+== The practical test: what real projects have disproved about the toolkit
+
+A toolkit used only in the project in which it came into being mostly confirms itself. `budget` therefore explicitly has a second goal besides the product: to test the toolkit against real work. This is measured not by the number of artefacts but by findings that go back into the toolkit. There are https://github.com/dieterbaier/budget/blob/0e00a1f4f3ebabcdedfeeb788a24e6006fce9c58/diary/toolkit-validation.adoc[seven] so far, and each one arose from ordinary product work, not from searching for something to report.
+
+The most visible consequence of this work, however, is none of the seven but a new skill: the _Convergence Check_. It was not in the toolkit from the start, and there was no intention behind that: I simply had not thought of it. It arose from the experience with a single feature in `budget`. There, only an independent review had found a gap that all the tests had missed. Today it is a skill of its own in the toolkit; how it works is in <<convergence-check>>.
+
+More instructive are the seven findings themselves, because they show what errors in a working environment look like. The toolkit's generated risk register had a column for countermeasures and filled it from the relation that says what a risk _threatens_. Every row thus named the threatened quality scenario as its protection. With a single risk this looked plausible; it only became wrong with the second, when a pattern became visible. A generated view with one row cannot look wrong, and no validation changes that. In the toolkit the error was fixed quickly. In `budget`, though, the register kept showing the wrong column all day until the copy was brought up to date in the evening, and nothing failed in either repository. For a project with a copy, a correction at the source is a notification, not a repair.
+
+Another finding concerned two rules that are each right on their own. The skill for behaviour specifications requires a scenario for every bug fix that changes observable behaviour, and scenarios hang on the use cases, not on the interface. A bug that lay only in the web interface therefore required a scenario that was already green against the faulty code. The agent then left out the specification and recorded its rationale. That was right in substance and still not a clean path, because the exception was approved by the one who needed it. The finding therefore went into the toolkit, with a mechanical proposal: run the scenario against the faulty code before the fix. If it cannot fail, the test belongs on a different level.
+
+A third finding is about a rule that had already been written down. The toolkit's integration step deletes the branch after the merge, and with that GitHub closes every pull request built on that branch. `budget` experienced this twice. The second time, the rule was already in the project's own notes; no one read it at the decisive moment. A rule you have to remember at the right time is a guardrail without a failure path. It belongs next to the command, that is, in the skill, not in a project's notes.
+
+`letterwright` was not set up as a test bed and has nonetheless already delivered a finding: the cache in the project directory I described under _Reference, don't copy_. A second project with different requirements finds different errors, and the way back to the source is the same.
+
+Not everything has been disproved, and that too is part of the practical test. The rule that an artefact maintains only its outgoing relations and the incoming ones are generated has proved itself: only through it could a handwritten note in a skill be recognised as the same error as a superfluous field in the schema. An explicitly formulated invariant makes new violations nameable. In all honesty, though, it also has to be said that five of the seven findings from `budget` are still open in the toolkit. Reporting a finding back is quicker than solving it cleanly.
+
+For me this shows: the _human in the loop_ belongs not only in the individual task but also in the evolution of the harness. A person judges the quality of the work and corrects contracts, skills, templates and tools when they prove wrong or incomplete.
+
+[#harness-grenze]
+== Where the harness ends and human architecture work begins
+
+A harness determines what an agent works with and what its result is measured against. It ends in three places: where a rule is no longer checked, where independence has to be organised, and where a decision is due.
+
+The first boundary is easy to overlook, because it does not stand out in a green pipeline. A rule is only enforced in the representation in which a tool checks it. The toolkit's metamodel forbids maintaining the incoming side of a relation by hand, because it is generated. In the schema, the validator checks this. Nonetheless, a skill of the toolkit instructed authors to write exactly this note in prose into the refined ADR. No validator sees it there. If the refining ADR were later changed or withdrawn, the note would go on claiming a relation that no longer exists, and nothing would fail. In `budget` this came to light in review, not in the pipeline. Whoever specifies a rule in the metamodel has to check prose, templates and skills against the same rule by hand, because otherwise no one does.
+
+It is similar with rules in the repository and rules of the platform. A rule in the repository applies because the agent reads it, not because the runtime enforces it. `letterwright` describes very precisely when a resource gate may be overridden. An agent sets the label for this only after my explicit approval for exactly this pull request. The approval names the commit, the affected metrics and the rationale; a new commit invalidates it; and technical errors can never be overridden. That is a good rule. But as long as `main` has no required checks, even a red gate would not stop a merge. The project's diary records this in one sentence: a gate without branch protection is only a signal. The repository can describe the decision rule; the platform has to enforce it.
+
+The second boundary I left open in the chapter on roles and capabilities: the toolkit does not specify who carries out a workflow, and so neither does it specify that producing and checking are separated. I organise this above the toolkit. I check myself or start a new review session that brings nothing over from the implementation session and forms its own picture from the feature request and the confirmed project artefacts; by now it usually runs with a different agent from the implementation. That is not safe either. That the artefacts are linked helps the agent search. Whether it then reads what is decisive and understands it the way it is meant, no tool can establish.
+
+Letting several agents work in parallel only shifts this boundary. In `letterwright` three agents wrote three related ADRs at the same time, each in its own working directory. Responsibilities, files and artefact IDs had been distributed in advance; shared paragraphs had a prescribed wording. At the merge there was not a single conflict, but there was a contradiction in substance: whether the comparison measurement lives on `main` or on a branch of its own. Only the cross-check of the three pull requests found it. Conflict-free means something different to Git than to an architecture.
+
+The third boundary is the most important, and no tool moves it. Whether a limit is raised or the code improved, whether a risk is accepted, a regression deliberately tolerated or an ADR changed rather than superseded, is decided by a person. The harness can prepare these decisions, make the options and their price visible and record what was decided. It cannot make them. That includes letting a bad result stand. A Convergence Check that reports _not converged_ has done its job. It is not an instruction to bend the artefacts until the check is satisfied.
+
+What lies beyond all three boundaries I described in the xref:{basedir}/en/articles/ai/ai-als-assistent.adoc[first article]: a function that is specified and tested but cannot be reached from the interface; a statement that promises more than the project can back up; a calculation that, with a green pipeline, answers a question no one asked. `budget` keeps a record of who found which error, and human review appears there at least as often as automation. The most recent are the errors no tool reaches: they only became visible when looking at the system being replaced.
+
+How far this holds I leave open. I work on `budget` and `letterwright` alone, both are young, and the toolkit is still changing all the time. The three parallel agents above gave a foretaste of teamwork: they needed the same agreements a team has to make. I have not experienced it with several people. A different limitation applies to the Convergence Check. It could only find the contradiction in ADR-028 because QS-018 was already in the repository and linked. How well it works in a grown body of artefacts without such artefacts, I have not tried.
+
+== Conclusion: less randomly wrong
+
+A good prompt helps with one task. You can store and version it, but it remains bound to that task and knows nothing of the decisions its result has to stand up against. What carries across tasks, agents and projects is a working environment that lives in the repository: architecture knowledge with metadata and relations, contracts, skills and templates with separate jobs, tools that give the same answer for the same state, and a repository that is the only place recording what has been decided. That is what the title means. Prompting doesn't scale, because every prompt hangs on its task. A harness scales better, because the way of working lives durably and versioned in one place that every task uses.
+
+That still does not make the work right. In `letterwright` the validator twice reported zero errors while the ADR first contradicted an already reviewed quality scenario and then itself. The risk register in `budget` was wrong in every row until a second row showed the pattern. What the harness changes is where some of the errors sit. An agent remains a language model, and what it gets wrong in a single session may turn out differently next time. But if an error sits in a skill, a template or a generator, as with the risk register, its cause can be fixed at the source. When the correction arrives in a project depends on which state it uses: a current checkout, a fixed pin or a copy that first has to be brought up to date. `budget` saw that for a day with the risk register. For me, less randomly wrong therefore means: as many errors as possible should have a cause that can be found and fixed in one place.
+
+That this does not hinge on a single project is shown by the second practical test. `budget` is an application of my own, `letterwright` a building block for applications I do not know. The architectural requirements differ, the way of working is the same, and even the way the toolkit is integrated may differ, as long as it keeps to the rule. Each of these decisions has its price, and the harness makes it visible instead of hiding it.
+
+None of this changes the boundaries. Whether a limit is right, a risk bearable or a deviation deliberately accepted is still decided by a person.
+
+[.highlight.info]
+--
+A harness does not make agents infallible. But an error that sits in a skill, a template or a generator can be fixed in one place. Each project decides for itself when to adopt that correction.
+--
+
+What applies to any architecture applies to the harness itself. It is tested against real work and sharpened by it, and it is never finished. Seven findings from `budget` and the first from `letterwright` have gone back into the toolkit, and most of them are still open. That is no sign that the toolkit does not work. It is the sign that it is being used.
+
+// Generated article navigation (previous/next series links and related articles).
+ifeval::["{type}" != "readme"]
+include::{docfile}/../generated/{docname}-navigation.adoc[opts=optional]
+include::{docfile}/../generated/{docname}-comments.adoc[opts=optional]
+endif::[]

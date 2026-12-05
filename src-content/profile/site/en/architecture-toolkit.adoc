@@ -1,0 +1,14 @@
+= Dieter Baier
+include::{includesdir}/../../revinfo.adoc[]
+:lang: en
+:revdate!:
+:revnumber!:
+:revremark: Tools and skills
+ifdef::buildsite[]
+:basedir: ..
+endif::[]
+:norevinfo:
+:active: toolkit
+include::{includesdir}/docheader.adoc[]
+
+include::{includesdir}/i18n/{lang}/skills/skills_matrix.adoc[]

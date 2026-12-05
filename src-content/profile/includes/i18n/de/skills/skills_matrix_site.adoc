@@ -13,7 +13,12 @@ endif::[]
 <div class="skillrow {compact-class}">
     <div class="skillbox">
         <strong>{skill_documentation_title}</strong><br>
-         {skill_documentation_1}<br>
+ifdef::nolinks[]
+{skill_documentation_1}<br>
+endif::[]
+ifndef::nolinks[]
+        <a href="{basedir}/articles/lists/skill-Docs-as-Code.html">{skill_documentation_1}</a>
+endif::[]
     </div>
 </div>
 
@@ -56,7 +61,13 @@ ifndef::nolinks[]
         <a href="{basedir}/articles/lists/skill-Docs-as-Code.html">{skill_methods_docascode}</a>
 endif::[]
         {skill_methods_4}<br>
-        {skill_methods_5}
+        {skill_methods_5}<br>
+ifdef::nolinks[]
+{skill_methods_6}
+endif::[]
+ifndef::nolinks[]
+        <a href="{basedir}/articles/lists/skill-KI.html">{skill_methods_6}</a>
+endif::[]
     </div>
 </div>
 

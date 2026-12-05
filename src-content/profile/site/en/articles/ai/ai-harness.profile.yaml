@@ -1,0 +1,32 @@
+id: ART-006-ai-harness-en
+type: Article
+title: "Prompting doesn't scale: an AI harness for architecture work"
+status: published
+owner: "Dieter Baier"
+created: '2026-12-05'
+published: '2026-12-05'
+reviewed: false
+generated: false
+language: en
+translation_of: ART-006-ai-harness
+translation_source_digest: a5b3a56554f49379c9c2e08148ee1b8a48b0fad43920206c4b21ada45b8b88d3
+audience:
+  - employers
+  - clients
+  - technical-community
+channels:
+  - website
+summary: "Technical article on a versioned working environment for AI-assisted architecture work."
+summary_en: "Technical article on a versioned working environment in which people and changing AI agents can do reproducible, reviewable architecture work."
+source: src-content/profile/site/en/articles/ai/ai-harness.adoc
+tags:
+  - ai
+  - docs-as-code
+  - architecture
+skills:
+  - Software-Architecture
+  - Docs-as-Code
+  - AI
+previous: ART-005-ai-als-assistent-en
+relations: []
+metadata_version: '1.0'

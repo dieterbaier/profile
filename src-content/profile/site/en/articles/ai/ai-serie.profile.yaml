@@ -1,0 +1,29 @@
+id: ART-004-ai-serie-en
+type: Article
+title: "AI in architecture work: what this series is about"
+status: published
+owner: "Dieter Baier"
+created: '2026-12-05'
+published: '2026-12-05'
+reviewed: false
+generated: false
+language: en
+translation_of: ART-004-ai-serie
+translation_source_digest: aeb252ba459e28b9c0967b265ba56460cab310c46f7f66fe1ceb14edbf1d805a
+audience:
+  - employers
+  - clients
+  - technical-community
+channels:
+  - website
+summary: "Introduction to a two-part series on AI as an architecture assistant."
+summary_en: "Introduction to a two-part series on AI as an architecture assistant: what the two articles answer, where the evidence comes from and what the series claims."
+source: src-content/profile/site/en/articles/ai/ai-serie.adoc
+tags:
+  - ai
+skills:
+  - Software-Architecture
+  - AI
+next: ART-005-ai-als-assistent-en
+relations: []
+metadata_version: '1.0'
