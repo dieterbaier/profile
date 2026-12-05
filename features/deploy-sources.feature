@@ -47,6 +47,38 @@ Feature: Deploy sources
     When its workflow is checked
     Then the check fails naming the job and build/site
 
+  Scenario Outline: A guard that may not stop the transfer does not count
+    Given a deploy job whose check of build/site has <guard>
+    When its workflow is checked
+    Then the check fails naming the job and build/site
+
+    Examples:
+      | guard                     |
+      | a condition               |
+      | continue-on-error         |
+      | its own working directory |
+      | another shell             |
+      | an ignored exit status    |
+
+  Scenario Outline: A transfer that resolves its source elsewhere fails
+    Given a deploy job that checks and mirrors build/site with <change>
+    When its workflow is checked
+    Then the check fails naming the job and the directory change
+
+    Examples:
+      | change                                   |
+      | a working directory for the workflow     |
+      | a working directory for the job          |
+      | a working directory on the transfer step |
+      | a cd before the transfer                 |
+      | an lftp lcd before the transfer          |
+
+  Scenario: A registered preview destination takes its own target only
+    Given a registry that adds the preview destination for build/site-preview
+    When a job that mirrors build/site-preview to it is checked
+    Then no problem is reported
+    And a job that mirrors build/site-preview to the public site still fails
+
   Scenario Outline: A target with pages of a non-public target is refused
     Given a target whose page carries <mark>
     When the target is checked before the transfer

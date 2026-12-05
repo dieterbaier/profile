@@ -28,16 +28,22 @@ class DeploySourcesTest < Minitest::Test
 
   def deploy_job(*runs)
     steps = [{ 'uses' => 'actions/download-artifact@v8', 'with' => { 'name' => 'docs', 'path' => 'build' } }]
-    runs.each_with_index { |run, index| steps << { 'name' => "Step #{index}", 'run' => run } }
+    runs.each_with_index do |run, index|
+      steps << (run.is_a?(Hash) ? { 'name' => "Step #{index}" }.merge(run) : { 'name' => "Step #{index}", 'run' => run })
+    end
     { 'runs-on' => 'ubuntu-latest', 'steps' => steps }
+  end
+
+  def write_workflow(root, job, workflow = {})
+    FileUtils.mkdir_p(File.join(root, '.github/workflows'))
+    File.write(File.join(root, '.github/workflows/deploy.yml'), YAML.dump(workflow.merge('jobs' => { 'deploy-site' => job })))
   end
 
   # Writes the job as the only workflow of a repository and runs the script's
   # CLI on it, so the failure message is the one CI prints.
-  def check_workflow(job)
+  def check_workflow(job, workflow = {})
     Dir.mktmpdir do |root|
-      FileUtils.mkdir_p(File.join(root, '.github/workflows'))
-      File.write(File.join(root, '.github/workflows/deploy.yml'), YAML.dump('jobs' => { 'deploy-site' => job }))
+      write_workflow(root, job, workflow)
       _, err, status = Open3.capture3('ruby', SCRIPT, '--workflows', root)
       [status.success?, err]
     end
@@ -121,6 +127,75 @@ class DeploySourcesTest < Minitest::Test
     # Then: the check fails naming the job and build/site
     refute passed
     assert_includes err, 'job deploy-site publishes build/site to ${SFTP_REMOTE_BASE}/site without first running'
+  end
+
+  def test_a_guard_that_may_not_stop_the_transfer_does_not_count
+    guards = {
+      'a condition' => { 'run' => GUARD, 'if' => "github.ref != 'refs/heads/main'" },
+      'continue-on-error' => { 'run' => GUARD, 'continue-on-error' => true },
+      'its own working directory' => { 'run' => GUARD, 'working-directory' => 'other' },
+      'another shell' => { 'run' => GUARD, 'shell' => 'bash {0}' },
+      'an ignored exit status' => { 'run' => "#{GUARD} || true" }
+    }
+    guards.each do |guard, step|
+      # Given: a deploy job whose check of build/site has <guard>
+      job = deploy_job(step, mirror('build/site'))
+
+      # When: its workflow is checked
+      passed, err = check_workflow(job)
+
+      # Then: the check fails naming the job and build/site
+      refute passed, "a guard with #{guard} was accepted"
+      assert_includes err, 'job deploy-site publishes build/site to ${SFTP_REMOTE_BASE}/site without first running'
+    end
+  end
+
+  def test_a_transfer_that_resolves_its_source_elsewhere_fails
+    cases = {
+      'a working directory for the workflow' =>
+        [deploy_job(GUARD, mirror('build/site')), { 'defaults' => { 'run' => { 'working-directory' => 'other' } } },
+         'runs in working directory other set for the workflow'],
+      'a working directory for the job' =>
+        [deploy_job(GUARD, mirror('build/site')).merge('defaults' => { 'run' => { 'working-directory' => 'other' } }), {},
+         'runs in working directory other set for the job'],
+      'a working directory on the transfer step' =>
+        [deploy_job(GUARD, { 'run' => mirror('build/site'), 'working-directory' => 'other' }), {},
+         "transfers in step 'Step 1' from working directory other"],
+      'a cd before the transfer' =>
+        [deploy_job(GUARD, "cd other\n#{mirror('build/site')}"), {}, "changes directory in step 'Step 1'"],
+      'an lftp lcd before the transfer' =>
+        [deploy_job(GUARD, mirror('build/site').sub('set sftp:auto-confirm yes', 'lcd other')), {},
+         "changes directory in step 'Step 1'"]
+    }
+    cases.each do |change, (job, workflow, message)|
+      # Given: a deploy job that checks and mirrors build/site with <change>
+      # When: its workflow is checked
+      passed, err = check_workflow(job, workflow)
+
+      # Then: the check fails naming the job and the directory change
+      refute passed, "#{change} was accepted"
+      assert_includes err, "job deploy-site #{message}"
+    end
+  end
+
+  def test_a_registered_preview_destination_takes_its_own_target_only
+    registry = DeploySources::DESTINATIONS.merge('${SFTP_REMOTE_BASE}/preview' => 'build/site-preview')
+    Dir.mktmpdir do |root|
+      # Given: a registry that adds the preview destination for build/site-preview
+      write_workflow(root, deploy_job(mirror('build/site-preview', '${SFTP_REMOTE_BASE}/preview')))
+
+      # When: a job that mirrors build/site-preview to it is checked
+      violations = DeploySources.workflow_violations(root, destinations: registry)
+
+      # Then: no problem is reported
+      assert_empty violations
+    end
+    Dir.mktmpdir do |root|
+      # And: a job that mirrors build/site-preview to the public site still fails
+      write_workflow(root, deploy_job(GUARD.sub('build/site', 'build/site-preview'), mirror('build/site-preview')))
+      violations = DeploySources.workflow_violations(root, destinations: registry)
+      assert_includes violations.join("\n"), 'publishes build/site-preview to ${SFTP_REMOTE_BASE}/site; only build/site may go there'
+    end
   end
 
   def test_a_target_with_pages_of_a_non_public_target_is_refused
