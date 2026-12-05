@@ -114,7 +114,7 @@ class DeploySourcesTest < Minitest::Test
 
     # Then: the check fails naming the job and build/site
     refute passed
-    assert_includes err, 'job deploy-site publishes build/site to ${SFTP_REMOTE_BASE}/site without first running'
+    assert_includes err, 'job deploy-site publishes build/site to ${SFTP_REMOTE_BASE}/site without running'
   end
 
   def test_a_check_of_another_directory_does_not_count
@@ -126,7 +126,7 @@ class DeploySourcesTest < Minitest::Test
 
     # Then: the check fails naming the job and build/site
     refute passed
-    assert_includes err, 'job deploy-site publishes build/site to ${SFTP_REMOTE_BASE}/site without first running'
+    assert_includes err, 'job deploy-site publishes build/site to ${SFTP_REMOTE_BASE}/site without running'
   end
 
   def test_a_guard_that_may_not_stop_the_transfer_does_not_count
@@ -146,7 +146,143 @@ class DeploySourcesTest < Minitest::Test
 
       # Then: the check fails naming the job and build/site
       refute passed, "a guard with #{guard} was accepted"
-      assert_includes err, 'job deploy-site publishes build/site to ${SFTP_REMOTE_BASE}/site without first running'
+      assert_includes err, 'job deploy-site publishes build/site to ${SFTP_REMOTE_BASE}/site without running'
+    end
+  end
+
+  def test_a_transfer_written_in_another_form_is_read_like_any_other
+    forms = {
+      'bundled options' => mirror('build/site').sub('mirror -R --delete --verbose ./build/site', 'mirror -Rev ./build/site-private'),
+      'a command after a semicolon' => mirror('build/site').sub('mirror -R', 'set net:timeout 20; mirror -R').sub('./build/site ', './build/site-private '),
+      'a continued line' => mirror('build/site').sub('--verbose ./build/site ', "--verbose \\\n./build/site-private ")
+    }
+    forms.each do |form, script|
+      # Given: a deploy job whose transfer of build/site-private to the public site uses <form>
+      job = deploy_job(GUARD.sub('build/site', 'build/site-private'), script)
+
+      # When: its workflow is checked
+      passed, err = check_workflow(job)
+
+      # Then: the check fails naming the job and build/site-private
+      refute passed, "#{form} was not read"
+      assert_includes err, 'job deploy-site publishes build/site-private to ${SFTP_REMOTE_BASE}/site; only build/site may go there'
+    end
+  end
+
+  def test_a_deploy_job_the_check_cannot_read_is_refused
+    unreadable = {
+      'lftp -e' => ['lftp -u "$U","$P" sftp://host -e "mirror -R ./build/site-private ${SFTP_REMOTE_BASE}/site; bye"', 'lftp is read only when it takes its commands from a heredoc'],
+      'lftp -f' => ['lftp -f deploy.lftp', 'lftp is read only when it takes its commands from a heredoc'],
+      'a piped script' => ['cat deploy.lftp | lftp -u "$U","$P" sftp://host', 'lftp is read only when it takes its commands from a heredoc'],
+      'an lftp source' => [mirror('build/site').sub(/mirror -R .*\n/, "source deploy.lftp\n"), 'runs lftp command `source deploy.lftp`'],
+      'an lftp put' => [mirror('build/site').sub(/mirror -R .*\n/, "mput -O site build/site-preview/*\n"), 'runs lftp command `mput'],
+      'a target directory option' => [mirror('build/site').sub('--verbose', '-O elsewhere'), 'mirror option -O is not one this check reads'],
+      'rsync' => ['rsync -a build/site-preview/ host:site', 'runs rsync'],
+      'scp' => ['scp -r build/site host:site', 'runs scp']
+    }
+    unreadable.each do |form, (script, message)|
+      # Given: a deploy job that transfers with <form>
+      job = deploy_job(script).merge('env' => { 'SFTP_HOST' => '${{ vars.SFTP_HOST }}' })
+
+      # When: its workflow is checked
+      passed, err = check_workflow(job)
+
+      # Then: the check fails naming the job and what it cannot read
+      refute passed, "#{form} was accepted"
+      assert_includes err, 'job deploy-site'
+      assert_includes err, message
+    end
+  end
+
+  def test_an_action_in_a_job_with_webspace_credentials_is_refused
+    # Given: a job with webspace credentials that deploys through an action
+    job = deploy_job({ 'uses' => 'SamKirkland/FTP-Deploy-Action@v4', 'with' => { 'local-dir' => 'build/site/' } })
+          .merge('env' => { 'SFTP_PASSWORD' => '${{ secrets.SFTP_PASSWORD }}' })
+
+    # When: its workflow is checked
+    passed, err = check_workflow(job)
+
+    # Then: the check fails naming the job and the action
+    refute passed
+    assert_includes err, 'job deploy-site uses SamKirkland/FTP-Deploy-Action@v4 in a job that holds webspace credentials'
+  end
+
+  def test_a_workflow_set_without_a_readable_public_transfer_fails
+    # Given: workflows whose only deploy job transfers the architecture
+    job = deploy_job(mirror('build/architecture', '${SFTP_REMOTE_BASE}/architecture'))
+
+    # When: they are checked
+    passed, err = check_workflow(job)
+
+    # Then: the check fails, because nothing publishes build/site in a form it reads
+    refute passed
+    assert_includes err, 'no workflow publishes build/site to ${SFTP_REMOTE_BASE}/site in a form this check reads'
+  end
+
+  def test_a_step_between_the_guard_and_the_transfer_fails
+    between = {
+      'an artifact downloaded into build/site' => { 'uses' => 'actions/download-artifact@v8', 'with' => { 'name' => 'preview', 'path' => 'build/site' } },
+      'a link that replaces build/site' => 'cd build && rm -rf site && ln -s site-private site',
+      'the installation of lftp' => 'sudo apt-get install -y lftp'
+    }
+    between.each do |step, run|
+      # Given: a deploy job with <step> between its guard and the transfer of build/site
+      job = deploy_job(GUARD, run, mirror('build/site'))
+
+      # When: its workflow is checked
+      passed, err = check_workflow(job)
+
+      # Then: the check fails naming the job and build/site
+      refute passed, "#{step} between guard and transfer was accepted"
+      assert_includes err, 'job deploy-site publishes build/site to ${SFTP_REMOTE_BASE}/site without running'
+    end
+  end
+
+  def test_options_with_values_and_a_trailing_slash_are_read_correctly
+    # Given: a deploy job that mirrors build/site with --exclude-glob .git and -x a value to the public site with a trailing slash
+    script = mirror('build/site', '${SFTP_REMOTE_BASE}/site/').sub('--verbose', '--exclude-glob .git -x \\.tmp$ -P5 --parallel=2')
+    job = deploy_job(GUARD, script)
+
+    # When: its workflow is checked
+    passed, err = check_workflow(job)
+
+    # Then: no problem is reported
+    assert passed, err
+  end
+
+  def test_a_glob_or_link_that_reaches_a_non_public_target_fails
+    {
+      'a glob' => ['cp -r build/site-pr*/. build/site/', 'build/site-preview'],
+      'a link made inside build' => ['cd build && rm -rf site && ln -s site-private site', 'build/site-private']
+    }.each do |form, (run, target)|
+      # Given: a deploy job that reaches <target> through <form> before checking and mirroring build/site
+      job = deploy_job(run, GUARD, mirror('build/site'))
+
+      # When: its workflow is checked
+      passed, err = check_workflow(job)
+
+      # Then: the check fails naming the job and <target>
+      refute passed, "#{form} was accepted"
+      assert_includes err, "job deploy-site reads #{target} in step 'Step 0'"
+    end
+  end
+
+  def test_an_environment_that_could_change_the_guard_fails
+    {
+      'RUBYOPT on the guard step' => [deploy_job({ 'run' => GUARD, 'env' => { 'RUBYOPT' => '-r./noop' } }, mirror('build/site')),
+                                      "sets RUBYOPT in step 'Step 0'"],
+      'PATH for the job' => [deploy_job(GUARD, mirror('build/site')).merge('env' => { 'PATH' => './bin' }),
+                             'sets PATH in the job'],
+      'a write to GITHUB_ENV' => [deploy_job('echo "RUBYLIB=./x" >> "$GITHUB_ENV"', GUARD, mirror('build/site')),
+                                  "writes GITHUB_ENV or GITHUB_PATH in step 'Step 0'"]
+    }.each do |form, (job, message)|
+      # Given: a deploy job with <form>
+      # When: its workflow is checked
+      passed, err = check_workflow(job)
+
+      # Then: the check fails naming the job and the setting
+      refute passed, "#{form} was accepted"
+      assert_includes err, "job deploy-site #{message}"
     end
   end
 
@@ -200,7 +336,7 @@ class DeploySourcesTest < Minitest::Test
       write_workflow(root, deploy_job(mirror('build/site-preview', '${SFTP_REMOTE_BASE}/preview')))
 
       # When: a job that mirrors build/site-preview to it is checked
-      violations = DeploySources.workflow_violations(root, destinations: registry)
+      violations = DeploySources.workflow_violations(root, destinations: registry, required: [])
 
       # Then: no problem is reported
       assert_empty violations

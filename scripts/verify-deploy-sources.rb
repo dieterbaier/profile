@@ -13,9 +13,10 @@
 #
 # * `--workflows` reads the pipeline. Every transfer to the webspace must send
 #   the one target registered for its destination, a non-public target may not
-#   appear in a job that transfers anything, and the job that publishes the
-#   public site must check its source before the transfer. This runs on every
-#   pipeline change, long before a deployment.
+#   appear in a job that deploys, and the job that publishes the public site
+#   must check its source in the step right before the transfer. What the check
+#   cannot read in a deploying job, it refuses rather than ignores. This runs
+#   on every pipeline change, long before a deployment.
 # * `--public-target` reads the directory a deploy job is about to transfer and
 #   refuses it when a page carries a mark only a non-public target has. It
 #   catches a mistake the workflow does not show, such as a build that writes
@@ -52,7 +53,35 @@ module DeploySources
     'status notice' => %r{<aside\b[^>]*\bclass\s*=\s*["'][^"']*\bstatus-notice\b}i
   }.freeze
 
+  # The lftp commands a deploy script may use. Anything else, such as `put`,
+  # `source`, or `!`, could transfer or redirect in a way this check does not
+  # read, so it is refused rather than ignored.
+  LFTP_COMMANDS = %w[set mirror bye exit quit cls ls].freeze
+
+  # `mirror` options this check understands. Short flags may be bundled, as in
+  # `-Rev`. An option that changes where files go, such as `-O`, or that is
+  # simply unknown, is refused.
+  MIRROR_FLAGS = %w[R e c s n r L p v].freeze
+  MIRROR_VALUE_FLAGS = %w[x X i I N].freeze
+  # `-P` takes an optional value attached to it, as in `-P5`, never the next word.
+  MIRROR_OPTIONAL_VALUE_FLAGS = %w[P].freeze
+  MIRROR_LONG_FLAGS = %w[
+    reverse delete delete-first continue allow-suid allow-chown only-newer only-missing only-existing
+    no-recursion dereference no-perms no-umask no-empty-dirs verbose dry-run use-cache overwrite
+    no-overwrite ignore-time ignore-size parallel
+  ].freeze
+  MIRROR_LONG_VALUES = %w[exclude exclude-glob include include-glob newer-than older-than parallel].freeze
+
+  # Tools that move files to another host and that this check does not read.
+  OTHER_TRANSFER_TOOLS = %w[sftp scp rsync ftp ncftpput].freeze
+
+  # Actions a job holding webspace credentials may use. Any other action could
+  # transfer a directory this check never sees.
+  CREDENTIAL_JOB_ACTIONS = %w[actions/checkout actions/download-artifact].freeze
+
   Transfer = Struct.new(:job, :step, :source, :destination, keyword_init: true)
+  Command = Struct.new(:context, :words, :raw, keyword_init: true)
+  StepReading = Struct.new(:transfers, :problems, :directory_changes, :leak_text, :deploys, keyword_init: true)
 
   module_function
 
@@ -61,28 +90,55 @@ module DeploySources
   end
 
   # Every problem found in the workflows below `root`, as messages naming the
-  # workflow, the job, and the directory. `destinations` is the registry; a
-  # test passes its own to show how a new destination behaves.
-  def workflow_violations(root, destinations: DESTINATIONS)
-    workflow_files(root).flat_map do |path|
+  # workflow, the job, and the directory. `destinations` is the registry and
+  # `required` the destinations some job must transfer to in a form this check
+  # reads; a test passes its own to show how a new destination behaves.
+  def workflow_violations(root, destinations: DESTINATIONS, required: GUARDED_DESTINATIONS)
+    transfers = []
+    violations = workflow_files(root).flat_map do |path|
       workflow = YAML.safe_load(File.read(path)) || {}
       label = Pathname.new(path).relative_path_from(Pathname.new(root)).to_s
       workflow_dir = workflow.dig('defaults', 'run', 'working-directory')
+      workflow_env = workflow['env']
       workflow.fetch('jobs', {}).flat_map do |name, job|
-        job_violations(label, name, job || {}, destinations: destinations, workflow_dir: workflow_dir)
+        found, job_transfers = job_violations(label, name, job || {}, destinations: destinations,
+                                                                      workflow_dir: workflow_dir, workflow_env: workflow_env)
+        transfers.concat(job_transfers)
+        found
       end
     end
+    violations + missing_transfers(transfers, destinations, required)
   end
 
-  def job_violations(workflow, name, job, destinations: DESTINATIONS, workflow_dir: nil)
+  # The public deployment has to be there and readable. Without this, a
+  # transfer rewritten into a form the check does not recognise, and that
+  # slipped past every other rule, would leave nothing to check.
+  def missing_transfers(transfers, destinations, required)
+    required.reject { |destination| transfers.any? { |t| t.destination == destination && t.source == destinations[destination] } }
+            .map { |destination| "no workflow publishes #{destinations[destination]} to #{destination} in a form this check reads" }
+  end
+
+  # Returns the violations of one job and the transfers it makes.
+  def job_violations(workflow, name, job, destinations: DESTINATIONS, workflow_dir: nil, workflow_env: nil)
     steps = job.fetch('steps', [])
-    transfers = steps.each_with_index.flat_map { |step, index| transfers_in(name, index, step) }
-    return [] if transfers.empty?
+    readings = steps.each_with_index.map { |step, index| read_step(name, index, step || {}, destinations) }
+    transfers = readings.flat_map(&:transfers)
+    credentials = holds_credentials?(job)
+    return [[], transfers] unless credentials || readings.any?(&:deploys)
 
     where = "#{workflow}, job #{name}"
-    transfers.flat_map { |transfer| transfer_violations(where, transfer, steps, destinations) } +
-      directory_violations(where, job, steps, transfers, workflow_dir) +
-      leaked_targets(where, steps, destinations)
+    violations = readings.flat_map(&:problems).map { |problem| "#{where} #{problem}" } +
+                 transfers.flat_map { |transfer| transfer_violations(where, transfer, steps, destinations) } +
+                 directory_violations(where, job, steps, readings, workflow_dir) +
+                 (credentials ? action_violations(where, steps) : []) +
+                 environment_violations(where, job, steps, workflow_env) +
+                 leaked_targets(where, steps, readings)
+    [violations, transfers]
+  end
+
+  def holds_credentials?(job)
+    YAML.dump(job.reject { |key, _| key == 'steps' }).include?('SFTP_') ||
+      job.fetch('steps', []).any? { |step| YAML.dump(step.reject { |key, _| key == 'run' }).include?('SFTP_') }
   end
 
   def transfer_violations(where, transfer, steps, destinations)
@@ -105,11 +161,13 @@ module DeploySources
       return ["#{where} publishes #{transfer.source} to #{transfer.destination} in step #{step_label(step)} " \
               "under its own condition `#{step['if']}`; the transfer must run only on the guard's success, so it takes no if"]
     end
-    return [] if steps.first(transfer.step).any? { |earlier| guard_step?(earlier, transfer.source) }
+    # The guard is the step right before the transfer, so no step can change
+    # the directory between the check and the transfer.
+    return [] if transfer.step.positive? && guard_step?(steps[transfer.step - 1], transfer.source)
 
-    ["#{where} publishes #{transfer.source} to #{transfer.destination} without first running " \
-     "`#{guard_command(transfer.source)}` as a step of its own, without if, continue-on-error, shell, " \
-     'or working-directory']
+    ["#{where} publishes #{transfer.source} to #{transfer.destination} without running " \
+     "`#{guard_command(transfer.source)}` in the step right before it, as a step of its own, without if, " \
+     'continue-on-error, shell, or working-directory']
   end
 
   def guard_command(source)
@@ -119,10 +177,11 @@ module DeploySources
   # The one form of the guard the check accepts. Anything that could let the
   # step be skipped, let it fail without stopping the job, or resolve its
   # argument against another directory than the transfer does is not a guard:
-  # an `if`, `continue-on-error`, another `shell`, a `working-directory`, or
-  # a script that does more than run the check.
+  # an `if`, `continue-on-error`, another `shell`, a `working-directory`, an
+  # `env` that could change what `ruby` loads, or a script that does more than
+  # run the check.
   def guard_step?(step, source)
-    return false if %w[if continue-on-error shell working-directory].any? { |key| step.key?(key) }
+    return false if %w[if continue-on-error shell working-directory env].any? { |key| step.key?(key) }
 
     lines = step['run'].to_s.lines.map(&:strip).reject(&:empty?)
     return false unless lines.size == 1
@@ -136,64 +195,264 @@ module DeploySources
   # Anything that moves the directory either resolves against breaks that:
   # a default working directory for the workflow or the job, one on the
   # transfer step, or a `cd` or lftp `lcd` inside it.
-  def directory_violations(where, job, steps, transfers, workflow_dir)
+  def directory_violations(where, job, steps, readings, workflow_dir)
     found = []
     found << "#{where} runs in working directory #{workflow_dir} set for the workflow" if workflow_dir
     job_dir = job.dig('defaults', 'run', 'working-directory')
     found << "#{where} runs in working directory #{job_dir} set for the job" if job_dir
-    transfers.map(&:step).uniq.each do |index|
+    readings.each_with_index do |reading, index|
+      next unless reading.deploys
+
       step = steps[index]
       found << "#{where} transfers in step #{step_label(step)} from working directory #{step['working-directory']}" if step['working-directory']
-      if commands(step['run'].to_s).any? { |words| %w[cd lcd].include?(words.first) }
-        found << "#{where} changes directory in step #{step_label(step)} before transferring"
-      end
+      found << "#{where} changes directory in step #{step_label(step)} before transferring" if reading.directory_changes
     end
     found.map { |message| "#{message}; a transfer must name its source relative to the workspace" }
   end
 
-  # A non-public target named anywhere in a job that transfers to the webspace
-  # can reach it by a way the transfer line does not show, for example a copy
-  # into the public target. The one exception is a transfer of a target to the
-  # destination registered for it, which the registry already allows.
-  def leaked_targets(where, steps, destinations)
-    steps.flat_map do |step|
-      run = step['run'].to_s.lines.reject { |line| registered_transfer?(line, destinations) }.join
-      text = [run, step.dig('with', 'path')].compact.join("\n")
+  # The guard is `ruby` reading a script. An environment that changes which
+  # `ruby` runs or what it loads first can make it pass without checking: a
+  # `PATH`, `RUBYOPT`, `RUBYLIB`, or gem setting in the workflow, the job, or a
+  # step, or a step that writes `GITHUB_ENV` or `GITHUB_PATH` for the steps
+  # after it.
+  def environment_violations(where, job, steps, workflow_env)
+    scopes = { 'the workflow' => workflow_env, 'the job' => job['env'] }
+    steps.each { |step| scopes["step #{step_label(step)}"] = step['env'] }
+    found = scopes.flat_map do |scope, env|
+      next [] unless env.is_a?(Hash)
+
+      env.keys.map(&:to_s).select { |key| key == 'PATH' || key.match?(/\A(RUBY|GEM_|BUNDLE)/) }
+         .map { |key| "#{where} sets #{key} in #{scope}; it could change what the guard runs" }
+    end
+    found + steps.filter_map do |step|
+      next unless step['run'].to_s.match?(/\bGITHUB_(ENV|PATH)\b/)
+
+      "#{where} writes GITHUB_ENV or GITHUB_PATH in step #{step_label(step)}; it could change what the guard runs"
+    end
+  end
+
+  def action_violations(where, steps)
+    steps.filter_map do |step|
+      action = step['uses'].to_s.split('@').first
+      next if action.nil? || action.empty? || CREDENTIAL_JOB_ACTIONS.include?(action)
+
+      "#{where} uses #{step['uses']} in a job that holds webspace credentials; the check cannot read what it transfers"
+    end
+  end
+
+  # A non-public target named anywhere in a job that deploys can reach the
+  # webspace by a way the transfer line does not show, for example a copy into
+  # the public target or an artifact downloaded into it. The one exception is
+  # a transfer of a target to the destination registered for it, which the
+  # registry already allows.
+  def leaked_targets(where, steps, readings)
+    steps.each_with_index.flat_map do |step, index|
+      text = ([readings[index].leak_text] + with_values(step['with'])).join("\n")
       NON_PUBLIC_TARGETS.select { |target| mentions?(text, target) }
                         .map { |target| "#{where} reads #{target} in step #{step_label(step)}; a job that deploys must not touch a non-public target" }
     end.uniq
   end
 
-  def registered_transfer?(line, destinations)
-    transfers_in(nil, nil, { 'run' => line }).any? { |transfer| destinations[transfer.destination] == transfer.source }
+  def with_values(with)
+    with.is_a?(Hash) ? with.values.map(&:to_s) : []
   end
 
+  # A target is mentioned by its path, by its directory name alone, as in a
+  # link made from inside `build`, or by a glob that could match it, such as
+  # `build/site-pr*`.
   def mentions?(text, target)
-    text.match?(%r{(?<![\w/-])(?:\./)?#{Regexp.escape(target)}(?![\w-])})
+    name = File.basename(target)
+    stem = name.sub(/-.*/, '')
+    text.match?(%r{(?<![\w-])#{Regexp.escape(name)}(?![\w-])}) ||
+      text.match?(%r{(?<![\w-])#{Regexp.escape(stem)}(?:-[\w-]*)?[*?\[\{]})
   end
 
-  def transfers_in(job, index, step)
-    commands(step['run'].to_s).filter_map do |words|
-      next unless words.first == 'mirror'
-
-      options, arguments = words.drop(1).partition { |word| word.start_with?('-') }
-      next unless options.include?('-R') || options.include?('--reverse')
-
-      Transfer.new(job: job, step: index, source: normalize(arguments[0].to_s), destination: arguments[1].to_s)
+  # Reads one step's script: the transfers it makes, what it does that this
+  # check cannot read, whether it changes directory, and its text without the
+  # transfers the registry allows.
+  def read_step(job, index, step, destinations)
+    reading = StepReading.new(transfers: [], problems: [], directory_changes: false, leak_text: +'', deploys: false)
+    label = step_label(step)
+    commands(step['run'].to_s).each do |command|
+      read_command(job, index, label, command, reading, destinations)
     end
+    reading
   end
 
-  # Each line of a `run` script as words, including the lines of a heredoc
-  # that feeds lftp, which is where its `mirror` commands are.
+  def read_command(job, index, label, command, reading, destinations)
+    words = command.words
+    if command.context == :lftp
+      reading.deploys = true
+      read_lftp_command(job, index, label, command, reading, destinations)
+      return
+    end
+
+    reading.leak_text << command.raw << "\n"
+    program = words.drop_while { |word| word == 'sudo' || word.match?(/\A\w+=/) }.first.to_s
+    reading.directory_changes = true if program == 'cd'
+    if words.include?('lftp')
+      reading.deploys = true
+      reading.problems << lftp_invocation_problem(label, command, program)
+    end
+    if OTHER_TRANSFER_TOOLS.include?(program) ||
+       (program == 'curl' && words.any? { |word| %w[-T --upload-file].include?(word) || word.start_with?('--upload-file=') })
+      reading.deploys = true
+      reading.problems << "runs #{program} in step #{label}; only lftp mirror -R in a heredoc is read by this check"
+    end
+    reading.problems.compact!
+  end
+
+  def lftp_invocation_problem(label, command, program)
+    words = command.words
+    return nil if %w[apt-get apt].include?(program) && words.include?('install')
+
+    heredoc = words.any? { |word| word.start_with?('<<') }
+    scripted = words.any? { |word| %w[-e -c -f < --].include?(word) || word.match?(/\A-[ecf]./) }
+    return nil if program == 'lftp' && heredoc && !scripted
+
+    "runs `#{command.raw.strip}` in step #{label}; lftp is read only when it takes its commands from a heredoc"
+  end
+
+  def read_lftp_command(job, index, label, command, reading, destinations)
+    name = command.words.first
+    if %w[cd lcd].include?(name)
+      reading.directory_changes = true
+      reading.leak_text << command.raw << "\n"
+      return
+    end
+    unless LFTP_COMMANDS.include?(name)
+      reading.problems << "runs lftp command `#{command.raw.strip}` in step #{label}; only #{LFTP_COMMANDS.join(', ')} are read by this check"
+      reading.leak_text << command.raw << "\n"
+      return
+    end
+    unless name == 'mirror'
+      reading.leak_text << command.raw << "\n"
+      return
+    end
+
+    source, destination, problem = parse_mirror(command.words.drop(1))
+    if problem
+      reading.problems << "runs `#{command.raw.strip}` in step #{label}; #{problem}"
+      reading.leak_text << command.raw << "\n"
+      return
+    end
+    transfer = Transfer.new(job: job, step: index, source: source, destination: destination)
+    reading.transfers << transfer
+    reading.leak_text << command.raw << "\n" unless destinations[destination] == source
+  end
+
+  # Returns [source, destination, nil] for `mirror -R SOURCE DESTINATION`, or
+  # [nil, nil, problem] for anything this check does not fully understand.
+  def parse_mirror(args)
+    reverse = false
+    positional = []
+    until args.empty?
+      word = args.shift
+      if word == '--'
+        positional.concat(args)
+        break
+      elsif word.start_with?('--')
+        option, value = word.delete_prefix('--').split('=', 2)
+        if MIRROR_LONG_VALUES.include?(option) && value.nil? && option != 'parallel'
+          return [nil, nil, "option --#{option} has no value"] if args.empty?
+
+          args.shift
+        elsif !(MIRROR_LONG_FLAGS.include?(option) || (value && MIRROR_LONG_VALUES.include?(option)))
+          return [nil, nil, "mirror option --#{option} is not one this check reads"]
+        end
+        reverse = true if option == 'reverse'
+      elsif word.start_with?('-') && word.size > 1
+        flags = word.delete_prefix('-').chars
+        until flags.empty?
+          flag = flags.shift
+          if MIRROR_VALUE_FLAGS.include?(flag)
+            if flags.empty?
+              return [nil, nil, "option -#{flag} has no value"] if args.empty?
+
+              args.shift
+            end
+            break
+          end
+          break if MIRROR_OPTIONAL_VALUE_FLAGS.include?(flag)
+          return [nil, nil, "mirror option -#{flag} is not one this check reads"] unless MIRROR_FLAGS.include?(flag)
+
+          reverse = true if flag == 'R'
+        end
+      else
+        positional << word
+      end
+    end
+    return [nil, nil, 'only mirror -R, which uploads, is read by this check'] unless reverse
+    return [nil, nil, 'mirror -R needs exactly a source and a destination'] unless positional.size == 2
+
+    [normalize(positional[0]), normalize(positional[1]), nil]
+  end
+
+  # Every command of a `run` script, with the context it runs in: the shell,
+  # or lftp for the lines of a heredoc an lftp invocation reads. A line is
+  # split at `;`, `&&`, `||`, and `|`, so a command after one of them is read
+  # like any other, and a backslash at the end of a line joins the next.
   def commands(script)
-    script.lines.filter_map do |line|
-      words = Shellwords.split(line) rescue line.split
-      words unless words.empty?
+    found = []
+    heredoc = nil
+    script.gsub(/\\\n/, ' ').each_line do |line|
+      if heredoc
+        if line.strip == heredoc[:tag]
+          heredoc = nil
+          next
+        end
+        context = heredoc[:lftp] ? :lftp : :shell
+        split_commands(line).each { |raw, words| found << Command.new(context: context, words: words, raw: raw) }
+        next
+      end
+      split_commands(line).each do |raw, words|
+        found << Command.new(context: :shell, words: words, raw: raw)
+        index = words.index { |word| word.start_with?('<<') }
+        next unless index
+
+        tag = words[index].sub(/\A<<-?/, '')
+        tag = words[index + 1].to_s if tag.empty?
+        heredoc = { tag: tag, lftp: words.first == 'lftp' }
+      end
+    end
+    found
+  end
+
+  # Splits a line into commands at unquoted `;`, `&&`, `||`, and `|`, drops
+  # an unquoted comment, and returns each command's text with its words.
+  def split_commands(line)
+    pieces = [+'']
+    quote = nil
+    chars = line.chomp.chars
+    i = 0
+    while i < chars.size
+      char = chars[i]
+      if quote
+        quote = nil if char == quote
+        pieces.last << char
+      elsif ["'", '"'].include?(char)
+        quote = char
+        pieces.last << char
+      elsif char == '#' && (i.zero? || chars[i - 1].match?(/\s/))
+        break
+      elsif char == ';' || (char == '|' && chars[i + 1] != '|')
+        pieces << +''
+      elsif (char == '&' && chars[i + 1] == '&') || (char == '|' && chars[i + 1] == '|')
+        pieces << +''
+        i += 1
+      else
+        pieces.last << char
+      end
+      i += 1
+    end
+    pieces.filter_map do |raw|
+      words = Shellwords.split(raw) rescue raw.split
+      [raw, words] unless words.empty?
     end
   end
 
   def normalize(path)
-    path.sub(%r{\A\./}, '').sub(%r{/+\z}, '')
+    path.sub(%r{\A\./}, '').sub(%r{(?<=.)/+\z}, '')
   end
 
   def step_label(step)

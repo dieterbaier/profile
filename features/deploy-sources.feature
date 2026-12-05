@@ -60,6 +60,80 @@ Feature: Deploy sources
       | another shell             |
       | an ignored exit status    |
 
+  Scenario Outline: A transfer written in another form is read like any other
+    Given a deploy job whose transfer of build/site-private to the public site uses <form>
+    When its workflow is checked
+    Then the check fails naming the job and build/site-private
+
+    Examples:
+      | form                        |
+      | bundled options             |
+      | a command after a semicolon |
+      | a continued line            |
+
+  Scenario Outline: A deploy job the check cannot read is refused
+    Given a deploy job that transfers with <form>
+    When its workflow is checked
+    Then the check fails naming the job and what it cannot read
+
+    Examples:
+      | form                      |
+      | lftp -e                   |
+      | lftp -f                   |
+      | a piped script            |
+      | an lftp source            |
+      | an lftp put               |
+      | a target directory option |
+      | rsync                     |
+      | scp                       |
+
+  Scenario: An action in a job with webspace credentials is refused
+    Given a job with webspace credentials that deploys through an action
+    When its workflow is checked
+    Then the check fails naming the job and the action
+
+  Scenario: A workflow set without a readable public transfer fails
+    Given workflows whose only deploy job transfers the architecture
+    When they are checked
+    Then the check fails, because nothing publishes build/site in a form it reads
+
+  Scenario Outline: A step between the guard and the transfer fails
+    Given a deploy job with <step> between its guard and the transfer of build/site
+    When its workflow is checked
+    Then the check fails naming the job and build/site
+
+    Examples:
+      | step                                   |
+      | an artifact downloaded into build/site |
+      | a link that replaces build/site        |
+      | the installation of lftp               |
+
+  Scenario: Options with values and a trailing slash are read correctly
+    Given a deploy job that mirrors build/site with --exclude-glob .git and -x a value to the public site with a trailing slash
+    When its workflow is checked
+    Then no problem is reported
+
+  Scenario Outline: A glob or link that reaches a non-public target fails
+    Given a deploy job that reaches <target> through <form> before checking and mirroring build/site
+    When its workflow is checked
+    Then the check fails naming the job and <target>
+
+    Examples:
+      | form                     | target             |
+      | a glob                   | build/site-preview |
+      | a link made inside build | build/site-private |
+
+  Scenario Outline: An environment that could change the guard fails
+    Given a deploy job with <form>
+    When its workflow is checked
+    Then the check fails naming the job and the setting
+
+    Examples:
+      | form                      |
+      | RUBYOPT on the guard step |
+      | PATH for the job          |
+      | a write to GITHUB_ENV     |
+
   Scenario Outline: A transfer that runs after a failed guard fails
     Given a deploy job whose transfer of build/site runs under <condition>
     When its workflow is checked

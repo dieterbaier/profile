@@ -223,13 +223,6 @@ jobs:
           name: docs
           path: build
 
-      # Reads the target, not this file: it catches a wrong directory the
-      # workflow does not show, such as a build that wrote preview or private
-      # pages into build/site. It runs before anything leaves the runner,
-      # including the article IDs below. Issue #95.
-      - name: Refuse a non-public target
-        run: ruby scripts/verify-deploy-sources.rb --public-target build/site
-
       - name: Checkout article comments repository
         uses: actions/checkout@v7
         with:
@@ -250,6 +243,14 @@ jobs:
 
       - name: Install lftp
         run: sudo apt-get update && sudo apt-get install -y lftp
+
+      # Reads the target, not this file: it catches a wrong directory the
+      # workflow does not show, such as a build that wrote preview or private
+      # pages into build/site. It is the step right before the transfer, so
+      # nothing can change the directory in between; verifyDeploySources
+      # refuses any other position. Issue #95.
+      - name: Refuse a non-public target
+        run: ruby scripts/verify-deploy-sources.rb --public-target build/site
 
       - name: Deploy site to private webspace
         run: |
