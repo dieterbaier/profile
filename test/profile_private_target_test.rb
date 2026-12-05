@@ -23,7 +23,9 @@ require_relative '../scripts/inject-site-metadata'
 class ProfilePrivateTargetTest < Minitest::Test
   UI_TERMS = ":ui_article_list_all: Alle Artikel\n" \
              ":ui_article_list_tag_prefix: Artikel mit dem Tag:\n" \
-             ":ui_article_list_skill_prefix: Artikel zum Thema:\n"
+             ":ui_article_list_skill_prefix: Artikel zum Thema:\n" \
+             ":ui_status_notice_preview_label: Vorabfassung.\n:ui_status_notice_preview_text: Noch nicht veröffentlicht.\n:ui_status_notice_private_label: Privater Entwurf.\n:ui_status_notice_private_text: Nicht öffentlich.\n"
+  STATUS_NOTICE_INCLUDE = "include::{docfile}/../generated/{docname}-status.adoc[opts=optional]\n"
 
   INJECTOR = File.expand_path('../scripts/inject-site-metadata.rb', __dir__)
 
@@ -42,7 +44,7 @@ class ProfilePrivateTargetTest < Minitest::Test
           slug = spec.fetch(:slug)
           source_rel = "src-content/profile/site/articles/#{slug}.adoc"
           (root + source_rel).dirname.mkpath
-          (root + source_rel).write("= #{slug}\n")
+          (root + source_rel).write("= #{slug}\n#{STATUS_NOTICE_INCLUDE}")
           (root + "src-content/profile/site/articles/#{slug}.profile.yaml").write(metadata_yaml(spec, source_rel))
         end
 
@@ -262,7 +264,7 @@ class ProfilePrivateTargetTest < Minitest::Test
         dir = spec.fetch(:dir, 'src-content/profile/site/articles')
         (root + dir).mkpath
         source_rel = "#{dir}/#{spec.fetch(:slug)}.adoc"
-        (root + source_rel).write("= #{spec.fetch(:slug)}\n")
+        (root + source_rel).write("= #{spec.fetch(:slug)}\n#{STATUS_NOTICE_INCLUDE}")
         (root + "#{dir}/#{spec.fetch(:slug)}.profile.yaml").write(metadata_yaml(spec, source_rel))
       end
       yield(ProfileArtifactValidator.new(root: root, profile_dir: root + 'src-content/profile'))

@@ -696,6 +696,20 @@ tasks.register('testProfileTranslation') {
     }
 }
 
+tasks.register('testProfileStatusNotice') {
+    description = 'Runs the article status notice behaviour tests.'
+    group = 'verification'
+    inputs.files('scripts/validate-profile-metamodel.rb', 'test/profile_status_notice_test.rb')
+    inputs.files('features/article-status-notice.feature')
+    inputs.files('src-content/profile/includes/i18n/ui-de.adoc', 'src-content/profile/includes/i18n/ui-en.adoc')
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', '-Itest', 'test/profile_status_notice_test.rb'
+        }
+    }
+}
+
 tasks.register('testProfileListings') {
     description = 'Runs the article listing generator behaviour tests.'
     group = 'verification'
@@ -1098,6 +1112,26 @@ tasks.register('validateProfilePrivateMetamodel') {
     }
 }
 
+// The status notices of the private articles, written next to them in the
+// private checkout, where `**/generated/` is ignored. Only these: every other
+// generator writes into the public includes tree, which this target borrows
+// (ADR-009). ADR-011 makes the notice the reader's only signal that an article
+// is unfinished, so the target does not render without it. Issue #88.
+tasks.register('generateProfilePrivateStatusNotices') {
+    description = 'Writes the status notice of every private article next to it in the private checkout.'
+    dependsOn tasks.named('validateProfilePrivateMetamodel')
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', 'scripts/validate-profile-metamodel.rb',
+                    '--root', privateCheckoutDir.absolutePath,
+                    '--profile-dir', privateContentDir.absolutePath,
+                    '--includes-dir', publicIncludesDir.absolutePath,
+                    '--generate-status-notices'
+        }
+    }
+}
+
 // The private target renders from the sibling checkout into this repository's
 // build directory. The includes stay here: the private repository owns no theme
 // and no interface terms, so the attribute is an absolute path into this tree.
@@ -1115,7 +1149,7 @@ asciidoctorBase('buildSitePrivate', '', privateSiteDir, 'build/site-private', []
 ], privateArticleAssetDirs)
 tasks.named('buildSitePrivate') {
     description = 'Renders the private content root locally, including drafts, into build/site-private.'
-    dependsOn tasks.named('validateProfilePrivateMetamodel')
+    dependsOn tasks.named('generateProfilePrivateStatusNotices')
     inputs.file('scripts/inject-site-metadata.rb')
 
     // The private target renders what exists before an article is public, and

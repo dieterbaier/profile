@@ -38,6 +38,12 @@ class ProfileArtifactValidator
   # Statuses whose articles are part of the public site: rendered, listed,
   # navigable, and offered as related-article suggestions.
   PUBLIC_STATUSES = TARGET_STATUSES.fetch('public')
+  # Statuses a target renders although they are not published. Each one says so
+  # at the top of the page, in wording of its own (issue #88, ADR-011). Derived
+  # from the targets, so a target that starts rendering another status cannot do
+  # so without interface terms for it.
+  NOTICE_STATUSES = (TARGET_STATUSES.values.flatten.uniq - PUBLIC_STATUSES).sort.freeze
+  STATUS_NOTICE_INCLUDE = 'generated/{docname}-status.adoc'
   # Ubiquitous tags carry no discriminating meaning across articles. They are
   # ignored when computing related-article tag overlap, and the validator warns
   # when an article relies on them. Keep meaningful topical tags (for example
@@ -151,6 +157,7 @@ class ProfileArtifactValidator
     validate_link_references(artifacts)
     validate_article_assets(artifacts)
     validate_article_sources_have_metadata(artifacts)
+    validate_article_sources_include_status_notice(artifacts)
     validate_fragment_languages
     artifacts
   end
@@ -844,6 +851,72 @@ class ProfileArtifactValidator
   def clean_generated_translation_notes
     Dir.glob(profile_dir.join('**', 'generated', '*-translation.adoc').to_s).each do |path|
       File.delete(path)
+    end
+  end
+
+  # Writes one status notice per article next to it, empty for a published one.
+  # ADR-011 takes the access boundary away from the preview target and puts this
+  # notice in its place, so it is the only thing a reader of an unfinished
+  # article is told about it. Issue #88.
+  #
+  # Unlike tags, listings, and link registries, the notice reads nothing but the
+  # article's own metadata and writes nothing but the article's own `generated/`
+  # directory. That is why it may run against the private tree, where the other
+  # generators may not (ADR-009): it couples that tree to no public include.
+  def generate_status_notices(artifacts)
+    articles = artifacts.select { |artifact| artifact.metadata['type'] == 'Article' }
+
+    clean_generated_status_notices
+
+    articles.map do |article|
+      notice_dir = article_source_path(article).dirname.join('generated')
+      FileUtils.mkdir_p(notice_dir)
+      path = notice_dir.join("#{article_slug(article)}-status.adoc")
+      path.write(render_status_notice(article), encoding: 'UTF-8')
+      path
+    end
+  end
+
+  # Empty for a published article: the include then renders nothing at all, not
+  # an empty container. A status that no target renders gets no wording, because
+  # no reader can reach its page.
+  def render_status_notice(article)
+    status = article.metadata['status']
+    return '' unless NOTICE_STATUSES.include?(status)
+
+    ['// Generated status notice. Do not edit manually.',
+     '[subs="attributes"]',
+     '++++',
+     "<aside class=\"status-notice status-notice-#{status}\" role=\"note\">",
+     "  <p><strong>{ui_status_notice_#{status}_label}</strong> {ui_status_notice_#{status}_text}</p>",
+     '</aside>',
+     '++++',
+     ''].join("\n")
+  end
+
+  def clean_generated_status_notices
+    Dir.glob(profile_dir.join('**', 'generated', '*-status.adoc').to_s).each do |path|
+      File.delete(path)
+    end
+  end
+
+  # A generated notice only reaches the page through the include line in the
+  # article. An article without that line - most likely one written by hand in
+  # the private repository - would render as if it were finished, so the line is
+  # required rather than assumed. Required while the article is unfinished, which
+  # is when it matters; a published article that lacks it shows nothing either
+  # way. The template and every article in this repository carry it regardless.
+  def validate_article_sources_include_status_notice(artifacts)
+    artifacts.select { |artifact| artifact.metadata['type'] == 'Article' }.each do |article|
+      next unless NOTICE_STATUSES.include?(article.metadata['status'])
+
+      path = article_source_path(article)
+      next unless path.file?
+      next if path.read(encoding: 'UTF-8').include?(STATUS_NOTICE_INCLUDE)
+
+      errors << "#{relative(path)} does not include its status notice; add " \
+                "'include::{docfile}/../#{STATUS_NOTICE_INCLUDE}[opts=optional]' below the title, " \
+                'or the page will not say that the article is unfinished'
     end
   end
 
@@ -1650,6 +1723,16 @@ class ProfileArtifactValidator
       return
     end
 
+    # Asked for the statuses that occur, not for every status a target could
+    # render: a missing term only breaks a page that shows the notice.
+    notice_statuses = artifacts.map { |artifact| artifact.metadata['status'] }.uniq & NOTICE_STATUSES
+    notice_keys = notice_statuses.flat_map { |status| %W[ui_status_notice_#{status}_label ui_status_notice_#{status}_text] }
+    missing_notice_keys = notice_keys - default_keys
+    unless missing_notice_keys.empty?
+      errors << "#{relative(default_path)} is missing the status notice term(s) #{missing_notice_keys.join(', ')}; " \
+                'every status a target renders before publication needs its own wording'
+    end
+
     languages_in_use = artifacts.map { |artifact| artifact_language(artifact) }.uniq
 
     (LANGUAGES - [DEFAULT_LANGUAGE]).each do |language|
@@ -2264,6 +2347,7 @@ if $PROGRAM_NAME == __FILE__
     root: default_root,
     profile_dir: nil,
     generate: false,
+    generate_status_notices: false,
     output: nil,
     article_comment_allowlist: nil,
     accept_translation: nil,
@@ -2279,6 +2363,10 @@ if $PROGRAM_NAME == __FILE__
     parser.on('--root PATH') { |value| options[:root] = Pathname.new(value) }
     parser.on('--profile-dir PATH') { |value| options[:profile_dir] = Pathname.new(value) }
     parser.on('--generate') { options[:generate] = true }
+    # Only the per-article status notices. The private target asks for these
+    # and nothing else, because the other generators write into the public
+    # includes tree (ADR-009). Issue #88.
+    parser.on('--generate-status-notices') { options[:generate_status_notices] = true }
     parser.on('--output PATH') { |value| options[:output] = value }
     parser.on('--article-comment-allowlist PATH') { |value| options[:article_comment_allowlist] = value }
     parser.on('--accept-translation ID') { |value| options[:accept_translation] = value }
@@ -2382,6 +2470,11 @@ if $PROGRAM_NAME == __FILE__
     exit(0)
   end
 
+  if options[:generate_status_notices] && !options[:generate]
+    notice_paths = validator.generate_status_notices(artifacts)
+    puts "Generated #{notice_paths.length} status notice(s)."
+  end
+
   warnings_before_generate = validator.warnings.length
   if options[:generate]
     path = validator.generate(artifacts, output: output)
@@ -2401,6 +2494,8 @@ if $PROGRAM_NAME == __FILE__
     puts "Generated #{list_paths.length} article list file(s)."
     note_paths = validator.generate_translation_notes(artifacts)
     puts "Generated #{note_paths.length} translation note(s)."
+    notice_paths = validator.generate_status_notices(artifacts)
+    puts "Generated #{notice_paths.length} status notice(s)."
     switcher_paths = validator.generate_language_switchers(artifacts)
     puts "Generated #{switcher_paths.length} language switcher(s)."
     alternates_path = validator.generate_language_alternates(
