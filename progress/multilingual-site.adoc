@@ -3,8 +3,10 @@
 Die Seite soll jedes Artefakt auch in einer anderen Sprache tragen können, ohne
 dass Wiederverwendung und Fallback zu Handarbeit werden.
 
-*Status:* in flight — die Mechanik steht und läuft zweisprachig live; offen sind
-Diagrammquellen und die Übersetzung der inhaltsschweren Artefakte.
+*Status:* in flight — die Mechanik steht und läuft zweisprachig live. Mit
+Draft-PR #150 kommen die AI-Serie und die Skills-Matrix auf Englisch dazu;
+offen sind Diagrammquellen, die handgeschriebenen Links der Skills-Matrix und
+die Übersetzung der inhaltsschweren Artefakte.
 
 == The plan
 
@@ -24,7 +26,8 @@ innen nach außen, und die Pilotseite zuletzt — weil sie alles gleichzeitig pr
 * [x] Pilot: Home und Docs-as-Code-Artikel auf Englisch — #57
 * [x] BDD-Szenarien der Slices nachgezogen — #65
 * [ ] Sprachprüfung auf `plantuml::`-Quellen ausweiten — #70
-* [ ] Weitere Artefakte übersetzen — Autorenarbeit, kein Generatorthema
+* [ ] Weitere Artefakte übersetzen — Autorenarbeit, kein Generatorthema;
+  die AI-Serie liegt in Draft-PR #150
 
 Die Reihenfolge war an einer Stelle wirklich tragend: #52 (Fragmentregel) musste
 vor #56 (CV) liegen. Der CV zieht rund 90 Fragmente; ohne die Regel wäre nicht
@@ -41,6 +44,17 @@ die Klasse `flag-<lang>`. Verweise fallen auf Deutsch zurück und sagen es mit
 tragen eine Provenienz-Notiz mit Digest-basierter Frischeprüfung, die der Autor
 überschreiben kann.
 
+Draft-PR #150 bringt, noch nicht auf `main`:
+
+* Die AI-Serie auf Englisch unter `site/en/articles/ai/`, IDs `…-en`, mit
+  übersetzten Inline-Diagrammen. Tags und Skills unterscheiden sich je
+  Sprache: deutsch `ki`/`KI`, englisch `ai`/`AI` und `Software-Architecture`.
+* Tag-Links im Artikel führen auf die Tag-Liste der eigenen Sprache
+  (`d53879c`, Test in `test/profile_language_test.rb`). Vorher wurden sie
+  gegen das deutsche Artikelverzeichnis berechnet.
+* `site/en/architecture-toolkit.adoc`: die englische Skills-Matrix wird damit
+  erstmals gerendert, das Menü fällt nicht mehr auf Deutsch zurück.
+
 Der CV ist im Sprachmodell, aber nur auf Deutsch vorhanden: seine rund 90
 Fragmente sind echte Laufbahninhalte und damit Autorenarbeit.
 
@@ -48,6 +62,12 @@ Fragmente sind echte Laufbahninhalte und damit Autorenarbeit.
 
 * Welche Artefakte als nächstes übersetzt werden, und ob der CV das überhaupt
   soll — die Fragmentregel macht ihn zu einem einzigen großen Schritt.
+* Die Links der Skills-Matrix stehen in beiden Sprachen als feste Pfade in
+  `includes/i18n/<lang>/skills/skills_matrix_site.adoc`. Nur der CI/CD-Link der
+  englischen Matrix läuft über die Link-Registry und trägt dadurch `(de)`. Die
+  Registry kennt Listenseiten nur unter dem deutschen Namen; `skill-AI` und
+  `skill-KI` sind für sie zwei verschiedene Seiten. Ob Skill-Listen eine
+  sprachübergreifende Identität brauchen, ist offen.
 * Die Sprachprüfung auf `plantuml::`-Quellen (#70). Wo diese Quellen liegen und
   wie ein sprachneutrales Diagramm erkannt wird, hat PR #97 entschieden; offen
   ist nur noch die Prüfung selbst.

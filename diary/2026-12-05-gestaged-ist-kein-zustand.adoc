@@ -32,3 +32,39 @@ weil jeder Abbruch, den die Tabelle beschreibt, im Skript passiert; dieser
 passierte danach, in der Hand des Autors.
 
 Am Abend ist der Tag geschlossen.
+
+=== Nachtrag: Nach der Promotion gibt es keinen privaten Ort mehr
+
+Nach dem Schließen ging es mit der Serie weiter, bis Draft-PR #150. Ein
+Konvergenzcheck schlug zwei Textstellen in Teil 2 vor. Der Assistent lehnte
+ab, sie hier zu ändern, weil Artikeltexte nur über die Promotion aus
+`profile-private` kämen. Plausibel war das, weil `AGENTS.md` genau so klang
+(„move … only through the promotion“) und der Abschnitt zum Fehlerverhalten im
+Vertrag ohne Einschränkung sagte, ein Artikel werde im privaten Repository
+korrigiert. Dabei stand im selben Vertrag schon, dass die Promotion ein
+Verschieben ist und danach nur noch die öffentliche Quelle existiert. Die
+Preview-Phase ist für letzte Änderungen gedacht. Seit `7123d58` steht das
+ausdrücklich im Vertrag.
+
+=== Der Tag-Link stimmte, solange beide Sprachen dasselbe Wort benutzten
+
+Die englischen Artikel verlinkten ihre Tags auf `articles/lists/tag-ai.html`,
+also auf die deutsche Liste. Bis heute gab es die, weil `ai` und
+`docs-as-code` in beiden Sprachen gleich hießen. Erst als die deutsche Fassung
+auf `ki` umgestellt war, führte der englische Link ins Leere. Der Generator
+berechnete die Tag-Links über `articles_base_dir` aller Artikel und landete
+beim kürzesten, dem deutschen Verzeichnis. Die Listen selbst entstehen seit
+#53 pro Sprache, und der Test dazu prüfte die Listen, nicht die Links darauf.
+Behoben in `d53879c`.
+
+=== Die englische Skills-Matrix war fertig und wurde nie gerendert
+
+`includes/i18n/en/skills/` enthielt die vollständige Matrix, aber keine
+englische Seite band sie ein. Der Menüpunkt fiel auf die deutsche Seite zurück
+und markierte das mit `(de)`, wie es ADR-010 vorsieht. Gerade weil der
+Rückfall korrekt angezeigt wurde, sah nichts nach einem Fehler aus, und der
+Build hatte keinen Grund zu scheitern. Aufgefallen ist es mir, weil ich die
+Seite über das Menü nicht erreichte. Seit `9694cb5` gibt es
+`site/en/architecture-toolkit.adoc`.
+
+Am Abend ist der Tag wieder geschlossen.

@@ -3,11 +3,11 @@
 Ein Artikel soll entstehen, reviewt und veröffentlicht werden können, ohne dass
 ein Entwurf allein dadurch öffentlich wird, dass er im Repository liegt.
 
-*Status:* in flight. Die erste echte Promotion ist gelaufen: ART-004 bis
-ART-006 liegen als `preview` auf `main` (PR #149, `302f386`), der Lauf
-`47509286939` ist grün. Die private Seite ist über `profile-private#148`
-integriert. Als Nächstes kommt die Umstellung auf `published`. Offen sind der Preview-Pfad
-und beide Deployments.
+*Status:* in flight. Die AI-Serie liegt seit PR #149 als `preview` auf `main`.
+Ihre Veröffentlichung auf Deutsch und Englisch steht als Draft-PR #150 bereit
+und wartet auf die offizielle Veröffentlichung des IT-Spektrum-Artikels, auf
+den Teil 2 verweist. Nächstes Arbeitsthema ist der öffentliche Preview-Pfad
+(#88, #78, #95, #79).
 
 == The plan
 
@@ -41,7 +41,7 @@ Privater Pfad:
 * [x] Promotion in der README beschrieben — PR #146
 * [x] Befunde nennen die Zeile der privaten Quelle — #147, PR #148
 * [x] Erste echte Promotion: die AI-Artikelserie (ART-004 bis ART-006) — PR #149
-* [ ] AI-Serie auf `published` setzen, eigener PR nach der Promotion
+* [ ] AI-Serie auf `published` setzen — Draft-PR #150, wartet auf IT Spektrum
 * [ ] Deployment `private.dieterbaier.eu`, mit Basic Auth — #87
 
 Absicherung:
@@ -83,18 +83,25 @@ Checkout, entfernt dann die privaten Dateien und committet nichts. Jeder Schritt
 ist wiederaufnehmbar. Gelöscht wird privat nur, was die gestagte Notiz mit
 unverändertem SHA-256 aufzählt.
 
-Die AI-Serie besteht die Checks im echten Checkout: alle automatischen Checks
-PASS, 24 Kommentarblöcke bleiben privat. Die Begriffsliste in `profile-private`
-enthält nur noch die vollständigen Wendungen aus den Notizen (`962b52d`).
+Nach der Promotion ist dieses Repository die einzige Quelle eines Artikels.
+Letzte Änderungen während `preview` werden hier gemacht, nicht in
+`profile-private`; ein Kommentarblock ist dann öffentlich. So steht es seit
+`7123d58` im Abschnitt „After promotion“ des Vertrags und in `AGENTS.md`.
 
-Die nächsten Schritte, in dieser Reihenfolge:
+PR #150 (Draft) veröffentlicht die Serie. Vor dem Merge, in dieser Reihenfolge:
 
-. Einen neuen Branch von `main` anlegen und `status: published` für ART-004 bis
-  ART-006 setzen.
-. Lokal `./gradlew buildSite` und die Seite in `build/site` lesen. Sie ist
-  vollständig, weil `buildSite` von `generateProfileArtifacts` abhängt: Navigation,
-  Serienlinks, Tags.
-. Wenn die Seite passt, pushen und PR. Erst dieser Merge bringt die Serie live.
+. Gegenlesen beider Sprachen und ein Convergence Check.
+. Die offizielle Veröffentlichung des IT-Spektrum-Artikels abwarten. Online
+  auffindbar ist er schon, eine Mitteilung des Verlags fehlt.
+. `published` in allen sechs Sidecars der Serie auf das Datum des Merges
+  setzen, deutsch und englisch. Die Sidecars gehen nicht in den
+  Übersetzungsdigest ein.
+. `gh pr ready 150`, dann per Rebase integrieren.
+
+Der öffentliche Preview-Pfad ist das nächste Thema. Die Reihenfolge steht oben
+im Plan: #88 (Hinweis am Artikelanfang) vor #79 (Deployment), und #95 (CI
+liefert Preview und Privat nie öffentlich aus) ebenfalls vor #79. Ob #78 ein
+eigener Gradle-Task wird oder `buildSite` mit Statusmenge, ist offen.
 
 Die Wiederaufnahme-Tabelle in `ai-contracts/article-promotion.md` kennt den
 Zustand nicht, in dem die öffentliche Seite committet und die gestagte Restnotiz

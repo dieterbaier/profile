@@ -196,3 +196,18 @@ hat es: der Scan über `build/site` statt über das Repository (#125).
 Merge mit `(#115)` im Titel wurde zur Konvention, und `--squash` lief dreimal.
 Gefangen hätte es: `implement-issue-workflow` lesen oder #122 ansehen, der am selben
 Tag mit Rebase kam.
+
+=== Nachtrag vom 2026-12-05
+
+Zwei Instanzen, beide in vorhandenen Kategorien.
+
+Tag-Links in übersetzten Artikeln (2026-12-05):: Erste Kategorie, und
+wieder `articles_base_dir`. Behauptete, ein Tag-Link führe auf die Liste
+dieses Tags. Er führte auf die deutsche, und solange beide Sprachen dieselben
+Tags trugen, gab es sie. Gefangen hätte es: eine Übersetzung mit einem Tag, den
+das Original nicht hat (`d53879c`).
+
+Englische Skills-Matrix ohne Seite (2026-12-05):: Vierte Kategorie. Die Matrix
+stand vollständig da, und nichts renderte sie. Der Rückfall des Menüs auf
+Deutsch war korrekt markiert und darum unauffällig. Gefangen hätte es: die
+englische Site über ihr eigenes Menü durchklicken (`9694cb5`).
