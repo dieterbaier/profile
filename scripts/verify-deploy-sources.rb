@@ -96,8 +96,14 @@ module DeploySources
   def workflow_violations(root, destinations: DESTINATIONS, required: GUARDED_DESTINATIONS)
     transfers = []
     violations = workflow_files(root).flat_map do |path|
-      workflow = YAML.safe_load(File.read(path)) || {}
       label = Pathname.new(path).relative_path_from(Pathname.new(root)).to_s
+      # GitHub Actions accepts anchors and aliases, so the check reads them
+      # too. A file it still cannot parse is reported, not a stack trace.
+      begin
+        workflow = YAML.safe_load(File.read(path), aliases: true) || {}
+      rescue Psych::Exception => e
+        next ["#{label} cannot be read as YAML (#{e.message.lines.first.strip}); a workflow the check cannot read is refused"]
+      end
       workflow_dir = workflow.dig('defaults', 'run', 'working-directory')
       workflow_env = workflow['env']
       workflow.fetch('jobs', {}).flat_map do |name, job|
@@ -288,7 +294,7 @@ module DeploySources
     end
 
     reading.leak_text << command.raw << "\n"
-    program = words.drop_while { |word| word == 'sudo' || word.match?(/\A\w+=/) }.first.to_s
+    program = program_of(words)
     reading.directory_changes = true if program == 'cd'
     if words.include?('lftp')
       reading.deploys = true
@@ -306,7 +312,7 @@ module DeploySources
     words = command.words
     return nil if %w[apt-get apt].include?(program) && words.include?('install')
 
-    heredoc = words.any? { |word| word.start_with?('<<') }
+    heredoc = words.any? { |word| heredoc_start?(word) }
     scripted = words.any? { |word| %w[-e -c -f < --].include?(word) || word.match?(/\A-[ecf]./) }
     return nil if program == 'lftp' && heredoc && !scripted
 
@@ -407,15 +413,27 @@ module DeploySources
       end
       split_commands(line).each do |raw, words|
         found << Command.new(context: :shell, words: words, raw: raw)
-        index = words.index { |word| word.start_with?('<<') }
+        index = words.index { |word| heredoc_start?(word) }
         next unless index
 
         tag = words[index].sub(/\A<<-?/, '')
         tag = words[index + 1].to_s if tag.empty?
-        heredoc = { tag: tag, lftp: words.first == 'lftp' }
+        heredoc = { tag: tag, lftp: program_of(words) == 'lftp' }
       end
     end
     found
+  end
+
+  # The program a shell command runs, past `sudo` and variable assignments,
+  # so `LFTP_PASSWORD=... lftp` and `sudo lftp` are read as lftp everywhere.
+  def program_of(words)
+    words.drop_while { |word| word == 'sudo' || word.match?(/\A\w+=/) }.first.to_s
+  end
+
+  # `<<TAG` and `<<-TAG` start a heredoc; `<<<` is a here-string, whose
+  # commands this check does not read, so lftp fed by one is refused.
+  def heredoc_start?(word)
+    word.start_with?('<<') && !word.start_with?('<<<')
   end
 
   # Splits a line into commands at unquoted `;`, `&&`, `||`, and `|`, drops
