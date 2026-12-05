@@ -61,6 +61,11 @@
     --bg-color: #ffffff;
     --bg-surface: #f7f9fb;
     --bg-callout: #f3eddc;
+    /* Attention: something the reader must notice before reading on. Kept apart
+       from the warm callout tones so it cannot be mistaken for emphasis. The
+       accent on the background holds 4.5:1 for bold label text. */
+    --attention-color: #b3261e;
+    --bg-attention: #fdeceb;
     --bg-highlight: #f8fafb;
     --bg-toc: #f5f7f9;
 
@@ -557,6 +562,77 @@ a.fingerPointsTo::before {
    from the component that happens to follow it (TOC, callout, or body text). */
 .article-tags {
     margin: 1.5rem 0;
+}
+
+/* Notice at the start of an article that is not published (issue #88). ADR-011
+   makes it the only thing that tells a reader the text is unfinished, so it is
+   set apart from the body rather than blending into it. A signal, not a
+   control: nothing about it restricts access.
+
+   It uses the attention style, the only one in the theme: a colour no other
+   component carries, and the warning triangle drawn in that colour. The
+   triangle repeats --attention-color as a literal, because a data URI cannot
+   read a custom property; change the two together. */
+.status-notice {
+    margin: 1.5rem 0;
+    padding: 0.85rem 1.1rem;
+    background: var(--bg-attention);
+    border: 1px solid var(--attention-color);
+    border-left-width: 6px;
+    border-radius: var(--border-radius);
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+}
+
+.status-notice::before {
+    content: "";
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23b3261e' d='M12 2.2 23.4 21.8H0.6z'/%3E%3Cpath fill='%23ffffff' d='M10.9 8.6h2.2v6.4h-2.2zm0 7.9h2.2v2.3h-2.2z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+}
+
+.status-notice p {
+    margin: 0;
+}
+
+.status-notice strong {
+    color: var(--attention-color);
+}
+
+/* On a wide screen it stays at the top while the article scrolls, so a reader
+   who jumps in from the table of contents or a deep link still sees it. On a
+   narrow one it would hold several lines of the screen for the whole article,
+   so there it is shown once and scrolls away. Below the mobile navigation
+   drawer and its overlay (999/1000), which have to cover it. */
+@media (min-width: 701px) {
+    .status-notice {
+        position: sticky;
+        top: 0.5rem;
+        z-index: 10;
+        box-shadow: var(--box-shadow);
+    }
+
+    /* A sticky box sticks only within its parent. AsciiDoc puts everything
+       before the first section - tags, this notice, intro, table of contents -
+       into #preamble > .sectionbody, which ends after the table of contents.
+       Dissolving both boxes makes #content the parent, and #content spans the
+       whole article. Only on pages that carry the notice; neither box has a
+       style of its own that this would drop. */
+    #preamble:has(> .sectionbody > .status-notice),
+    #preamble:has(> .sectionbody > .status-notice) > .sectionbody {
+        display: contents;
+    }
+
+    /* Without this a heading reached by an anchor would scroll to the very top
+       and end up underneath the notice. */
+    html:has(.status-notice) {
+        scroll-padding-top: 7rem;
+    }
 }
 
 .article-card-tag {
