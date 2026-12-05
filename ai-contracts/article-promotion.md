@@ -132,16 +132,22 @@ the author's decision.
 From the promotion on, the article is edited here and only here. The private
 copy is gone; there is nothing left to edit there and nothing to sync back.
 
-The preview phase exists for exactly this: final edits to an article that is
-already public as raw source on GitHub, but not yet rendered. It is not
-rendered until `status: published` is on `main`. The stages differ in who can
-know about the article:
+The preview phase exists for exactly this: final edits to an article whose raw
+source is already public on GitHub. The public site build (`build/site`)
+renders only `status: published`, so the article reaches `dieterbaier.eu` once
+that status is on `main`. A separate preview target is decided (ADR-008,
+ADR-011): `preview.dieterbaier.eu` renders `preview` articles without
+authentication, with `noindex` and a visible notice, and nothing on the public
+site links to it. It is not built yet (#78, #79). Until it is, a preview
+article is reviewed on its branch by rendering it locally.
+
+The stages differ in who can know about the article:
 
 | Stage | Where | Who can know |
 |---|---|---|
 | private | `profile-private` | nobody; that the article is being written stays private |
-| preview | here, any branch | anyone reading the repository's raw source |
-| published | here, `status: published` on `main` | anyone visiting the site |
+| preview | here, any branch | anyone reading the repository's raw source; once the preview target is deployed, also anyone handed its URL |
+| published | here, `status: published` on `main` | anyone visiting `dieterbaier.eu` |
 
 Edits after promotion follow the private-only rule in reverse: there is no
 private place left in the article. A comment block written here is public like
