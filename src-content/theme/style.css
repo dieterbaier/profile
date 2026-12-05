@@ -581,15 +581,17 @@ a.fingerPointsTo::before {
     border-left-width: 6px;
     border-radius: var(--border-radius);
     display: flex;
-    gap: 0.75rem;
     align-items: flex-start;
 }
 
+/* Spaced with a margin, not `gap`: flex `gap` needs Chromium 84, and the
+   theme's baseline is Chromium 68 (verifyThemeBrowserBaseline). */
 .status-notice::before {
     content: "";
     flex: none;
     width: 1.5rem;
     height: 1.5rem;
+    margin-right: 0.75rem;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23b3261e' d='M12 2.2 23.4 21.8H0.6z'/%3E%3Cpath fill='%23ffffff' d='M10.9 8.6h2.2v6.4h-2.2zm0 7.9h2.2v2.3h-2.2z'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: center;
@@ -622,7 +624,12 @@ a.fingerPointsTo::before {
        into #preamble > .sectionbody, which ends after the table of contents.
        Dissolving both boxes makes #content the parent, and #content spans the
        whole article. Only on pages that carry the notice; neither box has a
-       style of its own that this would drop. */
+       style of its own that this would drop.
+
+       `:has()` needs Chromium 105. An older engine drops these two rules, and
+       with them the scroll padding below: there the notice sticks until the
+       end of the table of contents and then scrolls away, so no heading ever
+       ends up underneath it. Degraded, not broken. */
     #preamble:has(> .sectionbody > .status-notice),
     #preamble:has(> .sectionbody > .status-notice) > .sectionbody {
         display: contents;
