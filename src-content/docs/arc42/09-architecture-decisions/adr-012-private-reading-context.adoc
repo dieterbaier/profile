@@ -190,19 +190,25 @@ understand, other transfer tools, actions in a job that holds the credentials,
 and a workflow file it cannot parse.
 
 A job that uses the credentials only inline and transfers behind a wrapper such
-as `sshpass` or `timeout` does not count as deploying and is not checked. That
-gap needs two deviations at once and is deferred to
+as `sshpass` or `timeout`, or that calls a reusable workflow with
+`secrets: inherit`, does not count as deploying and is not checked. Nor does the
+check resolve names built at run time: a non-public target copied under such a
+name into a destination without a check of its source, such as
+`build/architecture`, or a destination that resolves to another place than its
+text says. These gaps need a deliberate workflow edit and are deferred to
 https://github.com/dieterbaier/profile/issues/153[#153].
 
 The public site job runs a check of its source in the step right before the
-transfer, so no step can change the directory in between. That check reads the
+transfer, and the transfer step runs lftp and nothing else, so nothing can
+change the directory between the check and the transfer. That check reads the
 directory and refuses any page marked `noindex` or carrying a status notice, and
 a directory without pages, which a mirror with `--delete` would turn into an
 empty site. It catches a wrong directory the workflow does not show. The
 workflow check accepts it in one form only: a step of its own that cannot be
 skipped or fail quietly, a transfer without a condition of its own, so it runs
 only on the guard's success, both resolving their directory against the
-workspace, and no environment that could change what `ruby` runs.
+workspace and running under the default shell, and no environment that could
+change what `ruby` runs.
 
 A new destination, such as the preview host of
 https://github.com/dieterbaier/profile/issues/79[#79], is registered in the

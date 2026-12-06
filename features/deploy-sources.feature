@@ -22,10 +22,10 @@ Feature: Deploy sources
     Then the check fails naming the job and <source>
 
     Examples:
-      | source              |
-      | build/site-private  |
-      | build/site-preview  |
-      | build               |
+      | source             |
+      | build/site-private |
+      | build/site-preview |
+      | build              |
 
   Scenario: A transfer to an unregistered destination fails
     Given a deploy job that mirrors build/site-preview to a destination nobody registered
@@ -167,12 +167,12 @@ Feature: Deploy sources
     # `success()` is what GitHub Actions applies anyway; it is refused too, so
     # the rule stays "no if" rather than a judgement on each expression.
     Examples:
-      | condition              |
-      | always()               |
-      | failure()              |
-      | ${{ !cancelled() }}    |
+      | condition                |
+      | always()                 |
+      | failure()                |
+      | ${{ !cancelled() }}      |
       | success() \|\| failure() |
-      | success()              |
+      | success()                |
 
   Scenario Outline: A transfer that resolves its source elsewhere fails
     Given a deploy job that checks and mirrors build/site with <change>
@@ -186,6 +186,30 @@ Feature: Deploy sources
       | a working directory on the transfer step |
       | a cd before the transfer                 |
       | an lftp lcd before the transfer          |
+
+  Scenario Outline: A transfer step that runs more than lftp fails
+    Given a deploy job whose transfer step of build/site also runs <command>
+    When its workflow is checked
+    Then the check fails naming the job, build/site, and the command
+
+    # A name built at run time is not resolved by reading the text, so the
+    # rule is the form of the step, not what the command touches.
+    Examples:
+      | command                              |
+      | a copy into build/site               |
+      | a copy from a name built at run time |
+      | a command after the lftp call        |
+
+  Scenario Outline: A shell that could skip the guard or the transfer fails
+    Given a deploy job that checks and mirrors build/site under <shell>
+    When its workflow is checked
+    Then the check fails naming the job and the shell
+
+    Examples:
+      | shell                                   |
+      | a default shell for the workflow        |
+      | a default shell for the job             |
+      | a shell of its own on the transfer step |
 
   Scenario: A registered preview destination takes its own target only
     Given a registry that adds the preview destination for build/site-preview

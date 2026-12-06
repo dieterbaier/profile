@@ -402,6 +402,51 @@ class DeploySourcesTest < Minitest::Test
     end
   end
 
+  def test_a_transfer_step_that_runs_more_than_lftp_fails
+    commands = {
+      'a copy into build/site' => ["cp -r review-pages/. build/site/\n#{mirror('build/site')}", 'cp -r review-pages/. build/site/'],
+      'a copy from a name built at run time' =>
+        [{ 'run' => "cp -r build/site-$KIND/. build/site/\n#{mirror('build/site')}", 'env' => { 'KIND' => 'preview' } },
+         'cp -r build/site-$KIND/. build/site/'],
+      'a command after the lftp call' => ["#{mirror('build/site')}echo done", 'echo done']
+    }
+    commands.each do |command, (transfer, shown)|
+      # Given: a deploy job whose transfer step of build/site also runs <command>
+      job = deploy_job(GUARD, transfer)
+
+      # When: its workflow is checked
+      passed, err = check_workflow(job)
+
+      # Then: the check fails naming the job, build/site, and the command
+      refute passed, "#{command} was accepted"
+      assert_includes err, "job deploy-site publishes build/site to ${SFTP_REMOTE_BASE}/site in step 'Step 1', which also runs `#{shown}`"
+    end
+  end
+
+  def test_a_shell_that_could_skip_the_guard_or_the_transfer_fails
+    shell = 'true {0}'
+    cases = {
+      'a default shell for the workflow' =>
+        [deploy_job(GUARD, mirror('build/site')), { 'defaults' => { 'run' => { 'shell' => shell } } },
+         "runs under shell `#{shell}` set for the workflow"],
+      'a default shell for the job' =>
+        [deploy_job(GUARD, mirror('build/site')).merge('defaults' => { 'run' => { 'shell' => shell } }), {},
+         "runs under shell `#{shell}` set for the job"],
+      'a shell of its own on the transfer step' =>
+        [deploy_job(GUARD, { 'run' => mirror('build/site'), 'shell' => shell }), {},
+         "transfers in step 'Step 1' under shell `#{shell}`"]
+    }
+    cases.each do |form, (job, workflow, message)|
+      # Given: a deploy job that checks and mirrors build/site under <shell>
+      # When: its workflow is checked
+      passed, err = check_workflow(job, workflow)
+
+      # Then: the check fails naming the job and the shell
+      refute passed, "#{form} was accepted"
+      assert_includes err, "job deploy-site #{message}"
+    end
+  end
+
   def test_a_registered_preview_destination_takes_its_own_target_only
     registry = DeploySources::DESTINATIONS.merge('${SFTP_REMOTE_BASE}/preview' => 'build/site-preview')
     Dir.mktmpdir do |root|
