@@ -182,7 +182,9 @@ puts a non-public target where the public one belongs. They do not protect
 against a deliberate edit by someone who may change the workflows, who could as
 well remove the check itself. Nor does `main` require the pull request check to
 pass before a merge; on `main` the check runs again in `build-docs`, from the
-same commit. That is the owner's decision.
+same commit, and only the deploy jobs of `update-profile.yml` wait for it. A
+deploy job in another workflow file is checked in the pull request only. That
+is the owner's decision.
 
 CI reads every workflow on each pipeline change. A transfer to the webspace must
 send the one target registered for its destination, a job that deploys must not
@@ -193,8 +195,9 @@ transfer tool, also after `sudo` or a variable assignment. What the check cannot
 read in a deploying job it refuses rather than ignores: lftp without a heredoc,
 lftp commands and settings other than the few it knows, any shell expansion
 other than an `SFTP_` variable in the lftp line or its heredoc, `mirror` options
-it does not understand, other transfer tools, actions in a job that holds the credentials,
-and a workflow file it cannot parse.
+it does not understand, other transfer tools, a script file or an interpreter
+other than the check of the source, actions in a job that holds the
+credentials, and a workflow file it cannot parse.
 
 A job that uses the credentials only inline and transfers behind a wrapper such
 as `sshpass` or `timeout`, or that calls a reusable workflow with
@@ -225,5 +228,10 @@ change what `ruby` runs.
 
 A new destination, such as the preview host of
 https://github.com/dieterbaier/profile/issues/79[#79], is registered in the
-script with the one target it may receive; that registration is the only
-extension the check needs.
+script with the one target it may receive. Registration is the only extension
+the check needs as long as the job names its target in the `mirror` line alone;
+any other mention of a non-public target is still refused. Before the preview
+pair is registered, the check has to make sure that its destination variable,
+`SFTP_PREVIEW_REMOTE_BASE`, maps to `${{ vars.SFTP_PREVIEW_REMOTE_BASE }}`, as
+https://github.com/dieterbaier/profile/issues/153[#153] plans; until then a
+mapping to the public path would pass.

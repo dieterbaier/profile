@@ -87,6 +87,21 @@ Feature: Deploy sources
       | rsync                     |
       | scp                       |
 
+  Scenario Outline: A deploy job that runs code the check cannot read is refused
+    Given a job with webspace credentials that runs <code>
+    When its workflow is checked
+    Then the check fails naming the job and the command
+
+    # The guard, `ruby scripts/verify-deploy-sources.rb --public-target DIR`,
+    # is the only interpreter call a deploying job may make.
+    Examples:
+      | code                       |
+      | a script file              |
+      | a shell reading a file     |
+      | an interpreter with a file |
+      | inline interpreter code    |
+      | a sourced file             |
+
   Scenario: An action in a job with webspace credentials is refused
     Given a job with webspace credentials that deploys through an action
     When its workflow is checked

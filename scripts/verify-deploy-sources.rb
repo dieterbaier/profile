@@ -79,6 +79,10 @@ module DeploySources
   # Tools that move files to another host and that this check does not read.
   OTHER_TRANSFER_TOOLS = %w[sftp scp rsync ftp ncftpput].freeze
 
+  # Programs that run code from a file or a string this check does not read.
+  # In a deploying job they are refused, apart from the guard itself.
+  INTERPRETERS = %w[bash sh zsh dash ksh python python3 node perl ruby source . eval].freeze
+
   # Actions a job holding webspace credentials may use. Any other action could
   # transfer a directory this check never sees.
   CREDENTIAL_JOB_ACTIONS = %w[actions/checkout actions/download-artifact].freeze
@@ -145,6 +149,7 @@ module DeploySources
                  transfers.flat_map { |transfer| transfer_violations(where, transfer, steps, readings, destinations) } +
                  directory_violations(where, job, steps, readings, workflow_dir) +
                  shell_violations(where, job, steps, readings, workflow_shell) +
+                 script_violations(where, steps, readings) +
                  (credentials ? action_violations(where, steps) : []) +
                  environment_violations(where, job, steps, workflow_env) +
                  leaked_targets(where, steps, readings)
@@ -212,8 +217,11 @@ module DeploySources
     return false unless lines.size == 1
 
     words = Shellwords.split(lines.first) rescue []
-    words.size == 4 && words[0] == 'ruby' && normalize(words[1]) == GUARD_SCRIPT &&
-      words[2] == '--public-target' && normalize(words[3]) == source
+    guard_words?(words) && normalize(words[3]) == source
+  end
+
+  def guard_words?(words)
+    words.size == 4 && words[0] == 'ruby' && normalize(words[1]) == GUARD_SCRIPT && words[2] == '--public-target'
   end
 
   # A transfer and its guard name their directory relative to the workspace.
@@ -252,6 +260,23 @@ module DeploySources
       found << "#{where} transfers in step #{step_label(step)} under shell `#{step['shell']}`"
     end
     found.map { |message| "#{message}; the guard and the transfer run under the default shell" }
+  end
+
+  # A deploying job is read from its `run` text. A script file it calls, or code
+  # it hands an interpreter, is not read, so it is refused: a shared deploy
+  # script would otherwise carry a transfer no check sees. The guard, in its
+  # one form, is the exception.
+  def script_violations(where, steps, readings)
+    readings.each_with_index.flat_map do |reading, index|
+      reading.shell_commands.filter_map do |command|
+        program = program_of(command.words)
+        next unless program.include?('/') || INTERPRETERS.include?(program)
+        next if guard_words?(command.words)
+
+        "#{where} runs `#{command.raw.strip}` in step #{step_label(steps[index])}; a job that deploys runs no script " \
+          'file or interpreter, because this check reads only the run text'
+      end
+    end
   end
 
   # The guard is `ruby` reading a script. An environment that changes which
