@@ -296,5 +296,5 @@ fest, gegen welchen Gegner geprüft wird. Ohne diese Vorgabe hielt jede Runde
 die Umgehung durch einen Angreifer mit Schreibrechten für einen Befund, und die
 Runden konvergierten nicht. Erst ein Bedrohungsmodell in ADR-012, das jeder
 Prüfung mitgegeben wurde, hat daraus Befunde gegen das Ziel gemacht. Ein
-Schritt „Bedrohungsmodell nennen oder erfragen“ gehört in den Skill; das wäre
-ein Issue für das Toolkit.
+Schritt „Bedrohungsmodell nennen oder erfragen“ gehört in den Skill
+(docs-as-code-toolkit/architecture-knowledge-toolkit#117).
