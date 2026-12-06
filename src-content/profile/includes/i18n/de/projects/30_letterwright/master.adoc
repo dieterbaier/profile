@@ -1,0 +1,15 @@
+:project-timeframe: laufend
+:project-title: https://github.com/dieterbaier/letterwright[letterwright^]
+:project-role: Architekt & Entwickler, AI-gestützt
+:project-context: Open-Source-Bibliothek für Briefvorlagen (Spring Boot Starter und React-Komponenten), die sich in fremde Host-Anwendungen einbetten lässt. Nachhaltigkeit, gemessen als Ressourcenverbrauch je Brief, ist eines der fünf priorisierten Qualitätsziele
+:cv_technologies: Spring Boot, React, GitHub Actions, Architecture Knowledge Toolkit, AI-Agenten
+:project-technologies: {cv_technologies}, arc42, ADRs, Qualitätsszenarien
+:contribution_1: Anforderungen, Architekturentscheidungen (ADRs) und Qualitätsszenarien versioniert im Repository als Arbeitsgrundlage der AI-Agenten
+:contribution_2: Qualitätsziel Nachhaltigkeit mit prüfbaren Szenarien für Speicher, CPU-Zeit, übertragene Daten und Datenbankwachstum hinterlegt
+:contribution_3: Review der Umsetzung in einer getrennten Prüfsitzung gegen die angenommenen Architekturartefakte
+:result_1: Ressourcenbudget im Build: Ein Gate vergleicht jeden Pull Request mit der Baseline von main und absoluten Budgets und lässt ihn bei Überschreitung scheitern; gemessen wird bisher die Bundle-Größe, weitere Messgrößen folgen
+:result_2: Widersprüche zwischen ADRs und bereits reviewten Qualitätsszenarien wurden vor dem Merge gefunden, obwohl die Validatoren keinen Fehler meldeten
+:project-contribution-file: 30_letterwright/contribution.adoc
+:project-result-file: 30_letterwright/result.adoc
+
+include::../project.adoc[]

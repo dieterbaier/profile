@@ -16,6 +16,8 @@ Heute unterstütze ich Unternehmen bei der Gestaltung und Umsetzung *verteilter,
 
 Zudem beschäftige ich mich zunehmend mit *Nachhaltigkeit in der Softwarearchitektur*, insbesondere mit den *Auswirkungen von IT-Systemen auf Energieverbrauch und Umwelt*.
 
+In meiner Architekturarbeit setze ich *AI-Assistenten* mit klaren Leitplanken ein: *Anforderungen, Architekturentscheidungen und Qualitätskriterien* liegen *versioniert im Repository* und sind die Arbeitsgrundlage der Agenten. Die Umsetzung prüft ein *getrenntes Review* gegen diese Artefakte, nicht die Sitzung, die sie erstellt hat.
+
 ifeval::['{includeskillmatrix}' == 'true']
 [discrete]
 === Kenntnisse

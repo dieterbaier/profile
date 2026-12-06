@@ -1,0 +1,21 @@
+id: PROJECT-028-30-letterwright
+type: Project
+title: "letterwright"
+status: published
+owner: "Dieter Baier"
+created: '2026-12-06'
+reviewed: false
+generated: false
+language: de
+audience:
+  - employers
+  - clients
+channels:
+  - cv
+  - website
+summary: "Project profile source for letterwright, an example of AI-assisted architecture work with a sustainability quality goal checked in the build."
+source: src-content/profile/includes/i18n/de/projects/30_letterwright/master.adoc
+tags:
+  - project
+relations: []
+metadata_version: '1.0'
