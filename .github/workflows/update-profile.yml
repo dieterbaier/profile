@@ -137,8 +137,10 @@ jobs:
 
           echo "IS_BUILT=true" >> $GITHUB_OUTPUT
 
-          # Every deploy job needs this one, so a workflow that would publish a
-          # non-public target fails here, before any of them starts. Issue #95.
+          # Every deploy job of this workflow needs this one, so a workflow that
+          # would publish a non-public target fails here, before any of them
+          # starts. A deploy job in another workflow file is checked by
+          # pr-check only. Issue #95.
           TASKS="verifyDeploySources $TASKS"
 
           # The build runs through build.sh so CI and local builds share one

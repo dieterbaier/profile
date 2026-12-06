@@ -194,6 +194,27 @@ class DeploySourcesTest < Minitest::Test
     end
   end
 
+  def test_a_deploy_job_that_runs_code_the_check_cannot_read_is_refused
+    codes = {
+      'a script file' => 'scripts/deploy-target.sh preview',
+      'a shell reading a file' => 'bash deploy.sh',
+      'an interpreter with a file' => 'python3 deploy.py build/site',
+      'inline interpreter code' => %(ruby -e 'system("cp -r build/site-x/. build/site/")'),
+      'a sourced file' => 'source deploy.env'
+    }
+    codes.each do |code, command|
+      # Given: a job with webspace credentials that runs <code>
+      job = deploy_job(command).merge('env' => { 'SFTP_PASSWORD' => '${{ secrets.SFTP_PASSWORD }}' })
+
+      # When: its workflow is checked
+      passed, err = check_workflow(job)
+
+      # Then: the check fails naming the job and the command
+      refute passed, "#{code} was accepted"
+      assert_includes err, "job deploy-site runs `#{command}` in step 'Step 0'; a job that deploys runs no script file"
+    end
+  end
+
   def test_an_action_in_a_job_with_webspace_credentials_is_refused
     # Given: a job with webspace credentials that deploys through an action
     job = deploy_job({ 'uses' => 'SamKirkland/FTP-Deploy-Action@v4', 'with' => { 'local-dir' => 'build/site/' } })
@@ -478,10 +499,10 @@ class DeploySourcesTest < Minitest::Test
   end
 
   def test_a_registered_preview_destination_takes_its_own_target_only
-    registry = DeploySources::DESTINATIONS.merge('${SFTP_REMOTE_BASE}/preview' => 'build/site-preview')
+    registry = DeploySources::DESTINATIONS.merge('${SFTP_PREVIEW_REMOTE_BASE}' => 'build/site-preview')
     Dir.mktmpdir do |root|
       # Given: a registry that adds the preview destination for build/site-preview
-      write_workflow(root, deploy_job(mirror('build/site-preview', '${SFTP_REMOTE_BASE}/preview')))
+      write_workflow(root, deploy_job(mirror('build/site-preview', '${SFTP_PREVIEW_REMOTE_BASE}')))
 
       # When: a job that mirrors build/site-preview to it is checked
       violations = DeploySources.workflow_violations(root, destinations: registry, required: [])
