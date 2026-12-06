@@ -423,6 +423,36 @@ class DeploySourcesTest < Minitest::Test
     end
   end
 
+  def test_an_lftp_call_that_could_run_more_than_its_transfer_fails
+    set_line = 'set sftp:auto-confirm yes'
+    forms = {
+      'a setting that runs a command at exit' =>
+        ['set cmd:at-exit "bye"', 'runs lftp command `set cmd:at-exit "bye"`'],
+      'a command substitution in the heredoc' =>
+        ['set net:timeout $(cp -r build/site-x/. build/site/)20', 'expands `set net:timeout $(cp'],
+      'a GitHub expression in the heredoc' =>
+        ["set net:timeout ${{ 'x' }}20", "expands `set net:timeout ${{ 'x' }}20`"],
+      'a variable other than SFTP_ in the heredoc' =>
+        ['set net:timeout $KIND', 'expands `set net:timeout $KIND`'],
+      'a substitution behind a comment sign' =>
+        ['set net:timeout 20 # `cp -r build/site-x/. build/site/`', 'expands `set net:timeout 20 #']
+    }
+    cases = forms.transform_values { |(line, message)| [mirror('build/site').sub(set_line, line), message] }
+    cases['a command substitution in the lftp line'] =
+      [mirror('build/site').sub('sftp://$SFTP_HOST', 'sftp://$(cp -r build/site-x/. build/site/)$SFTP_HOST'), 'expands `lftp -u']
+    cases.each do |form, (transfer, message)|
+      # Given: a deploy job whose lftp call of build/site contains <form>
+      job = deploy_job(GUARD, transfer)
+
+      # When: its workflow is checked
+      passed, err = check_workflow(job)
+
+      # Then: the check fails naming the job and the line
+      refute passed, "#{form} was accepted"
+      assert_includes err, "job deploy-site #{message}"
+    end
+  end
+
   def test_a_shell_that_could_skip_the_guard_or_the_transfer_fails
     shell = 'true {0}'
     cases = {

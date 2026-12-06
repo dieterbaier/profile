@@ -58,6 +58,10 @@ module DeploySources
   # read, so it is refused rather than ignored.
   LFTP_COMMANDS = %w[set mirror bye exit quit cls ls].freeze
 
+  # The lftp settings a deploy script may change. Others can run commands of
+  # their own, such as `cmd:at-exit`, so they are refused.
+  LFTP_SETTINGS = %w[sftp:auto-confirm net:max-retries net:timeout cmd:fail-exit].freeze
+
   # `mirror` options this check understands. Short flags may be bundled, as in
   # `-Rev`. An option that changes where files go, such as `-O`, or that is
   # simply unknown, is refused.
@@ -80,7 +84,7 @@ module DeploySources
   CREDENTIAL_JOB_ACTIONS = %w[actions/checkout actions/download-artifact].freeze
 
   Transfer = Struct.new(:job, :step, :source, :destination, keyword_init: true)
-  Command = Struct.new(:context, :words, :raw, keyword_init: true)
+  Command = Struct.new(:context, :words, :raw, :line, keyword_init: true)
   StepReading = Struct.new(:transfers, :problems, :directory_changes, :leak_text, :deploys, :shell_commands,
                            keyword_init: true)
 
@@ -322,6 +326,8 @@ module DeploySources
 
   def read_command(job, index, label, command, reading, destinations)
     words = command.words
+    expansion = expansion_problem(label, command)
+    reading.problems << expansion if expansion
     if command.context == :lftp
       reading.deploys = true
       read_lftp_command(job, index, label, command, reading, destinations)
@@ -342,6 +348,22 @@ module DeploySources
       reading.problems << "runs #{program} in step #{label}; only lftp mirror -R in a heredoc is read by this check"
     end
     reading.problems.compact!
+  end
+
+  # The shell expands an unquoted heredoc and the line that starts lftp before
+  # lftp reads them. A command substitution or an expression there runs, or
+  # builds a name, that no reading of the text sees. So these lines may expand
+  # only the webspace variables, `$SFTP_…` or `${SFTP_…}`. The whole line is
+  # read, as the shell sees it, including what looks like a comment.
+  def expansion_problem(label, command)
+    return nil unless command.context == :lftp || program_of(command.words) == 'lftp'
+
+    rest = command.line.to_s.gsub(/\$SFTP_\w+|\$\{SFTP_\w+\}/, '')
+    # A `$` the shell expands starts a name, a parameter, `{`, or `(`; one at
+    # the end of a word, as in the regex `\.tmp$`, stays literal.
+    return nil unless rest.match?(/(?<!\\)\$[\w{(@*#?$!-]/) || rest.include?('`')
+
+    "expands `#{command.line.strip}` in step #{label}; an lftp call and its heredoc may expand only $SFTP_ variables"
   end
 
   def lftp_invocation_problem(label, command, program)
@@ -366,6 +388,10 @@ module DeploySources
       reading.problems << "runs lftp command `#{command.raw.strip}` in step #{label}; only #{LFTP_COMMANDS.join(', ')} are read by this check"
       reading.leak_text << command.raw << "\n"
       return
+    end
+    if name == 'set' && !LFTP_SETTINGS.include?(command.words[1])
+      reading.problems << "runs lftp command `#{command.raw.strip}` in step #{label}; only the settings " \
+                          "#{LFTP_SETTINGS.join(', ')} may be set"
     end
     unless name == 'mirror'
       reading.leak_text << command.raw << "\n"
@@ -444,11 +470,11 @@ module DeploySources
           next
         end
         context = heredoc[:lftp] ? :lftp : :shell
-        split_commands(line).each { |raw, words| found << Command.new(context: context, words: words, raw: raw) }
+        split_commands(line).each { |raw, words| found << Command.new(context: context, words: words, raw: raw, line: line) }
         next
       end
       split_commands(line).each do |raw, words|
-        found << Command.new(context: :shell, words: words, raw: raw)
+        found << Command.new(context: :shell, words: words, raw: raw, line: line)
         index = words.index { |word| heredoc_start?(word) }
         next unless index
 
