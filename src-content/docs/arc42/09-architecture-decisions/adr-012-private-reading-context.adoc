@@ -189,15 +189,17 @@ is the owner's decision.
 CI reads every workflow on each pipeline change. A transfer to the webspace must
 send the one target registered for its destination, a job that deploys must not
 name a non-public target, and some job must publish `build/site` in a form the
-check reads. A job counts as deploying when it holds the webspace credentials
+check reads: all of it, without a dry run, a filter that narrows it, or an lftp
+command after `bye`. That rule reads the text of the steps; it does not weigh a
+condition on the job, so a job switched off by its `if` still counts. A job counts as deploying when it holds the webspace credentials
 under an `SFTP_` name outside its scripts, or when a script runs lftp or another
 transfer tool, also after `sudo` or a variable assignment. What the check cannot
 read in a deploying job it refuses rather than ignores: lftp without a heredoc,
 lftp commands and settings other than the few it knows, any shell expansion
 other than an `SFTP_` variable in the lftp line or its heredoc, `mirror` options
 it does not understand, other transfer tools, any program outside a short list
-of what the deploy jobs use (`lftp`, `apt-get`, `git`, `cp`, `mkdir`, `cd`,
-`echo`, and `ruby` as the check of the source), actions in a job that holds the
+of what the deploy jobs use (`lftp`, `apt-get` or `apt`, `git`, `cp`, `mkdir`,
+`cd`, `echo`, and `ruby` as the check of the source), actions in a job that holds the
 credentials, and a workflow file it cannot parse. A job that needs another
 program adds it to that list in the script, where review sees it.
 

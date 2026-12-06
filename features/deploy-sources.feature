@@ -120,6 +120,27 @@ Feature: Deploy sources
     Then the check fails naming the job and the dry run
     And it reports that nothing publishes build/site
 
+  Scenario Outline: A public transfer that publishes only part of the site fails
+    Given a deploy job whose only mirror of build/site to the public site has <form>
+    When its workflow is checked
+    Then the check fails naming the job and <form>
+    And it reports that nothing publishes build/site
+
+    # Excluding names stays allowed; a transfer to another destination may
+    # narrow itself.
+    Examples:
+      | form                       |
+      | no recursion               |
+      | only existing files        |
+      | a time range               |
+      | an include filter          |
+      | a bye before the mirror    |
+
+  Scenario: A second lftp call after a bye is read on its own
+    Given a deploy job whose step lists the webspace with one lftp call and then mirrors build/architecture with another
+    When its workflow is checked
+    Then no problem is reported
+
   Scenario: A workflow set without a readable public transfer fails
     Given workflows whose only deploy job transfers the architecture
     When they are checked
