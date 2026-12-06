@@ -78,11 +78,13 @@ module DeploySources
   ].freeze
   MIRROR_LONG_VALUES = %w[exclude exclude-glob include include-glob newer-than older-than parallel].freeze
 
-  # Options that make a mirror send only part of its source: no subdirectories,
-  # no new files, only files of a time range, or only included names. On a
-  # guarded destination they are refused, because the public transfer must
-  # publish all of build/site. Excluding names stays allowed.
-  MIRROR_NARROWING = %w[-r -N -i -I --no-recursion --only-existing --newer-than --older-than --include --include-glob].freeze
+  # The only mirror options a transfer to a guarded destination may carry: what
+  # deploy-site uses, and parallel transfers, which leave nothing out. Any other
+  # option could send only part of build/site, or nothing: an exclusion, an
+  # include filter, a time range, only missing or only existing files, ignoring
+  # time or size. So it is refused, and the transfer does not count as the
+  # public one. Other destinations may use every option the check reads.
+  GUARDED_MIRROR_OPTIONS = %w[-R --reverse -e --delete -v --verbose -P --parallel].freeze
 
   # lftp commands that end its script; a command after one of them never runs.
   LFTP_EXITS = %w[bye exit quit].freeze
@@ -191,6 +193,10 @@ module DeploySources
     # `!cancelled()` run it after the guard failed. Without one, GitHub Actions
     # applies `success()`.
     step = steps[transfer.step]
+    if step.key?('continue-on-error')
+      return ["#{where} publishes #{transfer.source} to #{transfer.destination} in step #{step_label(step)} " \
+              'with continue-on-error; a failed transfer must fail the job']
+    end
     if step.key?('if')
       return ["#{where} publishes #{transfer.source} to #{transfer.destination} in step #{step_label(step)} " \
               "under its own condition `#{step['if']}`; the transfer must run only on the guard's success, so it takes no if"]
@@ -445,9 +451,11 @@ module DeploySources
       return
     end
 
-    source, destination, problem, narrowing = parse_mirror(command.words.drop(1))
-    if problem.nil? && !narrowing.empty? && GUARDED_DESTINATIONS.include?(destination)
-      problem = "#{narrowing.uniq.join(', ')} sends only part of #{source}; the transfer to #{destination} publishes all of it"
+    source, destination, problem, options = parse_mirror(command.words.drop(1))
+    extra = problem.nil? && GUARDED_DESTINATIONS.include?(destination) ? (options - GUARDED_MIRROR_OPTIONS).uniq : []
+    unless extra.empty?
+      problem = "#{extra.join(', ')} may send only part of #{source}; the transfer to #{destination} publishes all of it, " \
+                "with no option but #{GUARDED_MIRROR_OPTIONS.join(' ')}"
     end
     if problem
       reading.problems << "runs `#{command.raw.strip}` in step #{label}; #{problem}"
@@ -459,13 +467,13 @@ module DeploySources
     reading.leak_text << command.raw << "\n" unless destinations[destination] == source
   end
 
-  # Returns [source, destination, nil, narrowing options] for
+  # Returns [source, destination, nil, the options it carries] for
   # `mirror -R SOURCE DESTINATION`, or [nil, nil, problem] for anything this
   # check does not fully understand.
   def parse_mirror(args)
     reverse = false
     positional = []
-    narrowing = []
+    options = []
     until args.empty?
       word = args.shift
       if word == '--'
@@ -473,7 +481,7 @@ module DeploySources
         break
       elsif word.start_with?('--')
         option, value = word.delete_prefix('--').split('=', 2)
-        narrowing << "--#{option}" if MIRROR_NARROWING.include?("--#{option}")
+        options << "--#{option}"
         return [nil, nil, 'mirror --dry-run transfers nothing; a deploy job transfers'] if option == 'dry-run'
         if MIRROR_LONG_VALUES.include?(option) && value.nil? && option != 'parallel'
           return [nil, nil, "option --#{option} has no value"] if args.empty?
@@ -487,7 +495,7 @@ module DeploySources
         flags = word.delete_prefix('-').chars
         until flags.empty?
           flag = flags.shift
-          narrowing << "-#{flag}" if MIRROR_NARROWING.include?("-#{flag}")
+          options << "-#{flag}"
           if MIRROR_VALUE_FLAGS.include?(flag)
             if flags.empty?
               return [nil, nil, "option -#{flag} has no value"] if args.empty?
@@ -508,7 +516,7 @@ module DeploySources
     return [nil, nil, 'only mirror -R, which uploads, is read by this check'] unless reverse
     return [nil, nil, 'mirror -R needs exactly a source and a destination'] unless positional.size == 2
 
-    [normalize(positional[0]), normalize(positional[1]), nil, narrowing]
+    [normalize(positional[0]), normalize(positional[1]), nil, options]
   end
 
   # Every command of a `run` script, with the context it runs in: the shell,

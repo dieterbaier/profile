@@ -126,15 +126,25 @@ Feature: Deploy sources
     Then the check fails naming the job and <form>
     And it reports that nothing publishes build/site
 
-    # Excluding names stays allowed; a transfer to another destination may
-    # narrow itself.
+    # The public transfer carries no option but -R, --delete, --verbose, and
+    # --parallel. A transfer to another destination may use every option the
+    # check reads, exclusions included.
     Examples:
-      | form                       |
-      | no recursion               |
-      | only existing files        |
-      | a time range               |
-      | an include filter          |
-      | a bye before the mirror    |
+      | form                        |
+      | no recursion                |
+      | only existing files         |
+      | only missing files          |
+      | a time range                |
+      | an include filter           |
+      | an exclusion of every name  |
+      | an exclusion by expression  |
+      | ignoring the time           |
+      | a bye before the mirror     |
+
+  Scenario: A public transfer that may fail quietly fails
+    Given a deploy job whose transfer of build/site has continue-on-error
+    When its workflow is checked
+    Then the check fails naming the job and continue-on-error
 
   Scenario: A second lftp call after a bye is read on its own
     Given a deploy job whose step lists the webspace with one lftp call and then mirrors build/architecture with another
@@ -158,7 +168,8 @@ Feature: Deploy sources
       | the installation of lftp               |
 
   Scenario: Options with values and a trailing slash are read correctly
-    Given a deploy job that mirrors build/site with --exclude-glob .git and -x a value to the public site with a trailing slash
+    Given a deploy job that mirrors build/site with -P5 and --parallel=2 to the public site with a trailing slash
+    And mirrors build/architecture with --exclude-glob .git and -x a value
     When its workflow is checked
     Then no problem is reported
 
