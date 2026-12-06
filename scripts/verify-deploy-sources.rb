@@ -78,6 +78,15 @@ module DeploySources
   ].freeze
   MIRROR_LONG_VALUES = %w[exclude exclude-glob include include-glob newer-than older-than parallel].freeze
 
+  # Options that make a mirror send only part of its source: no subdirectories,
+  # no new files, only files of a time range, or only included names. On a
+  # guarded destination they are refused, because the public transfer must
+  # publish all of build/site. Excluding names stays allowed.
+  MIRROR_NARROWING = %w[-r -N -i -I --no-recursion --only-existing --newer-than --older-than --include --include-glob].freeze
+
+  # lftp commands that end its script; a command after one of them never runs.
+  LFTP_EXITS = %w[bye exit quit].freeze
+
   # Tools that move files to another host and that this check does not read.
   OTHER_TRANSFER_TOOLS = %w[sftp scp rsync ftp ncftpput].freeze
 
@@ -95,7 +104,7 @@ module DeploySources
   Transfer = Struct.new(:job, :step, :source, :destination, keyword_init: true)
   Command = Struct.new(:context, :words, :raw, :line, keyword_init: true)
   StepReading = Struct.new(:transfers, :problems, :directory_changes, :leak_text, :deploys, :shell_commands,
-                           keyword_init: true)
+                           :lftp_exited, keyword_init: true)
 
   module_function
 
@@ -202,7 +211,7 @@ module DeploySources
 
     ["#{where} publishes #{transfer.source} to #{transfer.destination} without running " \
      "`#{guard_command(transfer.source)}` in the step right before it, as a step of its own, without if, " \
-     'continue-on-error, shell, or working-directory']
+     'continue-on-error, shell, working-directory, or env']
   end
 
   def guard_command(source)
@@ -368,6 +377,7 @@ module DeploySources
     reading.leak_text << command.raw << "\n"
     reading.shell_commands << command
     program = program_of(words)
+    reading.lftp_exited = false if program == 'lftp'
     reading.directory_changes = true if program == 'cd'
     if words.include?('lftp')
       reading.deploys = true
@@ -410,6 +420,12 @@ module DeploySources
 
   def read_lftp_command(job, index, label, command, reading, destinations)
     name = command.words.first
+    if reading.lftp_exited
+      reading.problems << "runs lftp command `#{command.raw.strip}` in step #{label} after lftp exits; it never runs"
+      reading.leak_text << command.raw << "\n"
+      return
+    end
+    reading.lftp_exited = true if LFTP_EXITS.include?(name)
     if %w[cd lcd].include?(name)
       reading.directory_changes = true
       reading.leak_text << command.raw << "\n"
@@ -429,7 +445,10 @@ module DeploySources
       return
     end
 
-    source, destination, problem = parse_mirror(command.words.drop(1))
+    source, destination, problem, narrowing = parse_mirror(command.words.drop(1))
+    if problem.nil? && !narrowing.empty? && GUARDED_DESTINATIONS.include?(destination)
+      problem = "#{narrowing.uniq.join(', ')} sends only part of #{source}; the transfer to #{destination} publishes all of it"
+    end
     if problem
       reading.problems << "runs `#{command.raw.strip}` in step #{label}; #{problem}"
       reading.leak_text << command.raw << "\n"
@@ -440,11 +459,13 @@ module DeploySources
     reading.leak_text << command.raw << "\n" unless destinations[destination] == source
   end
 
-  # Returns [source, destination, nil] for `mirror -R SOURCE DESTINATION`, or
-  # [nil, nil, problem] for anything this check does not fully understand.
+  # Returns [source, destination, nil, narrowing options] for
+  # `mirror -R SOURCE DESTINATION`, or [nil, nil, problem] for anything this
+  # check does not fully understand.
   def parse_mirror(args)
     reverse = false
     positional = []
+    narrowing = []
     until args.empty?
       word = args.shift
       if word == '--'
@@ -452,6 +473,7 @@ module DeploySources
         break
       elsif word.start_with?('--')
         option, value = word.delete_prefix('--').split('=', 2)
+        narrowing << "--#{option}" if MIRROR_NARROWING.include?("--#{option}")
         return [nil, nil, 'mirror --dry-run transfers nothing; a deploy job transfers'] if option == 'dry-run'
         if MIRROR_LONG_VALUES.include?(option) && value.nil? && option != 'parallel'
           return [nil, nil, "option --#{option} has no value"] if args.empty?
@@ -465,6 +487,7 @@ module DeploySources
         flags = word.delete_prefix('-').chars
         until flags.empty?
           flag = flags.shift
+          narrowing << "-#{flag}" if MIRROR_NARROWING.include?("-#{flag}")
           if MIRROR_VALUE_FLAGS.include?(flag)
             if flags.empty?
               return [nil, nil, "option -#{flag} has no value"] if args.empty?
@@ -485,7 +508,7 @@ module DeploySources
     return [nil, nil, 'only mirror -R, which uploads, is read by this check'] unless reverse
     return [nil, nil, 'mirror -R needs exactly a source and a destination'] unless positional.size == 2
 
-    [normalize(positional[0]), normalize(positional[1]), nil]
+    [normalize(positional[0]), normalize(positional[1]), nil, narrowing]
   end
 
   # Every command of a `run` script, with the context it runs in: the shell,

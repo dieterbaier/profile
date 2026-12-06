@@ -249,6 +249,49 @@ class DeploySourcesTest < Minitest::Test
     assert_includes err, 'no workflow publishes build/site to ${SFTP_REMOTE_BASE}/site in a form this check reads'
   end
 
+  def test_a_public_transfer_that_publishes_only_part_of_the_site_fails
+    line = 'mirror -R --delete --verbose ./build/site ${SFTP_REMOTE_BASE}/site'
+    narrowed = lambda do |option|
+      [mirror('build/site').sub('--verbose', "--verbose #{option}"), "sends only part of build/site"]
+    end
+    forms = {
+      'no recursion' => narrowed.call('-r'),
+      'only existing files' => narrowed.call('--only-existing'),
+      'a time range' => narrowed.call('--newer-than=now'),
+      'an include filter' => narrowed.call('--include-glob *.css'),
+      'a bye before the mirror' =>
+        [mirror('build/site').sub("#{line}\n", "bye\n#{line}\n"), "runs lftp command `#{line}` in step 'Step 1' after lftp exits"]
+    }
+    forms.each do |form, (transfer, message)|
+      # Given: a deploy job whose only mirror of build/site to the public site has <form>
+      job = deploy_job(GUARD, transfer)
+
+      # When: its workflow is checked
+      passed, err = check_workflow(job)
+
+      # Then: the check fails naming the job and <form>
+      refute passed, "#{form} was accepted"
+      assert_includes err, 'job deploy-site'
+      assert_includes err, message
+      # And: it reports that nothing publishes build/site
+      assert_includes err, 'no workflow publishes build/site to ${SFTP_REMOTE_BASE}/site in a form this check reads'
+    end
+  end
+
+  def test_a_second_lftp_call_after_a_bye_is_read_on_its_own
+    Dir.mktmpdir do |root|
+      # Given: a deploy job whose step lists the webspace with one lftp call and then mirrors build/architecture with another
+      listing = mirror('build/site').sub(/mirror -R .*\n/, "cls -1 ${SFTP_REMOTE_BASE}\n")
+      write_workflow(root, deploy_job(listing + mirror('build/architecture', '${SFTP_REMOTE_BASE}/architecture')))
+
+      # When: its workflow is checked
+      violations = DeploySources.workflow_violations(root, required: [])
+
+      # Then: no problem is reported
+      assert_empty violations
+    end
+  end
+
   def test_a_workflow_set_without_a_readable_public_transfer_fails
     # Given: workflows whose only deploy job transfers the architecture
     job = deploy_job(mirror('build/architecture', '${SFTP_REMOTE_BASE}/architecture'))
