@@ -81,7 +81,8 @@ module DeploySources
 
   Transfer = Struct.new(:job, :step, :source, :destination, keyword_init: true)
   Command = Struct.new(:context, :words, :raw, keyword_init: true)
-  StepReading = Struct.new(:transfers, :problems, :directory_changes, :leak_text, :deploys, keyword_init: true)
+  StepReading = Struct.new(:transfers, :problems, :directory_changes, :leak_text, :deploys, :shell_commands,
+                           keyword_init: true)
 
   module_function
 
@@ -106,9 +107,11 @@ module DeploySources
       end
       workflow_dir = workflow.dig('defaults', 'run', 'working-directory')
       workflow_env = workflow['env']
+      workflow_shell = workflow.dig('defaults', 'run', 'shell')
       workflow.fetch('jobs', {}).flat_map do |name, job|
         found, job_transfers = job_violations(label, name, job || {}, destinations: destinations,
-                                                                      workflow_dir: workflow_dir, workflow_env: workflow_env)
+                                                                      workflow_dir: workflow_dir, workflow_env: workflow_env,
+                                                                      workflow_shell: workflow_shell)
         transfers.concat(job_transfers)
         found
       end
@@ -125,7 +128,8 @@ module DeploySources
   end
 
   # Returns the violations of one job and the transfers it makes.
-  def job_violations(workflow, name, job, destinations: DESTINATIONS, workflow_dir: nil, workflow_env: nil)
+  def job_violations(workflow, name, job, destinations: DESTINATIONS, workflow_dir: nil, workflow_env: nil,
+                     workflow_shell: nil)
     steps = job.fetch('steps', [])
     readings = steps.each_with_index.map { |step, index| read_step(name, index, step || {}, destinations) }
     transfers = readings.flat_map(&:transfers)
@@ -134,8 +138,9 @@ module DeploySources
 
     where = "#{workflow}, job #{name}"
     violations = readings.flat_map(&:problems).map { |problem| "#{where} #{problem}" } +
-                 transfers.flat_map { |transfer| transfer_violations(where, transfer, steps, destinations) } +
+                 transfers.flat_map { |transfer| transfer_violations(where, transfer, steps, readings, destinations) } +
                  directory_violations(where, job, steps, readings, workflow_dir) +
+                 shell_violations(where, job, steps, readings, workflow_shell) +
                  (credentials ? action_violations(where, steps) : []) +
                  environment_violations(where, job, steps, workflow_env) +
                  leaked_targets(where, steps, readings)
@@ -147,7 +152,7 @@ module DeploySources
       job.fetch('steps', []).any? { |step| YAML.dump(step.reject { |key, _| key == 'run' }).include?('SFTP_') }
   end
 
-  def transfer_violations(where, transfer, steps, destinations)
+  def transfer_violations(where, transfer, steps, readings, destinations)
     allowed = destinations[transfer.destination]
     if allowed.nil?
       return ["#{where} transfers #{transfer.source} to #{transfer.destination}, which is not a registered " \
@@ -166,6 +171,16 @@ module DeploySources
     if step.key?('if')
       return ["#{where} publishes #{transfer.source} to #{transfer.destination} in step #{step_label(step)} " \
               "under its own condition `#{step['if']}`; the transfer must run only on the guard's success, so it takes no if"]
+    end
+    # The guard checks the directory as it is when the guard runs. Anything the
+    # transfer step runs before lftp could still change it, under a name built
+    # at run time that no reading of the text resolves. So the step runs lftp
+    # and nothing else.
+    others = readings[transfer.step].shell_commands.reject { |command| program_of(command.words) == 'lftp' }
+    unless others.empty?
+      return ["#{where} publishes #{transfer.source} to #{transfer.destination} in step #{step_label(step)}, which also runs " \
+              "#{others.map { |command| "`#{command.raw.strip}`" }.join(', ')}; the transfer is a step that runs lftp " \
+              'and nothing else, so nothing changes its source after the guard']
     end
     # The guard is the step right before the transfer, so no step can change
     # the directory between the check and the transfer.
@@ -214,6 +229,25 @@ module DeploySources
       found << "#{where} changes directory in step #{step_label(step)} before transferring" if reading.directory_changes
     end
     found.map { |message| "#{message}; a transfer must name its source relative to the workspace" }
+  end
+
+  # The guard and the transfer run under the shell GitHub Actions picks. A
+  # `shell` decides how their script runs at all: `true {0}` skips it. So a job
+  # that deploys takes no default shell for the workflow or the job, and its
+  # transfer steps take none of their own; the guard is checked for it in
+  # `guard_step?`.
+  def shell_violations(where, job, steps, readings, workflow_shell)
+    found = []
+    found << "#{where} runs under shell `#{workflow_shell}` set for the workflow" if workflow_shell
+    job_shell = job.dig('defaults', 'run', 'shell')
+    found << "#{where} runs under shell `#{job_shell}` set for the job" if job_shell
+    readings.each_with_index do |reading, index|
+      step = steps[index]
+      next unless reading.deploys && step['shell']
+
+      found << "#{where} transfers in step #{step_label(step)} under shell `#{step['shell']}`"
+    end
+    found.map { |message| "#{message}; the guard and the transfer run under the default shell" }
   end
 
   # The guard is `ruby` reading a script. An environment that changes which
@@ -277,7 +311,8 @@ module DeploySources
   # check cannot read, whether it changes directory, and its text without the
   # transfers the registry allows.
   def read_step(job, index, step, destinations)
-    reading = StepReading.new(transfers: [], problems: [], directory_changes: false, leak_text: +'', deploys: false)
+    reading = StepReading.new(transfers: [], problems: [], directory_changes: false, leak_text: +'', deploys: false,
+                              shell_commands: [])
     label = step_label(step)
     commands(step['run'].to_s).each do |command|
       read_command(job, index, label, command, reading, destinations)
@@ -294,6 +329,7 @@ module DeploySources
     end
 
     reading.leak_text << command.raw << "\n"
+    reading.shell_commands << command
     program = program_of(words)
     reading.directory_changes = true if program == 'cd'
     if words.include?('lftp')

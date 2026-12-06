@@ -246,9 +246,10 @@ jobs:
 
       # Reads the target, not this file: it catches a wrong directory the
       # workflow does not show, such as a build that wrote preview or private
-      # pages into build/site. It is the step right before the transfer, so
-      # nothing can change the directory in between; verifyDeploySources
-      # refuses any other position. Issue #95.
+      # pages into build/site. It is the step right before the transfer, and
+      # the transfer step runs lftp and nothing else, so nothing can change the
+      # directory in between; verifyDeploySources refuses any other form.
+      # Issue #95.
       - name: Refuse a non-public target
         run: ruby scripts/verify-deploy-sources.rb --public-target build/site
 
