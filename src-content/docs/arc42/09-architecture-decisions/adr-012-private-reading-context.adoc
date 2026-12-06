@@ -189,8 +189,10 @@ is the owner's decision.
 CI reads every workflow on each pipeline change. A transfer to the webspace must
 send the one target registered for its destination, a job that deploys must not
 name a non-public target, and some job must publish `build/site` in a form the
-check reads: all of it, without a dry run, a filter that narrows it, or an lftp
-command after `bye`. That rule reads the text of the steps; it does not weigh a
+check reads: all of it. Its `mirror` carries no option but `-R`, `--delete`,
+`--verbose`, and `--parallel`, so no dry run, filter, exclusion, or time or size
+rule can leave pages out, and no lftp command follows `bye`. A transfer to
+another destination may use every option the check reads. That rule reads the text of the steps; it does not weigh a
 condition on the job, so a job switched off by its `if` still counts. A job counts as deploying when it holds the webspace credentials
 under an `SFTP_` name outside its scripts, or when a script runs lftp or another
 transfer tool, also after `sudo` or a variable assignment. What the check cannot
@@ -225,7 +227,8 @@ directory and refuses any page marked `noindex` or carrying a status notice, and
 a directory without pages, which a mirror with `--delete` would turn into an
 empty site. It catches a wrong directory the workflow does not show. The
 workflow check accepts it in one form only: a step of its own that cannot be
-skipped or fail quietly, a transfer without a condition of its own, so it runs
+skipped or fail quietly, a transfer without a condition or `continue-on-error`
+of its own, so it runs
 only on the guard's success, both resolving their directory against the
 workspace and running under the default shell, no `PATH`, `RUBY*`, `GEM_*`, or
 `BUNDLE*` setting in the workflow, the job, or a step, and no step writing

@@ -251,14 +251,18 @@ class DeploySourcesTest < Minitest::Test
 
   def test_a_public_transfer_that_publishes_only_part_of_the_site_fails
     line = 'mirror -R --delete --verbose ./build/site ${SFTP_REMOTE_BASE}/site'
-    narrowed = lambda do |option|
-      [mirror('build/site').sub('--verbose', "--verbose #{option}"), "sends only part of build/site"]
+    narrowed = lambda do |option, shown|
+      [mirror('build/site').sub('--verbose', "--verbose #{option}"), "; #{shown} may send only part of build/site"]
     end
     forms = {
-      'no recursion' => narrowed.call('-r'),
-      'only existing files' => narrowed.call('--only-existing'),
-      'a time range' => narrowed.call('--newer-than=now'),
-      'an include filter' => narrowed.call('--include-glob *.css'),
+      'no recursion' => narrowed.call('-r', '-r'),
+      'only existing files' => narrowed.call('--only-existing', '--only-existing'),
+      'only missing files' => narrowed.call('--only-missing', '--only-missing'),
+      'a time range' => narrowed.call('--newer-than=now', '--newer-than'),
+      'an include filter' => narrowed.call('--include-glob *.css', '--include-glob'),
+      'an exclusion of every name' => narrowed.call("--exclude-glob '*'", '--exclude-glob'),
+      'an exclusion by expression' => narrowed.call('-x .', '-x'),
+      'ignoring the time' => narrowed.call('--ignore-time', '--ignore-time'),
       'a bye before the mirror' =>
         [mirror('build/site').sub("#{line}\n", "bye\n#{line}\n"), "runs lftp command `#{line}` in step 'Step 1' after lftp exits"]
     }
@@ -276,6 +280,18 @@ class DeploySourcesTest < Minitest::Test
       # And: it reports that nothing publishes build/site
       assert_includes err, 'no workflow publishes build/site to ${SFTP_REMOTE_BASE}/site in a form this check reads'
     end
+  end
+
+  def test_a_public_transfer_that_may_fail_quietly_fails
+    # Given: a deploy job whose transfer of build/site has continue-on-error
+    job = deploy_job(GUARD, { 'run' => mirror('build/site'), 'continue-on-error' => true })
+
+    # When: its workflow is checked
+    passed, err = check_workflow(job)
+
+    # Then: the check fails naming the job and continue-on-error
+    refute passed
+    assert_includes err, "job deploy-site publishes build/site to ${SFTP_REMOTE_BASE}/site in step 'Step 1' with continue-on-error"
   end
 
   def test_a_second_lftp_call_after_a_bye_is_read_on_its_own
@@ -324,9 +340,12 @@ class DeploySourcesTest < Minitest::Test
   end
 
   def test_options_with_values_and_a_trailing_slash_are_read_correctly
-    # Given: a deploy job that mirrors build/site with --exclude-glob .git and -x a value to the public site with a trailing slash
-    script = mirror('build/site', '${SFTP_REMOTE_BASE}/site/').sub('--verbose', '--exclude-glob .git -x \\.tmp$ -P5 --parallel=2')
-    job = deploy_job(GUARD, script)
+    # Given: a deploy job that mirrors build/site with -P5 and --parallel=2 to the public site with a trailing slash
+    site = mirror('build/site', '${SFTP_REMOTE_BASE}/site/').sub('--verbose', '--verbose -P5 --parallel=2')
+    # And: mirrors build/architecture with --exclude-glob .git and -x a value
+    architecture = mirror('build/architecture', '${SFTP_REMOTE_BASE}/architecture')
+                   .sub('--verbose', '--exclude-glob .git -x \\.tmp$')
+    job = deploy_job(GUARD, site, architecture)
 
     # When: its workflow is checked
     passed, err = check_workflow(job)
