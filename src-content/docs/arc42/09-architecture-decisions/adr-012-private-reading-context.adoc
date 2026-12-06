@@ -195,9 +195,11 @@ transfer tool, also after `sudo` or a variable assignment. What the check cannot
 read in a deploying job it refuses rather than ignores: lftp without a heredoc,
 lftp commands and settings other than the few it knows, any shell expansion
 other than an `SFTP_` variable in the lftp line or its heredoc, `mirror` options
-it does not understand, other transfer tools, a script file or an interpreter
-other than the check of the source, actions in a job that holds the
-credentials, and a workflow file it cannot parse.
+it does not understand, other transfer tools, any program outside a short list
+of what the deploy jobs use (`lftp`, `apt-get`, `git`, `cp`, `mkdir`, `cd`,
+`echo`, and `ruby` as the check of the source), actions in a job that holds the
+credentials, and a workflow file it cannot parse. A job that needs another
+program adds it to that list in the script, where review sees it.
 
 A job that uses the credentials only inline and transfers behind a wrapper such
 as `sshpass` or `timeout`, or that calls a reusable workflow with
@@ -223,8 +225,11 @@ empty site. It catches a wrong directory the workflow does not show. The
 workflow check accepts it in one form only: a step of its own that cannot be
 skipped or fail quietly, a transfer without a condition of its own, so it runs
 only on the guard's success, both resolving their directory against the
-workspace and running under the default shell, and no environment that could
-change what `ruby` runs.
+workspace and running under the default shell, no `PATH`, `RUBY*`, `GEM_*`, or
+`BUNDLE*` setting in the workflow, the job, or a step, and no step writing
+`GITHUB_ENV` or `GITHUB_PATH`. Other variables the shell or `ruby` read, such
+as `BASH_ENV`, are not refused; that limit is listed in
+https://github.com/dieterbaier/profile/issues/153[#153].
 
 A new destination, such as the preview host of
 https://github.com/dieterbaier/profile/issues/79[#79], is registered in the

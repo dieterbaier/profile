@@ -79,9 +79,12 @@ module DeploySources
   # Tools that move files to another host and that this check does not read.
   OTHER_TRANSFER_TOOLS = %w[sftp scp rsync ftp ncftpput].freeze
 
-  # Programs that run code from a file or a string this check does not read.
-  # In a deploying job they are refused, apart from the guard itself.
-  INTERPRETERS = %w[bash sh zsh dash ksh python python3 node perl ruby source . eval].freeze
+  # The programs a deploying job may run, past `sudo` and `VAR=`: what the real
+  # deploy jobs use. Anything else could run code from a file, a task runner,
+  # or a wrapper that this check does not read, so it is refused. `ruby` is
+  # allowed only as the guard. A job that needs another program adds it here,
+  # where the review of this list sees it.
+  DEPLOY_JOB_PROGRAMS = %w[lftp apt-get apt git cp mkdir cd echo].freeze
 
   # Actions a job holding webspace credentials may use. Any other action could
   # transfer a directory this check never sees.
@@ -262,19 +265,20 @@ module DeploySources
     found.map { |message| "#{message}; the guard and the transfer run under the default shell" }
   end
 
-  # A deploying job is read from its `run` text. A script file it calls, or code
-  # it hands an interpreter, is not read, so it is refused: a shared deploy
-  # script would otherwise carry a transfer no check sees. The guard, in its
-  # one form, is the exception.
+  # A deploying job is read from its `run` text. A script file, a task runner,
+  # an interpreter, or a wrapper around one runs code that text does not show,
+  # so a deploying job runs only the programs of DEPLOY_JOB_PROGRAMS, and ruby
+  # in the one form of the guard.
   def script_violations(where, steps, readings)
     readings.each_with_index.flat_map do |reading, index|
       reading.shell_commands.filter_map do |command|
         program = program_of(command.words)
-        next unless program.include?('/') || INTERPRETERS.include?(program)
+        next if DEPLOY_JOB_PROGRAMS.include?(program) || OTHER_TRANSFER_TOOLS.include?(program)
         next if guard_words?(command.words)
 
-        "#{where} runs `#{command.raw.strip}` in step #{step_label(steps[index])}; a job that deploys runs no script " \
-          'file or interpreter, because this check reads only the run text'
+        "#{where} runs `#{command.raw.strip}` in step #{step_label(steps[index])}; a job that deploys runs only " \
+          "#{DEPLOY_JOB_PROGRAMS.join(', ')}, and ruby as the guard, because this check reads only the run text; " \
+          "add a program to DEPLOY_JOB_PROGRAMS in #{GUARD_SCRIPT} when a deploy job needs it"
       end
     end
   end

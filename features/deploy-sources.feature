@@ -87,20 +87,27 @@ Feature: Deploy sources
       | rsync                     |
       | scp                       |
 
-  Scenario Outline: A deploy job that runs code the check cannot read is refused
+  Scenario Outline: A deploy job that runs a program outside its list is refused
     Given a job with webspace credentials that runs <code>
     When its workflow is checked
     Then the check fails naming the job and the command
 
-    # The guard, `ruby scripts/verify-deploy-sources.rb --public-target DIR`,
-    # is the only interpreter call a deploying job may make.
+    # A deploying job runs only the programs the real deploy jobs use: lftp,
+    # apt-get, git, cp, mkdir, cd, echo, and ruby as the guard. A list of
+    # forbidden programs would always miss the next wrapper.
     Examples:
-      | code                       |
-      | a script file              |
-      | a shell reading a file     |
-      | an interpreter with a file |
-      | inline interpreter code    |
-      | a sourced file             |
+      | code                          |
+      | a script file                 |
+      | a shell reading a file        |
+      | an interpreter with a file    |
+      | inline interpreter code       |
+      | a sourced file                |
+      | make                          |
+      | npm run                       |
+      | gradle                        |
+      | a shell behind timeout        |
+      | a shell behind env            |
+      | a shell behind sudo -E        |
 
   Scenario: An action in a job with webspace credentials is refused
     Given a job with webspace credentials that deploys through an action

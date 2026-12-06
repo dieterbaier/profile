@@ -194,13 +194,19 @@ class DeploySourcesTest < Minitest::Test
     end
   end
 
-  def test_a_deploy_job_that_runs_code_the_check_cannot_read_is_refused
+  def test_a_deploy_job_that_runs_a_program_outside_its_list_is_refused
     codes = {
       'a script file' => 'scripts/deploy-target.sh preview',
       'a shell reading a file' => 'bash deploy.sh',
       'an interpreter with a file' => 'python3 deploy.py build/site',
       'inline interpreter code' => %(ruby -e 'system("cp -r build/site-x/. build/site/")'),
-      'a sourced file' => 'source deploy.env'
+      'a sourced file' => 'source deploy.env',
+      'make' => 'make deploy-preview',
+      'npm run' => 'npm run deploy:preview',
+      'gradle' => 'gradle deployPreview',
+      'a shell behind timeout' => 'timeout 600 bash scripts/deploy.sh preview',
+      'a shell behind env' => 'env bash scripts/deploy.sh preview',
+      'a shell behind sudo -E' => 'sudo -E bash scripts/deploy.sh preview'
     }
     codes.each do |code, command|
       # Given: a job with webspace credentials that runs <code>
@@ -211,7 +217,7 @@ class DeploySourcesTest < Minitest::Test
 
       # Then: the check fails naming the job and the command
       refute passed, "#{code} was accepted"
-      assert_includes err, "job deploy-site runs `#{command}` in step 'Step 0'; a job that deploys runs no script file"
+      assert_includes err, "job deploy-site runs `#{command}` in step 'Step 0'; a job that deploys runs only lftp"
     end
   end
 
