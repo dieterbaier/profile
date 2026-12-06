@@ -30,6 +30,14 @@ Optional:
   original, not another translation.
 - A `skills` array of skill slugs an article demonstrates, kept separate from
   `tags`. Each skill gets a generated overview page listing its articles.
+- `series_overview: true` on an article that introduces a series rather than
+  contributing a topic of its own. Selections that fill places automatically,
+  such as the CV's selected publications, skip it.
+- The curated CV selection `src-content/profile/cv/publications.yaml` for the
+  section "Ausgewählte Veröffentlichungen": own articles by ID, external
+  contributions with `title`, `medium`, optional `issue`, `url`, optional
+  `language`, and `published`. Set `published` only once the contribution has
+  officially appeared; do not guess the date.
 
 ## Output
 

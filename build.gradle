@@ -547,6 +547,7 @@ tasks.register('validateProfileMetamodel') {
     inputs.files(fileTree('src-content/profile') {
         include '**/*.adoc'
         include '**/*.profile.yaml'
+        include 'cv/publications.yaml'
         exclude '**/generated/**'
     })
     inputs.files('metamodel/profile-artifact.schema.yaml', 'metamodel/relations.schema.yaml', 'scripts/validate-profile-metamodel.rb')
@@ -562,9 +563,14 @@ tasks.register('generateProfileArtifacts') {
     inputs.files(fileTree('src-content/profile') {
         include '**/*.adoc'
         include '**/*.profile.yaml'
+        include 'cv/publications.yaml'
         exclude '**/generated/**'
     })
     inputs.files('metamodel/profile-artifact.schema.yaml', 'metamodel/relations.schema.yaml', 'scripts/validate-profile-metamodel.rb')
+    // The CV's selected publications show an external contribution from its
+    // publication date on (issue #154), so the output depends on the day the
+    // build runs, not only on the sources.
+    inputs.property('buildDate', java.time.LocalDate.now().toString())
     outputs.dir('src-content/profile/generated')
     outputs.file('build/article-comments/allowed-article-ids.json')
 
@@ -738,6 +744,19 @@ tasks.register('testProfileListings') {
     doLast {
         execOperations.exec {
             commandLine 'ruby', '-Itest', 'test/profile_listings_test.rb'
+        }
+    }
+}
+
+tasks.register('testProfileCvPublications') {
+    description = 'Runs the CV selected-publications behaviour tests.'
+    group = 'verification'
+    inputs.files('scripts/validate-profile-metamodel.rb', 'test/profile_cv_publications_test.rb')
+    inputs.files('features/cv-publications.feature')
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', '-Itest', 'test/profile_cv_publications_test.rb'
         }
     }
 }

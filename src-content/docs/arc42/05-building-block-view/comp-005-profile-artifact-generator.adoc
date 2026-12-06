@@ -39,6 +39,8 @@ It owns:
 * rendering per-article navigation includes (series and related articles);
 * rendering the article listings: a recent-articles fragment and the standalone
   overview pages for all articles, each tag, and each skill;
+* rendering the CV section "Ausgewählte Veröffentlichungen" per CV language
+  from the curated selection `cv/publications.yaml` and the article metadata;
 * keeping generated profile documentation aligned with source metadata.
 
 It does not own:
@@ -56,6 +58,8 @@ It does not own:
 | Output | per-article navigation includes next to each article
 | Output | article listing fragment under the articles `generated/lists` directory
 | Output | standalone article listing pages under the articles `lists` directory, written where they are published so the site build renders them as ordinary sources
+| Input | curated CV selection `src-content/profile/cv/publications.yaml` (optional) and the build date, which decides whether an external contribution is published
+| Output | CV publications fragment per CV language under `includes/generated/cv/`, included by the HTML and the PDF CV
 |===
 
 === Implementation
@@ -79,5 +83,8 @@ It does not own:
 | implemented
 | https://github.com/dieterbaier/profile/issues/37[Issue #37]
 | Article index replaced by generated listings (recent, all, per tag, per skill) plus skill metadata, adding the article listing outputs to this generator.
+| implemented
+| https://github.com/dieterbaier/profile/issues/154[Issue #154]
+| CV section "Ausgewählte Veröffentlichungen": curated entries in their maintained order, filled up to five with published website articles (newest first, series overviews skipped), one place per contribution and its translations, drafts, previews and not yet published external contributions left out.
 | implemented
 |===

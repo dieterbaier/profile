@@ -146,6 +146,13 @@ properties:
       render "next article" navigation. Only valid on Article artifacts and must
       reference an existing Article.
     pattern: "^[A-Z]+-[0-9]{3,}(-[a-z0-9]+)*$"
+  series_overview:
+    type: boolean
+    description: >-
+      Marks an article that introduces a series rather than contributing a
+      topic of its own. Generated selections that fill places automatically,
+      such as the CV's selected publications, skip it; listings still show it.
+      Only valid on Article artifacts.
   relations:
     type: array
     items:
@@ -175,3 +182,4 @@ allOf:
       properties:
         previous: false
         next: false
+        series_overview: false
