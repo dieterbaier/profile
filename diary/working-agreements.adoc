@@ -166,3 +166,13 @@ Checkouts etwas anderes passiert.:: Kosten: Ein `reset` im privaten Checkout hat
 die gestagte Restnotiz der ersten echten Promotion verworfen, nachdem die
 öffentliche Seite schon gemergt war; wiederhergestellt nur aus dangling blobs
 (5. Dezember 2026, PR #149).
+
+Findet eine Prüfung die zweite Variante derselben Klasse, wird die Verbotsliste
+durch eine Positivliste ersetzt, statt die Variante nachzutragen.:: Kosten:
+Zweimal je eine zusätzliche Konvergenzrunde in PR #152, bei Programmen in
+Deploy-Jobs (`5d2f2ef`, dann `25b98cf`) und bei `mirror`-Optionen (`daf7a23`,
+`f71b2f6`, dann `1fc8817`).
+
+Eine Prüfung auf Umgehungen beginnt mit einem festgelegten Bedrohungsmodell.::
+Kosten: Vier Konvergenzrunden in PR #152, die überwiegend absichtliche
+Änderungen am Workflow fanden, bis das Modell in ADR-012 stand (`cfe54fd`).

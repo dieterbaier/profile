@@ -283,3 +283,18 @@ Der Typ `Requirement` steht im Metamodell, aber unter `skills/` im Toolkit erwä
 ihn keine Datei, und hier gibt es kein einziges Artefakt davon. `REQ-001` steht
 deshalb als Tabellenzeile in `doc-03000`, wie die Business Goals. Das wäre eine Frage
 an das Toolkit: entweder eine Anleitung oder den Typ streichen.
+
+=== Der Convergence Check kennt kein Bedrohungsmodell (2026-12-06)
+
+Bestätigt: Nach jedem Commit ist das letzte Ergebnis veraltet, und eine Prüfung
+in einer frischen Session ohne den Kontext der Umsetzung findet, was die
+Umsetzung übersehen hat. In PR #152 fand jede der ersten neun Runden etwas
+Echtes.
+
+Eine Lücke im Skill: Bei einem Sicherheitsziel legt `convergence-check` nicht
+fest, gegen welchen Gegner geprüft wird. Ohne diese Vorgabe hielt jede Runde
+die Umgehung durch einen Angreifer mit Schreibrechten für einen Befund, und die
+Runden konvergierten nicht. Erst ein Bedrohungsmodell in ADR-012, das jeder
+Prüfung mitgegeben wurde, hat daraus Befunde gegen das Ziel gemacht. Ein
+Schritt „Bedrohungsmodell nennen oder erfragen“ gehört in den Skill; das wäre
+ein Issue für das Toolkit.

@@ -211,3 +211,18 @@ Englische Skills-Matrix ohne Seite (2026-12-05):: Vierte Kategorie. Die Matrix
 stand vollständig da, und nichts renderte sie. Der Rückfall des Menüs auf
 Deutsch war korrekt markiert und darum unauffällig. Gefangen hätte es: die
 englische Site über ihr eigenes Menü durchklicken (`9694cb5`).
+
+=== Nachtrag vom 2026-12-06
+
+`grep -c` nach `gh issue edit` (2026-12-06):: Dritte Kategorie. Die Kontrolle
+behauptete, die Ergänzungen zu #153 stünden im Issue. Sie zählte Treffer auf
+Begriffe, die schon vorher dort standen; die Änderung selbst war wegen
+`noclobber` nie geschrieben worden. Gefangen hätte es: eine Suche nach Text, den
+nur die Änderung enthalten kann.
+
+Mutationsprüfung einer Verbotsliste (2026-12-06):: Dritte Kategorie. Dass jede
+Regel einen Test scheitern ließ, wenn man sie entfernte, sah aus wie ein Beleg
+für „fail-closed“. Belegt war aber nur, dass jede *aufgeschriebene* Regel
+getestet ist, nicht dass die Liste vollständig ist. Gefangen hätte es: eine
+Probe mit einer Variante, die auf keiner Liste steht. Die nächste
+Konvergenzprüfung fand jedes Mal eine (PR #152, `25b98cf`, `1fc8817`).

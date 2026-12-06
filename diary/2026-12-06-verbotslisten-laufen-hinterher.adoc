@@ -1,0 +1,79 @@
+== Day 17 — 6 December 2026: Verbotslisten laufen hinterher
+
+#95 ist seit PR #152 auf `main` (`1fc8817`). CI prüft jetzt jeden Workflow,
+bevor ein Deploy-Job startet, und `deploy-site` prüft das Target selbst
+unmittelbar vor dem Transfer. Der erste echte Lauf danach, `47680126491`, war
+grün; im Protokoll von `deploy-site` steht „Deploy source check passed for
+build/site.“ Damit ist auch belegt, was vor dem Merge niemand zeigen konnte:
+Ruby ist auf `ubuntu-latest` vorhanden, und der Sparse Checkout von `scripts`
+reicht.
+
+Bis dahin brauchte der Pull Request zehn unabhängige Konvergenzprüfungen des
+Assistenten, die ersten beiden am Abend des 5. Dezember, und vier eigene am
+6. Dezember. Jede steht als Kommentar oder Review in PR #152.
+
+=== Ohne Bedrohungsmodell fand jede Prüfung einen neuen Gegner
+
+Die ersten vier unabhängigen Prüfungen fanden jedes Mal eine Umgehung, und die
+meisten setzten eine absichtliche Änderung am Workflow voraus: gebündelte
+`mirror`-Optionen, ein `lftp` hinter `sudo`, `set cmd:at-exit` im Heredoc, ein
+früherer Schritt, der das Prüfskript überschreibt. Jede wurde behoben, und die
+nächste Prüfung fand die nächste. Plausibel war das Weiterbohren, weil #95 ein
+absolutes Ziel formuliert: Privates und Preview-Target dürfen *nie* öffentlich
+ausgeliefert werden. Wer so ein Ziel liest, sucht nach jedem Weg dorthin, auch
+nach denen eines Angreifers mit Schreibrechten. Der aber kann die Prüfung auch
+einfach löschen.
+
+Nach der vierten Prüfung habe ich das Bedrohungsmodell festgelegt: Die Prüfungen
+schützen vor Fehlern, nicht vor absichtlichen Änderungen, und die Prüfung des
+Targets vertraut den früheren Schritten ihres Jobs. Es steht seit `cfe54fd` in
+ADR-012. Ab der fünften Prüfung bekam der Assistent es ausdrücklich mit, und die
+Befunde wurden zu Fehlern, die wirklich jemandem unterlaufen können.
+
+=== Jede Verbotsliste fand ihre nächste Variante
+
+Zweimal lief dieselbe Folge ab. Die fünfte Prüfung fand, dass ein Deploy-Job ein
+Skript aufrufen darf, das niemand liest. Behoben wurde das mit einer Liste
+verbotener Interpreter (`5d2f2ef`). Die sechste fand `make`, `npm run` und
+`timeout bash`. Erst die Positivliste der erlaubten Programme (`25b98cf`) hat
+die Klasse geschlossen.
+
+Bei den `mirror`-Optionen dasselbe. Ich fand auf `25b98cf`, dass ein `--dry-run`
+als Pflichttransfer zählt, und `daf7a23` verbot ihn. Die achte Prüfung fand
+`--newer-than`, `-r`, `--only-existing` und ein `bye` vor dem Mirror, und
+`f71b2f6` verbot die Einschränkungen. Die neunte fand `--only-missing` und
+`--ignore-time`, mein Review auf demselben Stand die Ausschlüsse. Erst `1fc8817`
+erlaubt am öffentlichen Transfer nur noch `-R`, `--delete`, `--verbose` und
+`--parallel`.
+
+Plausibel war jede einzelne Verbotsliste, weil sie den gemeldeten Fall schloss,
+die Tests grün wurden und die Mutationsprüfung bestand: Jede Regel ließ einen
+Test scheitern, wenn man sie entfernte. Das belegt aber nur, dass jede
+aufgeschriebene Regel getestet ist. Ob die Liste vollständig ist, kann es nicht
+belegen. ADR-012 sagte die ganze Zeit „fail-closed“, und für die Formen, die die
+Liste kannte, stimmte das auch.
+
+=== Ein „konvergiert“ war zweimal keines
+
+Die siebte unabhängige Prüfung erklärte `25b98cf` für konvergiert und mergebar.
+Mein eigener Check auf demselben Stand fand den Dry Run. Auf `daf7a23` war es
+umgekehrt: Ich hielt den Stand für konvergiert, und die achte Prüfung fand die
+einschränkenden Optionen. Plausibel war jedes einzelne Urteil, weil jede Prüfung
+gründlich war und ihre Proben belegte. Was sie nicht gesucht hatte, konnte sie
+auch nicht melden. Ein „konvergiert“ ist eine Stichprobe. Erst als zwei
+unabhängige Prüfungen auf `1fc8817` übereinstimmten, war es eine belastbare
+Aussage.
+
+=== Die Meldung „edited“ kam von einem Issue, das sich nicht geändert hatte
+
+Die Ergänzungen zu #153 aus der vierten Runde sind nie angekommen. Der Assistent
+schrieb den Issue-Text mit `>` in eine Datei, die schon existierte, und die Shell
+verweigerte das Überschreiben (`noclobber`). Das Skript lief trotzdem weiter:
+Die Ersetzungen gingen an die alte Datei, `gh issue edit` schrieb den
+unveränderten Text zurück und meldete „edited“. Plausibel war der Erfolg, weil
+die anschließende Kontrolle mit `grep -c` Treffer zählte; die Begriffe standen
+aber schon vorher im Issue. Aufgefallen ist es erst in der fünften Runde, als
+die nächste Ersetzung ihren Anker nicht fand. Seitdem schreibt der Assistent
+solche Dateien mit `>|` und prüft auf Text, den nur die Änderung enthalten kann.
+
+Am Abend ist der Tag geschlossen.

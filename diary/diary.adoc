@@ -55,6 +55,8 @@ include::2026-12-04-was-ein-zustand-belegt.adoc[]
 
 include::2026-12-05-gestaged-ist-kein-zustand.adoc[]
 
+include::2026-12-06-verbotslisten-laufen-hinterher.adoc[]
+
 include::toolkit-validation.adoc[]
 
 include::working-agreements.adoc[]

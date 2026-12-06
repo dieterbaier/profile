@@ -6,8 +6,9 @@ ein Entwurf allein dadurch öffentlich wird, dass er im Repository liegt.
 *Status:* in flight. Die AI-Serie liegt seit PR #149 als `preview` auf `main`.
 Ihre Veröffentlichung auf Deutsch und Englisch steht als Draft-PR #150 bereit
 und wartet auf die offizielle Veröffentlichung des IT-Spektrum-Artikels, auf
-den Teil 2 verweist. Nächstes Arbeitsthema ist der öffentliche Preview-Pfad
-(#88, #78, #95, #79).
+den Teil 2 verweist. Vom öffentlichen Preview-Pfad sind #88 (Hinweis am
+Artikelanfang, PR #151) und #95 (CI-Absicherung, PR #152) fertig. Nächstes
+Arbeitsthema ist #78, danach #79.
 
 == The plan
 
@@ -28,7 +29,7 @@ privates Repository; der private Pfad brauchte #83, das jetzt steht.
 Öffentlicher Preview-Pfad:
 
 [options="checklist"]
-* [ ] Hinweis am Artikelanfang für nicht veröffentlichte Artikel — #88
+* [x] Hinweis am Artikelanfang für nicht veröffentlichte Artikel — #88, PR #151
 * [ ] `build/site-preview` mit `noindex`, ohne Canonical — #78
 * [ ] Deployment `preview.dieterbaier.eu`, ohne Zugangsschranke — #79
 
@@ -47,7 +48,10 @@ Privater Pfad:
 Absicherung:
 
 [options="checklist"]
-* [ ] CI darf privates und Preview-Target nie öffentlich ausliefern — #95
+* [x] CI darf privates und Preview-Target nie öffentlich ausliefern — #95, PR #152
+* [ ] Lücken der Deploy-Prüfung, die #95 festgehalten hat — #153; die
+  Zuordnung von `SFTP_PREVIEW_REMOTE_BASE` daraus muss vor dem Registry-Eintrag
+  für #79 stehen
 
 Nebenbefunde:
 
@@ -66,8 +70,11 @@ Schreiben ins öffentliche Repository bemerkt, findet sie im denkbar
 ungünstigsten Moment.
 
 Die dritte Reihenfolge aus dem ursprünglichen Plan ist erledigt: #83 war das Gate
-vor allem Privaten und ist zu. #94 vor #85 ist ebenfalls eingehalten. Für den
-Preview-Pfad gilt außerdem #95 vor #79.
+vor allem Privaten und ist zu. #94 vor #85 ist ebenfalls eingehalten, #88 vor #79
+und #95 vor #79 jetzt auch. Neu gilt: Die Zuordnungsregel für
+`SFTP_PREVIEW_REMOTE_BASE` aus #153 kommt vor den Registry-Eintrag des
+Preview-Ziels in #79, sonst bestünde ein Preview-Job die Prüfung, der auf die
+öffentliche Seite zeigt.
 
 == Where we are
 
@@ -98,10 +105,21 @@ PR #150 (Draft) veröffentlicht die Serie. Vor dem Merge, in dieser Reihenfolge:
   Übersetzungsdigest ein.
 . `gh pr ready 150`, dann per Rebase integrieren.
 
-Der öffentliche Preview-Pfad ist das nächste Thema. Die Reihenfolge steht oben
-im Plan: #88 (Hinweis am Artikelanfang) vor #79 (Deployment), und #95 (CI
-liefert Preview und Privat nie öffentlich aus) ebenfalls vor #79. Ob #78 ein
-eigener Gradle-Task wird oder `buildSite` mit Statusmenge, ist offen.
+Der öffentliche Preview-Pfad geht mit #78 weiter. Ob #78 ein eigener
+Gradle-Task wird oder `buildSite` mit Statusmenge, ist offen.
+
+Seit #95 prüft CI jeden Workflow (`./gradlew verifyDeploySources`, in
+`pr-check` und als erster Task von `build-docs`): Jedes Ziel auf dem Webspace
+bekommt nur das eine Target, das für es registriert ist, ein Deploy-Job nennt
+kein nicht-öffentliches Target und führt nur die Programme der Positivliste
+aus, und der Transfer nach `/site` überträgt ganz `build/site`, mit keiner
+`mirror`-Option außer `-R`, `--delete`, `--verbose`, `--parallel`. Unmittelbar
+davor prüft `deploy-site` das Target selbst auf `noindex` und Statushinweise
+(`--public-target build/site`). Beide Prüfungen schützen vor Fehlern, nicht vor
+absichtlichen Änderungen; das Bedrohungsmodell und die Grenzen stehen in
+ADR-012, die zurückgestellten Lücken in #153. #79 registriert sein Ziel in
+`DESTINATIONS` in `scripts/verify-deploy-sources.rb`; was dabei zu beachten ist,
+steht als Kommentar in #79.
 
 Die Wiederaufnahme-Tabelle in `ai-contracts/article-promotion.md` kennt den
 Zustand nicht, in dem die öffentliche Seite committet und die gestagte Restnotiz
@@ -193,4 +211,6 @@ ruby scripts/validate-profile-metamodel.rb
 ./build.sh buildSitePrivate
 ruby scripts/verify-rendered-asset-references.rb --target-dir build/site --label build/site
 ./gradlew checkArticlePromotion -PpromoteArticles=ART-004-ai-serie,ART-005-ai-als-assistent,ART-006-ai-harness
+./gradlew verifyDeploySources testDeploySources
+ruby scripts/verify-deploy-sources.rb --public-target build/site
 ----
