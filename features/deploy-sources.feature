@@ -200,6 +200,22 @@ Feature: Deploy sources
       | a copy from a name built at run time |
       | a command after the lftp call        |
 
+  Scenario Outline: An lftp call that could run more than its transfer fails
+    Given a deploy job whose lftp call of build/site contains <form>
+    When its workflow is checked
+    Then the check fails naming the job and the line
+
+    # The shell expands the heredoc and the lftp line before lftp reads them,
+    # so only the webspace variables may be expanded there.
+    Examples:
+      | form                                       |
+      | a setting that runs a command at exit      |
+      | a command substitution in the heredoc      |
+      | a GitHub expression in the heredoc         |
+      | a variable other than SFTP_ in the heredoc |
+      | a substitution behind a comment sign       |
+      | a command substitution in the lftp line    |
+
   Scenario Outline: A shell that could skip the guard or the transfer fails
     Given a deploy job that checks and mirrors build/site under <shell>
     When its workflow is checked

@@ -176,7 +176,13 @@ Until https://github.com/dieterbaier/profile/issues/94[#94] closes, a private
 draft can carry an artifact `id` or an output path that a public artifact already
 uses, and nothing says so until the article is promoted.
 
-The pipeline rule is checked twice, as the publication selection is.
+The pipeline rule is checked twice, as the publication selection is. Both
+checks protect against a mistake: a workflow edit, a copied job, or a build that
+puts a non-public target where the public one belongs. They do not protect
+against a deliberate edit by someone who may change the workflows, who could as
+well remove the check itself. Nor does `main` require the pull request check to
+pass before a merge; on `main` the check runs again in `build-docs`, from the
+same commit. That is the owner's decision.
 
 CI reads every workflow on each pipeline change. A transfer to the webspace must
 send the one target registered for its destination, a job that deploys must not
@@ -185,8 +191,9 @@ check reads. A job counts as deploying when it holds the webspace credentials
 under an `SFTP_` name outside its scripts, or when a script runs lftp or another
 transfer tool, also after `sudo` or a variable assignment. What the check cannot
 read in a deploying job it refuses rather than ignores: lftp without a heredoc,
-lftp commands other than the few it knows, `mirror` options it does not
-understand, other transfer tools, actions in a job that holds the credentials,
+lftp commands and settings other than the few it knows, any shell expansion
+other than an `SFTP_` variable in the lftp line or its heredoc, `mirror` options
+it does not understand, other transfer tools, actions in a job that holds the credentials,
 and a workflow file it cannot parse.
 
 A job that uses the credentials only inline and transfers behind a wrapper such
@@ -198,8 +205,14 @@ name into a destination without a check of its source, such as
 text says. These gaps need a deliberate workflow edit and are deferred to
 https://github.com/dieterbaier/profile/issues/153[#153].
 
+The check of the source at run time trusts every earlier step of its job and
+the build before it: a step that rewrites the check, replaces `ruby`, or strips
+the marks from the pages defeats it. It catches a wrong directory made by
+mistake, not one made to pass.
+
 The public site job runs a check of its source in the step right before the
-transfer, and the transfer step runs lftp and nothing else, so nothing can
+transfer, and the transfer step runs lftp and nothing else, with no expansion
+but the webspace variables and no setting that runs a command, so nothing can
 change the directory between the check and the transfer. That check reads the
 directory and refuses any page marked `noindex` or carrying a status notice, and
 a directory without pages, which a mirror with `--delete` would turn into an
