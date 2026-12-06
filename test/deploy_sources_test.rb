@@ -234,6 +234,21 @@ class DeploySourcesTest < Minitest::Test
     assert_includes err, 'job deploy-site uses SamKirkland/FTP-Deploy-Action@v4 in a job that holds webspace credentials'
   end
 
+  def test_a_public_transfer_that_is_only_a_dry_run_fails
+    # Given: a deploy job whose only mirror of build/site to the public site is a dry run
+    job = deploy_job(GUARD, mirror('build/site').sub('--verbose', '--verbose --dry-run'))
+
+    # When: its workflow is checked
+    passed, err = check_workflow(job)
+
+    # Then: the check fails naming the job and the dry run
+    refute passed
+    assert_includes err, 'job deploy-site runs `mirror -R --delete --verbose --dry-run ./build/site ${SFTP_REMOTE_BASE}/site` ' \
+                         "in step 'Step 1'; mirror --dry-run transfers nothing"
+    # And: it reports that nothing publishes build/site
+    assert_includes err, 'no workflow publishes build/site to ${SFTP_REMOTE_BASE}/site in a form this check reads'
+  end
+
   def test_a_workflow_set_without_a_readable_public_transfer_fails
     # Given: workflows whose only deploy job transfers the architecture
     job = deploy_job(mirror('build/architecture', '${SFTP_REMOTE_BASE}/architecture'))

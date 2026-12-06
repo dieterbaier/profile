@@ -114,6 +114,12 @@ Feature: Deploy sources
     When its workflow is checked
     Then the check fails naming the job and the action
 
+  Scenario: A public transfer that is only a dry run fails
+    Given a deploy job whose only mirror of build/site to the public site is a dry run
+    When its workflow is checked
+    Then the check fails naming the job and the dry run
+    And it reports that nothing publishes build/site
+
   Scenario: A workflow set without a readable public transfer fails
     Given workflows whose only deploy job transfers the architecture
     When they are checked

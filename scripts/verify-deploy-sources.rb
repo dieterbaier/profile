@@ -69,9 +69,11 @@ module DeploySources
   MIRROR_VALUE_FLAGS = %w[x X i I N].freeze
   # `-P` takes an optional value attached to it, as in `-P5`, never the next word.
   MIRROR_OPTIONAL_VALUE_FLAGS = %w[P].freeze
+  # `--dry-run` is not among them: a dry run transfers nothing, so it must not
+  # count as the public transfer the check requires.
   MIRROR_LONG_FLAGS = %w[
     reverse delete delete-first continue allow-suid allow-chown only-newer only-missing only-existing
-    no-recursion dereference no-perms no-umask no-empty-dirs verbose dry-run use-cache overwrite
+    no-recursion dereference no-perms no-umask no-empty-dirs verbose use-cache overwrite
     no-overwrite ignore-time ignore-size parallel
   ].freeze
   MIRROR_LONG_VALUES = %w[exclude exclude-glob include include-glob newer-than older-than parallel].freeze
@@ -450,6 +452,7 @@ module DeploySources
         break
       elsif word.start_with?('--')
         option, value = word.delete_prefix('--').split('=', 2)
+        return [nil, nil, 'mirror --dry-run transfers nothing; a deploy job transfers'] if option == 'dry-run'
         if MIRROR_LONG_VALUES.include?(option) && value.nil? && option != 'parallel'
           return [nil, nil, "option --#{option} has no value"] if args.empty?
 
