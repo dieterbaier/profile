@@ -3,7 +3,7 @@
 :project-role!:
 :project-branche!:
 :project-context!:
-:cv-technologies!:
+:cv_technologies!:
 :project-technologies!:
 :project-contribution-file!:
 :project-result-file!:

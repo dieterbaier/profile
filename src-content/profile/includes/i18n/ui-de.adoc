@@ -37,6 +37,7 @@
 :ui_cv_subtitle: Software Architekt
 :ui_cv_document_kind: Curriculum Vitae
 :ui_cv_download: Download CV
+:ui_cv_publications: Ausgewählte Veröffentlichungen
 :ui_cv_appendix: Appendix
 :ui_cv_nav_projects: Projekte
 :ui_cv_nav_education: Weiterbildung

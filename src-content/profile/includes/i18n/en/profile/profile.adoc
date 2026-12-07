@@ -16,6 +16,8 @@ Today I help companies design and build *distributed, process-oriented systems*,
 
 I am also increasingly concerned with *sustainability in software architecture*, in particular the *effect of IT systems on energy consumption and the environment*.
 
+In my architecture work I use *AI assistants* within clear guardrails: *requirements, architecture decisions and quality criteria* are *versioned in the repository* and form the agents' working basis. A *separate review* checks the implementation against these artefacts, not the session that produced it.
+
 ifeval::['{includeskillmatrix}' == 'true']
 [discrete]
 === Skills

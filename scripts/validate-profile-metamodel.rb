@@ -13,7 +13,7 @@ require 'yaml'
 
 class ProfileArtifactValidator
   REQUIRED = %w[id type title status owner created metadata_version].freeze
-  PROPERTIES = %w[id type title status owner created updated published reviewed generated language translation_of translation_source_digest translation_divergence audience channels summary summary_de summary_en source tags skills previous next relations metadata_version].freeze
+  PROPERTIES = %w[id type title status owner created updated published reviewed generated language translation_of translation_source_digest translation_divergence audience channels summary summary_de summary_en source tags skills previous next series_overview relations metadata_version].freeze
   TYPES = %w[ProfilePage Article ShortThought CV Project ProfessionalExperience Education Skill Contact ProfileFragment].freeze
   STATUSES = %w[draft proposed preview reviewed published private archived deprecated].freeze
   # Which article statuses each publication target renders. The target decides
@@ -57,6 +57,18 @@ class ProfileArtifactValidator
   RELATED_LIMIT = 5
   # Number of most recent articles shown on the article landing page.
   RECENT_LIMIT = 10
+  # Curated selection behind the CV section "Ausgewählte Veröffentlichungen",
+  # relative to the profile root. Optional: without it the section is filled
+  # from published website articles alone. Issue #154.
+  CV_PUBLICATIONS_FILE = 'cv/publications.yaml'
+  # Total number of entries the CV section shows, curated and filled together.
+  CV_PUBLICATIONS_LIMIT = 5
+  CV_PUBLICATION_KEYS = %w[article external].freeze
+  CV_EXTERNAL_KEYS = %w[title medium issue url language published].freeze
+  # How the CV names and links this website's own articles. The PDF needs an
+  # absolute link; the HTML CV links relative to the site root like every page.
+  CV_PUBLICATIONS_SITE_NAME = 'dieterbaier.eu'
+  CV_PUBLICATIONS_SITE_URL = 'https://dieterbaier.eu'
   # Default display language for article listings when none is requested.
   DEFAULT_LANGUAGE = 'de'
   ARTICLE_COMMENTS_REPOSITORY = 'dieterbaier/profile-artikelkommentare'
@@ -163,6 +175,7 @@ class ProfileArtifactValidator
     validate_article_sources_have_metadata(artifacts)
     validate_article_sources_include_status_notice(artifacts)
     validate_fragment_languages
+    validate_cv_publications(artifacts)
     artifacts
   end
 
@@ -1034,6 +1047,96 @@ class ProfileArtifactValidator
     end
   end
 
+  # Writes the CV section "Ausgewählte Veröffentlichungen" once per CV language
+  # to includes/generated/cv/publications-<lang>.adoc (issue #154). The curated
+  # selection in CV_PUBLICATIONS_FILE comes first, in the order it is written;
+  # the remaining places up to CV_PUBLICATIONS_LIMIT are filled with published
+  # website articles, newest first. An empty selection writes a fragment without
+  # content, so the CV shows no empty heading.
+  #
+  # `today` decides which external contributions are officially published. It
+  # is a parameter so the behaviour tests do not depend on the calendar.
+  def generate_cv_publications(artifacts, today: Date.today)
+    output_dir = includes_dir.join('generated', 'cv')
+    FileUtils.rm_rf(output_dir)
+    FileUtils.mkdir_p(output_dir)
+
+    cv_languages(artifacts).map do |language|
+      entries = cv_publication_entries(artifacts, language: language, today: today)
+      path = output_dir.join("publications-#{language}.adoc")
+      path.write(render_cv_publications(entries, language), encoding: 'UTF-8')
+      path
+    end
+  end
+
+  # The CV section's entries in display order, for one CV language.
+  #
+  # Every contribution takes at most one place: articles that are translations
+  # of one another share a place and are shown in the CV language where that
+  # variant is published, and an external contribution is identified by its URL.
+  # Only published articles qualify, whether curated or filled, so a draft or a
+  # preview never reaches the public CV through the selection. An external
+  # contribution qualifies once its 'published' date has been reached.
+  def cv_publication_entries(artifacts, language:, today: Date.today)
+    articles = artifacts.select { |artifact| artifact.metadata['type'] == 'Article' }
+    by_id = articles.each_with_object({}) { |article, index| index[article.metadata['id']] = article }
+    groups = articles.group_by { |article| translation_group_key(article) }
+    used_groups = Set.new
+    used_urls = Set.new
+    entries = []
+
+    cv_publication_selection.each do |item|
+      break if entries.length >= CV_PUBLICATIONS_LIMIT
+
+      if item.key?('article')
+        article = by_id[item['article']]
+        next if article.nil?
+
+        key = translation_group_key(article)
+        next if used_groups.include?(key)
+
+        variant = cv_publication_variant(groups.fetch(key, []), article, language)
+        next if variant.nil?
+
+        used_groups << key
+        entries << { kind: :article, article: variant }
+      elsif (external = item['external']).is_a?(Hash)
+        published = parse_iso_date(external['published'])
+        next if published.nil? || published > today
+
+        url = external['url'].to_s.strip
+        next if url.empty? || used_urls.include?(url)
+
+        used_urls << url
+        entries << { kind: :external, title: external['title'].to_s, medium: external['medium'].to_s,
+                     issue: external['issue']&.to_s, url: url, language: external['language'],
+                     published: published }
+      end
+    end
+
+    # Filling ranks by the documented publication date only. 'created' says
+    # when the source was started, not when readers could see the article, so
+    # an article without 'published' never displaces one that has it.
+    fill_candidates = public_articles(articles).select { |article| cv_published_date(article) }
+    fill_candidates.sort_by { |article| [-cv_published_date(article).jd, article.metadata['id'].to_s] }.each do |candidate|
+      break if entries.length >= CV_PUBLICATIONS_LIMIT
+
+      key = translation_group_key(candidate)
+      next if used_groups.include?(key)
+
+      group = groups.fetch(key, [])
+      next if group.any? { |member| member.metadata['series_overview'] == true }
+
+      variant = cv_publication_variant(group, candidate, language)
+      next if variant.nil?
+
+      used_groups << key
+      entries << { kind: :article, article: variant }
+    end
+
+    entries
+  end
+
   # Removes previously generated article listings so removed tags, skills, or
   # articles do not leave stale pages or fragments behind.
   def clean_generated_lists(articles_dir)
@@ -1147,6 +1250,10 @@ class ProfileArtifactValidator
       validate_date(artifact, 'published', required: false)
       validate_boolean(artifact, 'reviewed')
       validate_boolean(artifact, 'generated')
+      validate_boolean(artifact, 'series_overview')
+      if artifact.metadata.key?('series_overview') && artifact.metadata['type'] != 'Article'
+        errors << "#{relative(artifact.path)} 'series_overview' is only allowed for Articles"
+      end
       validate_string_array(artifact, 'audience')
       validate_string_array(artifact, 'channels', allowed: CHANNELS)
       validate_tags(artifact)
@@ -1851,6 +1958,214 @@ class ProfileArtifactValidator
     end
   end
 
+  # Languages that have a CV; each gets its own publications fragment.
+  def cv_languages(artifacts)
+    languages = artifacts.select { |artifact| artifact.metadata['type'] == 'CV' }
+                         .map { |artifact| artifact_language(artifact) }.uniq
+    languages.sort_by { |language| [language == DEFAULT_LANGUAGE ? 0 : 1, language] }
+  end
+
+  # The curated items, or none when the selection file is absent or unreadable.
+  # Validation reports what is wrong with the file; generation only skips what
+  # it cannot use.
+  def cv_publication_selection
+    path = profile_dir.join(CV_PUBLICATIONS_FILE)
+    return [] unless path.file?
+
+    data = YAML.safe_load(path.read(encoding: 'UTF-8'), permitted_classes: [Date], aliases: false)
+    selected = data.is_a?(Hash) ? data['selected'] : nil
+    return [] unless selected.is_a?(Array)
+
+    selected.filter_map { |item| stringify(item) }
+            .select { |item| (item.keys & CV_PUBLICATION_KEYS).length == 1 }
+  rescue Psych::SyntaxError
+    []
+  end
+
+  # The variant of a translation group the CV shows: the published one in the
+  # CV language, otherwise the referenced article, otherwise the published
+  # original, otherwise the first published variant by id. Nil when no variant
+  # is published.
+  def cv_publication_variant(group, referenced, language)
+    published = group.select { |member| PUBLIC_STATUSES.include?(member.metadata['status']) }
+    return nil if published.empty?
+
+    published.find { |member| artifact_language(member) == language } ||
+      (published.include?(referenced) ? referenced : nil) ||
+      published.find { |member| blank?(member.metadata['translation_of']) } ||
+      published.min_by { |member| member.metadata['id'].to_s }
+  end
+
+  def render_cv_publications(entries, language)
+    lines = ['// Generated from cv/publications.yaml and the article metadata (issue #154). Do not edit manually.']
+    return "#{lines.join("\n")}\n" if entries.empty?
+
+    lines.concat([
+      'ifeval::["{backend}" == "pdf"]',
+      ":cv-publications-base: #{CV_PUBLICATIONS_SITE_URL}",
+      'endif::[]',
+      'ifeval::["{backend}" != "pdf"]',
+      ':cv-publications-base: {basedir}',
+      'endif::[]',
+      '',
+      '[.new-section]',
+      '== {ui_cv_publications}',
+      ''
+    ])
+    entries.each do |entry|
+      lines.concat(render_cv_publication_entry(entry, language))
+    end
+    lines << ''
+    lines.join("\n")
+  end
+
+  def render_cv_publication_entry(entry, language)
+    if entry[:kind] == :article
+      article = entry[:article]
+      href = "{cv-publications-base}/#{cv_article_output_path(article)}"
+      details = [CV_PUBLICATIONS_SITE_NAME, cv_published_date(article) && format_date(cv_published_date(article))]
+      entry_language = artifact_language(article)
+      title = article.metadata['title'].to_s
+    else
+      href = entry[:url]
+      details = [[entry[:medium], entry[:issue]].reject { |part| blank?(part) }.join(' ')]
+      entry_language = entry[:language]
+      title = entry[:title]
+    end
+    details << entry_language.to_s.upcase if !blank?(entry_language) && entry_language != language
+    details = details.reject { |part| blank?(part) }
+
+    ["* link:#{href}[#{asciidoc_link_text(title)}^] +", "#{details.join(', ')}"]
+  end
+
+  # The article's documented publication date, or nil. Unlike
+  # publication_date, the CV never falls back to 'created': issue #154 makes
+  # the publication date the measure, and a CV must not state a date nobody
+  # recorded.
+  def cv_published_date(article)
+    parse_iso_date(article.metadata['published'])
+  end
+
+  # Output path of an article relative to the site root. Falls back to the path
+  # below the profile root for trees that do not follow the site layout.
+  def cv_article_output_path(article)
+    path = article_source_path(article)
+    source_output_path(path) || path.relative_path_from(profile_dir).sub_ext('.html').to_s
+  end
+
+  # Link text inside an AsciiDoc macro ends at the first unescaped ']'.
+  def asciidoc_link_text(text)
+    text.gsub(']', '\\]')
+  end
+
+  def parse_iso_date(value)
+    return value if value.is_a?(Date)
+    return nil if blank?(value)
+
+    Date.iso8601(value.to_s)
+  rescue Date::Error
+    nil
+  end
+
+  def validate_cv_publications(artifacts)
+    path = profile_dir.join(CV_PUBLICATIONS_FILE)
+    return unless path.file?
+
+    label = relative(path)
+    begin
+      data = YAML.safe_load(path.read(encoding: 'UTF-8'), permitted_classes: [Date], aliases: false)
+    rescue Psych::SyntaxError => e
+      errors << "#{label} has invalid YAML: #{e.message.lines.first.strip}"
+      return
+    end
+
+    unless data.is_a?(Hash) && (data['selected'].nil? || data['selected'].is_a?(Array))
+      errors << "#{label} must be a mapping with a 'selected' list"
+      return
+    end
+    unknown = data.keys.map(&:to_s) - %w[selected]
+    errors << "#{label} has unknown key(s): #{unknown.sort.join(', ')}" unless unknown.empty?
+
+    by_id = index_by_id(artifacts)
+    seen = {}
+    Array(data['selected']).each_with_index do |raw, index|
+      item = stringify(raw)
+      where = "#{label} entry #{index + 1}"
+      if item.nil? || (item.keys & CV_PUBLICATION_KEYS).length != 1 || !(item.keys - CV_PUBLICATION_KEYS).empty?
+        errors << "#{where} must have exactly one of 'article' (an article ID) or 'external' (a contribution elsewhere)"
+        next
+      end
+
+      if item.key?('article')
+        validate_cv_selected_article(item['article'], where, by_id, seen)
+      else
+        validate_cv_external(item['external'], where, seen)
+      end
+    end
+  end
+
+  def validate_cv_selected_article(id, where, by_id, seen)
+    unless id.is_a?(String) && id.match?(ARTIFACT_ID_PATTERN)
+      errors << "#{where} 'article' must be an artifact ID"
+      return
+    end
+
+    article = by_id[id]
+    if article.nil?
+      errors << "#{where} references unknown artifact '#{id}'"
+      return
+    end
+    unless article.metadata['type'] == 'Article'
+      errors << "#{where} must reference an Article, but '#{id}' is a #{article.metadata['type']}"
+      return
+    end
+
+    key = "article:#{translation_group_key(article)}"
+    warnings << "#{where} selects '#{id}', which is already selected; it is shown once" if seen.key?(key)
+    seen[key] = true
+
+    status = article.metadata['status']
+    return if PUBLIC_STATUSES.include?(status)
+
+    warnings << "#{where} selects '#{id}', which is #{status}; the CV shows it once it is published"
+  end
+
+  def validate_cv_external(external, where, seen)
+    unless external.is_a?(Hash)
+      errors << "#{where} 'external' must be a mapping with title, medium and url"
+      return
+    end
+
+    external = stringify(external)
+    unknown = external.keys - CV_EXTERNAL_KEYS
+    errors << "#{where} 'external' has unknown key(s): #{unknown.sort.join(', ')}" unless unknown.empty?
+    %w[title medium url].each do |field|
+      value = external[field]
+      errors << "#{where} 'external' is missing '#{field}'" unless value.is_a?(String) && !value.strip.empty?
+    end
+    if external['url'].is_a?(String) && !external['url'].match?(%r{\Ahttps?://\S+\z})
+      errors << "#{where} 'external' url must be an absolute http(s) URL"
+    end
+    if external.key?('issue') && !(external['issue'].is_a?(String) && !external['issue'].strip.empty?)
+      errors << "#{where} 'external' issue must be a non-empty string"
+    end
+    if external.key?('language') && !LANGUAGES.include?(external['language'])
+      errors << "#{where} 'external' language must be one of #{LANGUAGES.join(', ')}"
+    end
+
+    if external.key?('published')
+      errors << "#{where} 'external' published must be an ISO date (YYYY-MM-DD)" if parse_iso_date(external['published']).nil?
+    else
+      warnings << "#{where} '#{external['title']}' has no 'published' date; the CV shows it once it is officially published"
+    end
+
+    url = external['url'].to_s.strip
+    return if url.empty?
+
+    warnings << "#{where} repeats the URL #{url}; it is shown once" if seen.key?("url:#{url}")
+    seen["url:#{url}"] = true
+  end
+
   def public_articles(artifacts)
     artifacts.select do |artifact|
       artifact.metadata['type'] == 'Article' && PUBLIC_STATUSES.include?(artifact.metadata['status'])
@@ -2532,6 +2847,8 @@ if $PROGRAM_NAME == __FILE__
     puts "Generated language alternates: #{alternates_path.relative_path_from(root)}"
     registry_paths = validator.generate_link_registries(artifacts)
     puts "Generated #{registry_paths.length} link registry file(s)."
+    publication_paths = validator.generate_cv_publications(artifacts)
+    puts "Generated #{publication_paths.length} CV publication list(s)."
     validator.report_translation_states(artifacts)
     validator.report_warnings(since: warnings_before_generate)
   end

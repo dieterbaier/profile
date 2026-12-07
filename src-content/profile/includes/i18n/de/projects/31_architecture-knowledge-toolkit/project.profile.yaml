@@ -1,0 +1,21 @@
+id: PROJECT-029-31-architecture-knowledge-toolkit
+type: Project
+title: "Architecture Knowledge Toolkit"
+status: published
+owner: "Dieter Baier"
+created: '2026-12-07'
+reviewed: false
+generated: false
+language: de
+audience:
+  - employers
+  - clients
+channels:
+  - cv
+  - website
+summary: "Project profile source for the Architecture Knowledge Toolkit, part of the docs-as-code-toolkit organisation, showing AI-assisted architecture work."
+source: src-content/profile/includes/i18n/de/projects/31_architecture-knowledge-toolkit/master.adoc
+tags:
+  - project
+relations: []
+metadata_version: '1.0'

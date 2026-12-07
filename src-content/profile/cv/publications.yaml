@@ -1,0 +1,22 @@
+# Kuratierte Auswahl für den CV-Abschnitt „Ausgewählte Veröffentlichungen“
+# (issue #154). Der Build erzeugt daraus mit den Artikelmetadaten je CV-Sprache
+# includes/generated/cv/publications-<lang>.adoc.
+#
+# - Die Einträge erscheinen in dieser Reihenfolge, danach füllt der Build bis zu
+#   insgesamt fünf Einträgen mit veröffentlichten Website-Artikeln auf, die
+#   neuesten zuerst. Serienübersichten (series_overview: true) überspringt er
+#   dabei.
+# - article: die ID eines eigenen Artikels. Er erscheint erst, wenn er
+#   veröffentlicht ist (status: published); Übersetzungen teilen sich einen
+#   Platz, gezeigt wird die Fassung in der CV-Sprache.
+# - external: ein Fachbeitrag in einem anderen Medium. Er erscheint erst, wenn
+#   'published' gesetzt und erreicht ist. Das Datum erst eintragen, wenn der
+#   Beitrag offiziell erschienen ist.
+selected:
+  - external:
+      title: "Wenn die Spec nicht reicht: Architecture-aware Spec-Driven Development mit AI"
+      medium: IT-SPEKTRUM
+      issue: "1/2027"
+      url: https://www.sigs.de/artikel/wenn-die-spec-nicht-reicht-architecture-aware-spec-driven-development-mit-ai/
+      language: de
+  - article: ART-006-ai-harness

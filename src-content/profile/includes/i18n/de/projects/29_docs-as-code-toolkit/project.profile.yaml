@@ -13,7 +13,7 @@ audience:
 channels:
   - cv
   - website
-summary: "Project profile source for docs-as-code-toolkit."
+summary: "Project profile source for the docs-as-code-toolkit GitHub organisation."
 source: src-content/profile/includes/i18n/de/projects/29_docs-as-code-toolkit/master.adoc
 tags:
   - project
