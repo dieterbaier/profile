@@ -1,4 +1,4 @@
-:revdate: 07/2026
-:revnumber: v2.0
+:revdate: 12/2026
+:revnumber: v3.0
 :revremark: Softwarearchitekt und IT-Consultant mit Schwerpunkt auf Clean- und Event-Driven Architecture, Domain-Driven Design und nachhaltiger Architekturdokumentation.
 :home_revremark: Software Architekt | Integration, Architektur & Dokumentation
