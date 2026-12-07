@@ -33,6 +33,15 @@ Optional:
 - `series_overview: true` on an article that introduces a series rather than
   contributing a topic of its own. Selections that fill places automatically,
   such as the CV's selected publications, skip it.
+- `ai_assistance` on an article whose writing AI took part in: one line in the
+  article's own language that says how, for example "Mit KI ausformuliert und
+  überarbeitet" or "KI-gestütztes Lektorat". It is rendered as a badge below the
+  author line, linked to the section `#ai-writing` on the legal page of the same
+  language. It states this article's actual AI involvement, so each article and
+  each translation carries its own; do not copy it from another article without
+  checking it holds there, and leave it absent rather than guess. No value, no
+  badge. It lives in the sidecar, not in the article, so setting it leaves a
+  translation's `translation_source_digest` valid.
 - The curated CV selection `src-content/profile/cv/publications.yaml` for the
   section "Ausgewählte Veröffentlichungen": own articles by ID, external
   contributions with `title`, `medium`, optional `issue`, `url`, optional

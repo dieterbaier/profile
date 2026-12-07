@@ -114,3 +114,9 @@ Die Bereitstellung Ihrer Daten ist weder gesetzlich noch vertraglich vorgeschrie
 == Haftungsausschluss
 
 Die Inhalte dieser Website wurden mit größter Sorgfalt erstellt. Für die Richtigkeit, Vollständigkeit und Aktualität der Inhalte kann jedoch keine Gewähr übernommen werden.
+
+
+[#ai-writing]
+== Wie ich KI beim Schreiben einsetze
+
+Ich setze KI beim Schreiben je nach Beitrag unterschiedlich ein. Der Hinweis am Artikel beschreibt, wobei sie mitgearbeitet hat. Ich entscheide, welche Vorschläge ich übernehme, prüfe die veröffentlichte Fassung und trage die redaktionelle Verantwortung.

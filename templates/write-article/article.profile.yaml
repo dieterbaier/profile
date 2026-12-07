@@ -22,5 +22,8 @@ tags:
 # Optional article-series navigation. Reference existing Article IDs.
 # previous: ART-000-preceding-article
 # next: ART-000-following-article
+# Optional: how AI took part in writing this article, in its own language.
+# Shown as a badge below the author line; leave out when it did not.
+# ai_assistance: "KI-gestütztes Lektorat"
 relations: []
 metadata_version: '1.1'
