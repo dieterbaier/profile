@@ -1,0 +1,13 @@
+:project-timeframe: Seit 07/2026
+:project-title: https://github.com/dieterbaier/budget[budget^]
+:project-role: Architekt & Entwickler, AI-gestützt
+:project-context: Private Budget-Anwendung für einen Nutzer, die eine Notion-Lösung ablöst. Das Projekt hat ein zweites Ziel: das Architecture Knowledge Toolkit an echter Arbeit zu validieren. Bei Konflikten hat das Produkt Vorrang
+:cv_technologies: Spring Boot, React, Architecture Knowledge Toolkit, AI-Agenten
+:project-technologies: Java 21, Spring Boot, Gradle, React, TypeScript, PWA, Vite, Architecture Knowledge Toolkit, AI-Agenten, arc42, ADRs, Qualitätsszenarien
+:contribution_1: Architekturdokumentation nach arc42 mit ADRs, Qualitätsszenarien und Risiken als Arbeitsgrundlage der AI-Agenten
+:contribution_2: Fachliche Domäne im Backend (Spring Boot), installierbare React-PWA als einziger Client für Desktop und Mobil
+:result_1: Lücken im Toolkit bisher gefunden und upstream gemeldet, darunter ein fehlendes Generator-Verhalten, blinde Prüfungen und eine fehlende Verhältnismäßigkeitsregel für Artefakte
+:project-contribution-file: 32_budget/contribution.adoc
+:project-result-file: 32_budget/result.adoc
+
+include::../project.adoc[]

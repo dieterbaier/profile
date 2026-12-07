@@ -1,0 +1,21 @@
+id: PROJECT-030-32-budget
+type: Project
+title: "budget"
+status: published
+owner: "Dieter Baier"
+created: '2026-12-07'
+reviewed: false
+generated: false
+language: de
+audience:
+  - employers
+  - clients
+channels:
+  - cv
+  - website
+summary: "Project profile source for budget, a single-user budgeting application that validates the Architecture Knowledge Toolkit through real work."
+source: src-content/profile/includes/i18n/de/projects/32_budget/master.adoc
+tags:
+  - project
+relations: []
+metadata_version: '1.0'

@@ -1,13 +1,13 @@
-:project-timeframe: laufend
-:project-title: https://github.com/docs-as-code-toolkit[^]
-:project-context: Aufbau und Pflege eines Open-Source-Projektes
-:cv_technologies: asciidoctor, github Actions, docker, asciidoc custom style
-:project-technologies: {cv_technologies}
-:contribution_1: Bereitstellen eines docs-as-code Werkzeugkasten als Open-Source-Projekt
-:result_1: docs-as-code-toolbox - ein Docker-Image mit den notwendigen Tools
-:result_2: Custom styles für asciidoc-Dokumentationen
-:result_3: Generatoren zum Erstellen von variablen Übersichten, um eine Art 'Living doc' mit asciidoc erstellen zu können
-:result_4: ...
+:project-timeframe: Seit 04/2026
+:project-title: https://github.com/docs-as-code-toolkit[docs-as-code-toolkit^]
+:project-role: Gründer & Maintainer
+:project-context: Von mir gegründete GitHub-Organisation für versionierte, reproduzierbare und automatisierte Dokumentation. Sie bündelt mehrere Open-Source-Projekte, darunter das Architecture Knowledge Toolkit und die docs-toolbox
+:cv_technologies: AsciiDoc, Docker, GitHub Actions
+:project-technologies: {cv_technologies}, asciidoc custom style
+:contribution_1: Aufbau und Pflege eines docs-as-code Werkzeugkastens als Open-Source-Projekt
+:result_1: docs-toolbox: ein Docker-Image mit den notwendigen Werkzeugen
+:result_2: Custom Styles für AsciiDoc-Dokumentationen
+:result_3: Generatoren zum Erstellen von variablen Übersichten, um eine Art 'Living Doc' mit AsciiDoc erstellen zu können
 :project-contribution-file: 29_docs-as-code-toolkit/contribution.adoc
 :project-result-file: 29_docs-as-code-toolkit/result.adoc
 
