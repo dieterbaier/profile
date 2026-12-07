@@ -1051,6 +1051,11 @@ tasks.register('stageSitePreviewSource', Sync) {
     }
 
     inputs.files('scripts/validate-profile-metamodel.rb', 'metamodel/profile-artifact.schema.yaml')
+    // The staged CV selects external publications by the day the build runs,
+    // as generateProfileArtifacts does for the public tree, so the day is an
+    // input here too. Without it a publication that became official since the
+    // last run would stay missing from the preview CV while the public CV shows it.
+    inputs.property('buildDate', java.time.LocalDate.now().toString())
 
     doLast {
         execOperations.exec {
