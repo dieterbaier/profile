@@ -32,7 +32,30 @@ class RobotsNoindexInjector
     Pathname.glob(site_dir.join('**/*.html')).sort.select { |path| inject_file(path) }
   end
 
+  # Asks the rendered target rather than trusting the step that marked it: every
+  # HTML file carries the robots tag and no canonical link. A page written into
+  # the target after the marking ran, or by a task that bypassed it, is
+  # reported here and nowhere else. Returns "path: reason" lines, relative to
+  # the target, and nothing when the target holds.
+  def violations
+    Pathname.glob(site_dir.join('**/*.html')).sort.flat_map do |path|
+      content = path.read(encoding: 'UTF-8')
+      relative = path.relative_path_from(site_dir).to_s
+      found = []
+      # A file without a head has no place for the tag, so it cannot say what
+      # a page of this target has to say.
+      found << "#{relative}: no head, so no robots tag" unless content.include?('</head>')
+      found << "#{relative}: no robots noindex tag" if content.include?('</head>') && !noindex?(content)
+      found << "#{relative}: carries a canonical link" if content.match?(CANONICAL_PATTERN)
+      found
+    end
+  end
+
   private
+
+  def noindex?(content)
+    content.scan(ROBOTS_PATTERN).any? { |tag| tag.match?(/\bcontent\s*=\s*["'][^"']*\bnoindex\b/i) }
+  end
 
   def inject_file(html_path)
     content = html_path.read(encoding: 'UTF-8')
@@ -162,7 +185,24 @@ if $PROGRAM_NAME == __FILE__
     parser.on('--required') { options[:required] = true }
     parser.on('--alternates PATH') { |value| options[:alternates] = value }
     parser.on('--noindex') { options[:noindex] = true }
+    parser.on('--verify-noindex') { options[:verify_noindex] = true }
   end.parse!
+
+  # Checks a target that was marked as not indexed, without changing it.
+  if options[:verify_noindex]
+    abort '--site-dir is required' unless options[:site_dir]
+    abort "site directory does not exist: #{options[:site_dir]}" unless File.directory?(options[:site_dir])
+
+    found = RobotsNoindexInjector.new(site_dir: options[:site_dir]).violations
+    if found.empty?
+      puts "Every page in #{options[:site_dir]} carries a robots noindex tag and no canonical link."
+      exit 0
+    end
+
+    warn "#{found.length} finding(s) in #{options[:site_dir]}, a target that must not be indexed:"
+    found.each { |line| warn "  - #{line}" }
+    exit 1
+  end
 
   # A target is either the canonical home of its content or one that must not be
   # indexed. Asking for both is a contradiction the build should not resolve
