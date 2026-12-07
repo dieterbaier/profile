@@ -15,6 +15,9 @@ include::clear_attributes.adoc[]
 include::31_architecture-knowledge-toolkit/master.adoc[]
 
 include::clear_attributes.adoc[]
+include::30_letterwright/master.adoc[]
+
+include::clear_attributes.adoc[]
 include::25_camunda_digitalisierung/master.adoc[]
 
 include::clear_attributes.adoc[]
@@ -28,6 +31,3 @@ include::22_entsendeverfahren_verwaltung/master.adoc[]
 
 include::clear_attributes.adoc[]
 include::14_sepa_plattform_migration/master.adoc[]
-
-include::clear_attributes.adoc[]
-include::30_letterwright/master.adoc[]
