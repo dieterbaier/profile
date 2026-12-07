@@ -4,12 +4,13 @@ Ein Artikel soll entstehen, reviewt und veröffentlicht werden können, ohne das
 ein Entwurf allein dadurch öffentlich wird, dass er im Repository liegt.
 
 *Status:* in flight. Die AI-Serie liegt seit PR #149 als `preview` auf `main`.
-Ihre Veröffentlichung auf Deutsch und Englisch steht als Draft-PR #150 bereit
-und wartet auf die offizielle Veröffentlichung des IT-Spektrum-Artikels, auf
-den Teil 2 verweist. Mit dem Merge erscheinen Teil 1 und Teil 2 auch im CV unter
-den ausgewählten Veröffentlichungen (#154); die Serienübersicht nicht. Vom öffentlichen Preview-Pfad sind #88 (Hinweis am
-Artikelanfang, PR #151) und #95 (CI-Absicherung, PR #152) fertig. Nächstes
-Arbeitsthema ist #78, danach #79.
+Ihre Veröffentlichung auf Deutsch und Englisch steht als Draft-PR #150 bereit.
+Der Verlag hat die Veröffentlichung inzwischen offiziell freigegeben; die
+nächste Session publiziert die Serie. Mit dem Merge erscheinen Teil 1 und
+Teil 2 auch im CV unter den ausgewählten Veröffentlichungen (#154); die
+Serienübersicht nicht. Vom öffentlichen Preview-Pfad sind #88 (PR #151), #95
+(PR #152) und #78 (`buildSitePreview`, PR #158) fertig. Danach kommt #153, dann
+#79.
 
 == The plan
 
@@ -31,7 +32,7 @@ privates Repository; der private Pfad brauchte #83, das jetzt steht.
 
 [options="checklist"]
 * [x] Hinweis am Artikelanfang für nicht veröffentlichte Artikel — #88, PR #151
-* [ ] `build/site-preview` mit `noindex`, ohne Canonical — #78
+* [x] `build/site-preview` mit `noindex`, ohne Canonical — #78, PR #158
 * [ ] Deployment `preview.dieterbaier.eu`, ohne Zugangsschranke — #79
 
 Privater Pfad:
@@ -43,7 +44,7 @@ Privater Pfad:
 * [x] Promotion in der README beschrieben — PR #146
 * [x] Befunde nennen die Zeile der privaten Quelle — #147, PR #148
 * [x] Erste echte Promotion: die AI-Artikelserie (ART-004 bis ART-006) — PR #149
-* [ ] AI-Serie auf `published` setzen — Draft-PR #150, wartet auf IT Spektrum
+* [ ] AI-Serie auf `published` setzen — Draft-PR #150, Verlagsfreigabe liegt vor
 * [ ] Deployment `private.dieterbaier.eu`, mit Basic Auth — #87
 
 Absicherung:
@@ -96,18 +97,37 @@ Letzte Änderungen während `preview` werden hier gemacht, nicht in
 `profile-private`; ein Kommentarblock ist dann öffentlich. So steht es seit
 `7123d58` im Abschnitt „After promotion“ des Vertrags und in `AGENTS.md`.
 
-PR #150 (Draft) veröffentlicht die Serie. Vor dem Merge, in dieser Reihenfolge:
+PR #150 (Draft) veröffentlicht die Serie. Gegenlesen, Convergence Check und
+die Verlagsfreigabe liegen vor. Der Branch trägt außerdem den Hinweis zur
+KI-Mitarbeit: das Sidecar-Feld `ai_assistance`, als Plakette unter der
+Autorenzeile, verlinkt auf `legal.html#ai-writing` bzw. `en/legal.html#ai-writing`,
+geprüft von `verifySiteAiAssistanceBadges`. Die Übersetzungsdigests der drei
+englischen Fassungen sind auf dem aktuellen deutschen Stand (`3e6dab3`). Offen
+vor dem Merge:
 
-. Gegenlesen beider Sprachen und ein Convergence Check.
-. Die offizielle Veröffentlichung des IT-Spektrum-Artikels abwarten. Online
-  auffindbar ist er schon, eine Mitteilung des Verlags fehlt.
+. `promote_AI_articles` auf `main` rebasen; er liegt hinter `main`.
 . `published` in allen sechs Sidecars der Serie auf das Datum des Merges
   setzen, deutsch und englisch. Die Sidecars gehen nicht in den
   Übersetzungsdigest ein.
-. `gh pr ready 150`, dann per Rebase integrieren.
+. `ruby scripts/validate-profile-metamodel.rb --generate` darf für die Serie
+  keine veraltete Übersetzung melden.
+. `gh pr ready 150`, dann per Rebase oder Squash integrieren.
 
-Der öffentliche Preview-Pfad geht mit #78 weiter. Ob #78 ein eigener
-Gradle-Task wird oder `buildSite` mit Statusmenge, ist offen.
+`./gradlew buildSitePreview` rendert `build/site-preview`: die öffentliche
+Seite samt CV plus alle `preview`-Artikel, `noindex` auf jeder HTML-Seite, kein
+Canonical. Der Task arbeitet auf einer Kopie der Quellen unter
+`build/preview-source`, auf der die Generatoren mit `--target preview` laufen;
+der öffentliche Baum wird nur gelesen und `build/site` bleibt byte-identisch.
+Weil der Renderer damit wieder aus einem erst im Build entstehenden Verzeichnis
+liest (die Anordnung, die #72 entfernt hatte), prüft
+`verifyPreviewTargetHasOnlyAllowedArticles` auch Vollständigkeit. Serienlinks
+zeigen nur auf Artikel, die das jeweilige Target rendert.
+
+Was #79 beim Deployment mitnehmen muss: PDFs im Preview tragen kein `noindex`
+(braucht `X-Robots-Tag` per `.htaccess`); die Deployment-Sicht
+`doc-07000-deployment-view.adoc` nennt für das Preview noch Basic Auth, was seit
+ADR-011 nicht mehr gilt; die Kommentar-Allowlist kennt nur `published`, ein
+Kommentar zu einem Preview-Artikel würde abgelehnt.
 
 Seit #95 prüft CI jeden Workflow (`./gradlew verifyDeploySources`, in
 `pr-check` und als erster Task von `build-docs`): Jedes Ziel auf dem Webspace
@@ -193,8 +213,6 @@ der ist für dieses Target der öffentliche.
 
 * Ob `reviewed` als Status bleibt. Seit #77 wählt er in keine Richtung mehr
   etwas aus.
-* Ob `build/site-preview` ein eigener Gradle-Task wird oder `buildSite` mit einer
-  Statusmenge als Parameter. #78 entscheidet und begründet es dort.
 * Ob die Generatoren je gegen den privaten Baum laufen sollen. Steht als Thread
   in `diary/open-threads.adoc`, weil die Antwort das Target überlebt.
 
@@ -208,6 +226,7 @@ ruby scripts/validate-profile-metamodel.rb
 ./gradlew validateProfileMetamodel validateArchitectureMetamodel
 ./gradlew testAll
 ./gradlew buildSite
+./gradlew buildSitePreview
 ./gradlew buildSitePrivate      # braucht den Geschwister-Checkout
 ./build.sh buildSitePrivate
 ruby scripts/verify-rendered-asset-references.rb --target-dir build/site --label build/site

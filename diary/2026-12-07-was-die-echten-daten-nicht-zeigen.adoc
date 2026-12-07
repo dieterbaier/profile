@@ -61,3 +61,72 @@ Im CV stand das Toolkit bisher nur als Technologie, die Organisation
 docs-as-code-toolkit als Projekt. Jetzt ist es umgekehrt: Das Architecture
 Knowledge Toolkit ist das erste relevante Projekt, die Organisation steht mit
 budget in der chronologischen Liste. Die Version ist auf 3.0 gestiegen.
+
+=== Ein Digest, der zu keiner Fassung passte
+
+Am Vormittag meldete der Validator alle drei englischen Fassungen der KI-Serie
+als veraltet. Nachgerechnet passt keiner der drei gespeicherten Digests zu
+irgendeiner committeten Fassung der deutschen Quelle, schon nicht in
+`9a12ff6`, dem Commit, der die englische Fassung anlegte. Für `ai-harness`
+steht seit `00b3462` `a5b3a565…` im Sidecar, die Quelle ergibt `9ff3bf95…`.
+Die Nachprüfung auf PR #150 hatte für genau diese Datei Übereinstimmung
+festgestellt.
+
+Plausibel war das, weil die Abweichung nur als Warnung des Generators erscheint
+und als Satz am Anfang einer englischen Seite, die bis zum Merge niemand
+öffentlich sieht. Die Nachprüfung stand als Kommentar im PR und klang
+abschließend. Neu aufgenommen mit `--accept-translation` in `3e6dab3`, nachdem
+ich die englischen Texte für aktuell erklärt hatte.
+
+Dieselbe Prüfung fand `doc-as-code`. Dort ist der Grund ein anderer: Der Digest
+umfasst die ganze Datei, und seit dem eigenen Asset-Verzeichnis (`dfb205f`,
+15. August) und dem Include für den Statushinweis (`6fa15b2`) hatte sich die
+deutsche Quelle geändert, nur nicht im Inhalt. Eine technische Änderung an der
+Quelle erklärt jede Übersetzung für veraltet. Korrigiert direkt auf `main`
+(`fc73b97`).
+
+=== Der Pfad in der Frage war nicht der Pfad im Browser
+
+Den Build von `issue_156` habe ich im Worktree gemacht, und unter dem
+Worktree-Pfad zeigte mein Browser letterwright weiter an letzter Stelle. Die
+Datei unter diesem Pfad hatte die neue Reihenfolge; der Assistent prüfte sie
+im HTML, im PDF-Text und per Headless-Screenshot. Die alte Reihenfolge stand in
+`build/site/cv.html` im Hauptcheckout, gebaut um 09:14 auf
+`promote_AI_articles`. Direkt geöffnet zeigte der Browser die richtige Seite.
+
+Welche Adresse der Tab vorher hatte, habe ich nicht festgehalten. Plausibel war
+die Verwechslung, weil ein Pfad, den man nennt, und die Adresse im Tab zwei
+verschiedene Dinge sind, sobald eine Seite nicht direkt aus dem Dateisystem
+geöffnet wird. Die Vermutung des Assistenten war der eingebaute Server der IDE,
+der nur aus dem Projekt ausliefert; ein Worktree unter `/private/tmp` gehört
+nicht dazu.
+
+=== Der Rebase meldete einen neuen Commit, der Branch blieb stehen
+
+Vor dem Push wurden alle drei Branches auf `main` rebased. Im Worktree von
+`issue_156` stand HEAD losgelöst auf `00597c6`; der Rebase schrieb `4078fd8`,
+bewegte den Branch aber nicht. Gepusht wurde `issue_156`, also der alte Commit.
+Aufgefallen ist es erst am Vergleich mit `git ls-remote`, korrigiert per
+`--force-with-lease` vor dem Öffnen von PR #157.
+
+Plausibel war es, weil `git log` nach dem Rebase den neuen Commit zeigte. Das
+log zeigte HEAD, nicht den Branch.
+
+=== Die Übergabe stand nicht im Repository
+
+Die drei Aufgaben des Tages standen nicht in `progress/` und nicht im
+Tagebuch, sondern zwei in der Mobile-Inbox von `profile-private` (`ec12238`) und
+eine als letzter Kommentar auf PR #150. Der Clock-in liest beides nicht. Die
+Sortierung der Projektliste ließ sich erst dort finden; „weiter nach vorn“
+wurde auf Rückfrage zu Platz 2.
+
+=== Ergebnis des Tages
+
+#156 (PR #157, `c84208b`) setzt letterwright an zweite Stelle der
+relevanzsortierten Projekte. #78 (PR #158, `ca075aa`) baut `build/site-preview`
+als eigenen Task auf einer Kopie der Quellen; mein Review fand zwei Lücken, das
+Build-Datum als fehlende Eingabe des Stagings und Serienlinks auf nicht
+gerenderte Artikel, beide vor dem Merge behoben. Auf `promote_AI_articles`
+kamen der Hinweis zur KI-Mitarbeit und ein Abschnitt in Legal dazu. Der Verlag
+hat die Veröffentlichung der Serie freigegeben; publiziert wird in der nächsten
+Session.

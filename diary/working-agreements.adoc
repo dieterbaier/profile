@@ -181,3 +181,8 @@ Vor dem Push hat jeder Commit mich als Autor und Committer; der Assistent steht
 nur im Trailer `Co-Authored-By`.:: Kosten: Zwei Commits aus einer Session in der
 Handy-App mussten umgeschrieben und `issue_154` per Force-Push ersetzt werden
 (7. Dezember 2026, PR #155).
+
+Nach einem Push wird der Ref auf dem Remote mit dem lokalen Ziel verglichen,
+nicht mit der Ausgabe von `git log`.:: Kosten: `issue_156` ging nach einem
+Rebase auf losgelöstem HEAD mit dem alten Commit hoch und musste per
+Force-Push ersetzt werden (7. Dezember 2026, vor PR #157).
