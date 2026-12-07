@@ -50,3 +50,4 @@
 :ui_status_notice_preview_text: You are reading an article that has not been published yet. Its text and address may change; please do not cite this version.
 :ui_status_notice_private_label: Private draft.
 :ui_status_notice_private_text: This article is not public and is meant for selected readers only. It is unfinished and may change substantially.
+:ui_reading_time: min read

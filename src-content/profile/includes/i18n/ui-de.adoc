@@ -50,3 +50,4 @@
 :ui_status_notice_preview_text: Sie lesen einen Artikel, der noch nicht veröffentlicht ist. Text und Adresse können sich ändern; bitte zitieren Sie diese Fassung nicht.
 :ui_status_notice_private_label: Privater Entwurf.
 :ui_status_notice_private_text: Dieser Artikel ist nicht öffentlich und nur für ausgewählte Leser bestimmt. Er ist unfertig und kann sich grundlegend ändern.
+:ui_reading_time: Min. Lesezeit

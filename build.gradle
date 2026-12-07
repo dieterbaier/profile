@@ -760,6 +760,23 @@ tasks.register('testProfileAiAssistance') {
     }
 }
 
+tasks.register('testProfileReadingTime') {
+    description = 'Runs the article reading time behaviour tests.'
+    group = 'verification'
+    inputs.files('scripts/validate-profile-metamodel.rb', 'test/profile_reading_time_test.rb')
+    inputs.files('features/article-reading-time.feature')
+    // The rendering scenarios copy the real header, includes and interface terms.
+    inputs.dir('src-content/profile/includes/i18n')
+    inputs.files('src-content/profile/includes/docheader.adoc', 'src-content/profile/includes/menue.adoc',
+                 'src-content/theme/doctitle.adoc')
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', '-Itest', 'test/profile_reading_time_test.rb'
+        }
+    }
+}
+
 tasks.register('testProfileListings') {
     description = 'Runs the article listing generator behaviour tests.'
     group = 'verification'
