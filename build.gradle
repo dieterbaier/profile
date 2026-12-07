@@ -572,6 +572,10 @@ tasks.register('generateProfileArtifacts') {
     // build runs, not only on the sources.
     inputs.property('buildDate', java.time.LocalDate.now().toString())
     outputs.dir('src-content/profile/generated')
+    // The CV's selected publications are written next to the other includes,
+    // not below generated/. Declared so a deleted fragment makes the task run
+    // again instead of the optional include silently dropping the section.
+    outputs.dir('src-content/profile/includes/generated/cv')
     outputs.file('build/article-comments/allowed-article-ids.json')
 
     doLast {
