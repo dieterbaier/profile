@@ -42,6 +42,12 @@ Optional:
   checking it holds there, and leave it absent rather than guess. No value, no
   badge. It lives in the sidecar, not in the article, so setting it leaves a
   translation's `translation_source_digest` valid.
+- No field for the reading time. The generator estimates it for every article
+  from the article's prose (comments, markup and verbatim blocks such as
+  listings and diagram sources do not count) at a words-per-minute rate of the
+  article's language, and the header shows it at the end of the author line.
+  Like `ai_assistance` it reaches the page through a generated include, so it
+  leaves a translation's digest valid.
 - The curated CV selection `src-content/profile/cv/publications.yaml` for the
   section "Ausgewählte Veröffentlichungen": own articles by ID, external
   contributions with `title`, `medium`, optional `issue`, `url`, optional

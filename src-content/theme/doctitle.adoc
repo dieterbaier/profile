@@ -53,6 +53,10 @@ ifdef::revdate[]
     <div class="revdate">{revdate}</div>
 endif::[]
 
+ifdef::reading_time_minutes[]
+    <div class="reading-time">{reading_time_minutes} {ui_reading_time}</div>
+endif::[]
+
     </div>
 ifdef::ai_assistance[]
     <a class="ai-assistance" href="{ai_assistance_href}">{ai_assistance}</a>

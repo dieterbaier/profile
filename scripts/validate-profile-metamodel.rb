@@ -61,6 +61,18 @@ class ProfileArtifactValidator
   AI_ASSISTANCE_ANCHOR = 'ai-writing'
   # The badge as the header template renders it (theme/doctitle.adoc).
   AI_ASSISTANCE_BADGE = %r{<a class="ai-assistance" href="([^"]*)">(.*?)</a>}m.freeze
+  # Words per minute for the reading time estimate, by page language. German
+  # words are longer on average, so the same text has fewer of them and is read
+  # at fewer words per minute; one rate for both would make a translation look
+  # longer than its original. Rounded values for attentive reading of technical
+  # prose, not a measurement.
+  READING_WORDS_PER_MINUTE = { 'de' => 200, 'en' => 230 }.freeze
+  # Delimiters of blocks whose content is not read as prose: listings, literal
+  # blocks (diagram sources), passthroughs and comment blocks.
+  READING_VERBATIM_DELIMITER = %r{\A(?:-{4,}|\.{4,}|\+{4,}|/{4,})\z}.freeze
+  # Lines that are markup rather than text: line comments, attribute entries,
+  # directives, block macros and block attribute lines.
+  READING_SKIPPED_LINE = %r{\A(?://|:[^:\s]+:|(?:include|image|video|audio|toc|ifdef|ifndef|ifeval|endif)::|\[.*\]\z)}.freeze
   # Ubiquitous tags carry no discriminating meaning across articles. They are
   # ignored when computing related-article tag overlap, and the validator warns
   # when an article relies on them. Keep meaningful topical tags (for example
@@ -1014,6 +1026,74 @@ class ProfileArtifactValidator
 
   def clean_generated_ai_assistance_includes
     Dir.glob(profile_dir.join('**', 'generated', '*-ai-assistance.adoc').to_s).each do |path|
+      File.delete(path)
+    end
+  end
+
+  # Writes one reading time include per article next to it. docheader.adoc
+  # includes it ahead of the page header, like the AI assistance include and for
+  # the same reason: the estimate reaches the page without a line in the
+  # article, so it changes with the text without touching a translation's digest.
+  #
+  # The include holds the number only. The words around it are interface terms
+  # of the page language (`ui_reading_time`), so the generator stays free of
+  # wording and the cascade decides the language.
+  def generate_reading_time_includes(artifacts)
+    articles = artifacts.select { |artifact| artifact.metadata['type'] == 'Article' }
+
+    clean_generated_reading_time_includes
+
+    articles.map do |article|
+      include_dir = article_source_path(article).dirname.join('generated')
+      FileUtils.mkdir_p(include_dir)
+      path = include_dir.join("#{article_slug(article)}-reading-time.adoc")
+      path.write(render_reading_time(article), encoding: 'UTF-8')
+      path
+    end
+  end
+
+  def render_reading_time(article)
+    source = article_source_path(article)
+    return '' unless source.file?
+
+    minutes = reading_time_minutes(source.read(encoding: 'UTF-8'), artifact_language(article))
+    [":reading_time_minutes: #{minutes}", ''].join("\n")
+  end
+
+  # Whole minutes, rounded, never below one. An estimate for the reader, not
+  # a measurement: it counts the words a reader reads as prose and divides by a
+  # rate for the page language.
+  def reading_time_minutes(text, language)
+    rate = READING_WORDS_PER_MINUTE.fetch(language, READING_WORDS_PER_MINUTE.fetch(DEFAULT_LANGUAGE))
+    [(reading_word_count(text) / rate.to_f).round, 1].max
+  end
+
+  # The words of an article's prose. Left out is what a reader does not read as
+  # text: comments, attribute entries, directives, block attribute lines and the
+  # content of verbatim blocks - listings, literal blocks, passthroughs and
+  # diagram sources. Includes are not followed; an article's generated includes
+  # carry navigation, not text. A token counts when it holds a letter or digit,
+  # so list markers and table separators do not.
+  def reading_word_count(text)
+    fence = nil
+    text.each_line.sum do |line|
+      stripped = line.strip
+      if fence
+        fence = nil if stripped == fence
+        next 0
+      end
+      if stripped.match?(READING_VERBATIM_DELIMITER)
+        fence = stripped
+        next 0
+      end
+      next 0 if stripped.match?(READING_SKIPPED_LINE)
+
+      stripped.split(/\s+/).count { |token| token.match?(/[[:alnum:]]/) }
+    end
+  end
+
+  def clean_generated_reading_time_includes
+    Dir.glob(profile_dir.join('**', 'generated', '*-reading-time.adoc').to_s).each do |path|
       File.delete(path)
     end
   end
@@ -3076,6 +3156,8 @@ if $PROGRAM_NAME == __FILE__
     puts "Generated #{notice_paths.length} status notice(s)."
     ai_assistance_paths = validator.generate_ai_assistance_includes(artifacts)
     puts "Generated #{ai_assistance_paths.length} AI assistance include(s)."
+    reading_time_paths = validator.generate_reading_time_includes(artifacts)
+    puts "Generated #{reading_time_paths.length} reading time include(s)."
     switcher_paths = validator.generate_language_switchers(artifacts)
     puts "Generated #{switcher_paths.length} language switcher(s)."
     alternates_path = validator.generate_language_alternates(

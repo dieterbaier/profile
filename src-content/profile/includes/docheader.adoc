@@ -12,6 +12,10 @@ include::./generated/i18n/links-{lang}.adoc[opts=optional]
 // After the link registry, which the badge's link is built from. Absent for
 // every page that is not an article.
 include::{docfile}/../generated/{docname}-ai-assistance.adoc[opts=optional]
+// Estimated reading time of an article, generated from its text: the number
+// only, the wording comes from the interface terms above. Absent for every
+// page that is not an article.
+include::{docfile}/../generated/{docname}-reading-time.adoc[opts=optional]
 :docinfo: shared
 :docinfodir: {includesdir}/docinfo/
 ifndef::basedir[]

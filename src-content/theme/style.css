@@ -280,6 +280,13 @@ header .details .versioninfo {
     margin: 0 8px;
 }
 
+/* The estimated reading time closes the author line, after whatever of
+   author, version and date the page shows. */
+.versioninfo > * + .reading-time::before {
+    content: "-";
+    margin: 0 8px;
+}
+
 header .details .revremark {
     font-weight: bold;
 }
