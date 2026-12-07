@@ -193,4 +193,76 @@ class SiteMetadataInjectorTest < Minitest::Test
       assert_equal 'https://example.test/', canonical_href(page)
     end
   end
+
+  # Scenarios from features/preview-site-target.feature that belong to the
+  # injector. The preview target (issue #78) must not pass for the public site,
+  # so the rendered target is asked whether every page says so, rather than
+  # trusting the step that marked it.
+
+  def verify_noindex(site)
+    Open3.capture3('ruby', SCRIPT.to_s, '--site-dir', site.to_s, '--verify-noindex')
+  end
+
+  def test_a_marked_preview_target_passes_the_indexing_check
+    # Given: a rendered target whose pages were marked as not indexed
+    with_site(%w[index.html articles/ai/example.html cv.html]) do |site|
+      RobotsNoindexInjector.new(site_dir: site).inject
+
+      # When: the target is checked for indexing metadata
+      found = RobotsNoindexInjector.new(site_dir: site).violations
+      _stdout, _stderr, status = verify_noindex(site)
+
+      # Then: nothing is reported and the check succeeds
+      assert_empty found
+      assert status.success?
+    end
+  end
+
+  def test_a_page_without_the_robots_tag_is_reported
+    # Given: a rendered target in which one page was written after the marking
+    with_site(%w[index.html]) do |site|
+      RobotsNoindexInjector.new(site_dir: site).inject
+      late = site.join('articles/late.html')
+      late.dirname.mkpath
+      late.write("<!DOCTYPE html>\n<html><head><title>Late</title></head><body></body></html>\n")
+
+      # When: the target is checked for indexing metadata
+      found = RobotsNoindexInjector.new(site_dir: site).violations
+      _stdout, stderr, status = verify_noindex(site)
+
+      # Then: that page is reported as lacking the robots noindex tag and the check fails
+      assert_equal ['articles/late.html: no robots noindex tag'], found
+      refute status.success?
+      assert_includes stderr, 'articles/late.html: no robots noindex tag'
+    end
+  end
+
+  def test_a_page_carrying_a_canonical_link_is_reported
+    # Given: a marked target in which one page carries a canonical link again
+    with_site(%w[index.html legal.html]) do |site|
+      RobotsNoindexInjector.new(site_dir: site).inject
+      page = site.join('legal.html')
+      page.write(page.read.sub('</head>', %(<link rel="canonical" href="https://example.test/legal.html">\n</head>)))
+
+      # When: the target is checked for indexing metadata
+      found = RobotsNoindexInjector.new(site_dir: site).violations
+
+      # Then: that page is reported as carrying a canonical link
+      assert_equal ['legal.html: carries a canonical link'], found
+    end
+  end
+
+  def test_a_page_without_a_head_is_reported
+    # Given: a rendered target holding an HTML file without a head
+    with_site(%w[index.html]) do |site|
+      RobotsNoindexInjector.new(site_dir: site).inject
+      site.join('fragment.html').write("<div>no head</div>\n")
+
+      # When: the target is checked for indexing metadata
+      found = RobotsNoindexInjector.new(site_dir: site).violations
+
+      # Then: that file is reported, because it has no place for the robots tag
+      assert_equal ['fragment.html: no head, so no robots tag'], found
+    end
+  end
 end

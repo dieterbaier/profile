@@ -256,8 +256,10 @@ tasks.register('verifyDeploySources') {
 }
 
 // The tasks that render article sources into a publishable target. Named once
-// so the validation contract below and its test refer to the same list.
-def publicRenderTasks = ['buildSite']
+// so the validation contract below and its test refer to the same list. The
+// preview target is publishable too: it is deployed without authentication
+// (ADR-011), so its selection rests on validated metadata as much as this one.
+def publicRenderTasks = ['buildSite', 'buildSitePreview']
 
 // The list holds repository-relative paths; a source spec matches relative to
 // its own source directory, so the directory prefix comes off again.
@@ -964,6 +966,197 @@ tasks.named('buildSite') {
 }
 
 // ---------------------------------------------------------------------------
+// Preview target — ADR-011, issue #78
+// ---------------------------------------------------------------------------
+// The public site plus the articles promoted for review, rendered from this
+// repository alone, not indexable and claiming no canonical URL.
+//
+// A separate set of tasks rather than buildSite with a status set as a
+// parameter. The status set alone is not what makes the two differ: the
+// listings, the related-article suggestions, and the link registries are
+// generated into the source tree the site build reads, so a preview run in the
+// same tree would rewrite what the public build renders. Two targets that read
+// one generated tree are ordered against each other, and the order is what
+// would decide whether build/site contains a preview article in a listing.
+//
+// So the preview target gets a source tree of its own. The public sources are
+// staged below the build directory, the generators run there with the preview
+// status set, and the target is rendered from that copy. The public tree is
+// only read, which is what keeps build/site byte-identical whether or not the
+// preview target is built in the same run, and buildSite keeps no mode switch.
+//
+// The cost is that the renderer reads a tree that does not exist before the
+// build runs, which is the arrangement issue #72 removed for the listing pages:
+// a task that looked at such a tree too early reported NO-SOURCE, and the pages
+// were missing without anything failing. Here that would be a target without
+// its articles, so the result is checked for completeness as well as for what
+// it must not carry, and that failure is loud rather than silent.
+def previewSourceRoot = layout.buildDirectory.dir('preview-source').get().asFile
+def previewContentDir = new File(previewSourceRoot, 'src-content/profile')
+def previewSiteDir = new File(previewContentDir, 'site')
+def previewCvDir = new File(previewContentDir, 'cv')
+def previewIncludesDir = new File(previewContentDir, 'includes')
+
+// Asked of the public tree while the build configures itself, for the reason
+// the public selection is: the Asciidoctor plugin resolves a task's sources
+// before any task has run. The staged tree mirrors the public layout, so the
+// repository-relative paths hold for it unchanged. Fail closed, as above.
+def previewArticleExclusions = { ->
+    def result = configurationTimeCommand(['ruby', 'scripts/validate-profile-metamodel.rb',
+                                           '--list-public-source-exclusions', '--target', 'preview'])
+    if (result.exitValue != 0) {
+        throw new GradleException(
+                'Could not determine which articles the preview target may render.\n' +
+                        "ruby scripts/validate-profile-metamodel.rb --list-public-source-exclusions --target preview failed:\n${result.stderr}")
+    }
+
+    result.stdout.readLines().findAll { !it.trim().isEmpty() }.toSet()
+}()
+
+// The asset directories of the same selection, mapped into the staged tree,
+// because a target copies only the directories below the tree it renders.
+def previewArticleAssetDirs = { ->
+    def result = configurationTimeCommand(['ruby', 'scripts/validate-profile-metamodel.rb',
+                                           '--list-target-asset-dirs', '--target', 'preview'])
+    if (result.exitValue != 0) {
+        throw new GradleException(
+                'Could not determine which article assets the preview target may publish.\n' +
+                        "ruby scripts/validate-profile-metamodel.rb --list-target-asset-dirs --target preview failed:\n${result.stderr}")
+    }
+
+    result.stdout.readLines().findAll { !it.trim().isEmpty() }.collect { new File(previewSourceRoot, it) }
+}()
+
+// Copies the public sources and fills the copy with what the generators write
+// for the preview status set. Generated files of the public tree are not
+// copied: they describe the public target, and every one of them is written
+// again here. Editor configuration is left behind because it is not a page.
+tasks.register('stageSitePreviewSource', Sync) {
+    description = 'Stages the public sources in build/preview-source and generates the preview listings and navigation there.'
+    dependsOn tasks.named('validateProfileMetamodel')
+
+    into previewSourceRoot
+    from('src-content/profile') {
+        into 'src-content/profile'
+        exclude '**/generated/**'
+        exclude 'site/**/articles/lists/**'
+        exclude '**/.asciidoctorconfig.adoc'
+    }
+    from('src-content/theme') {
+        into 'src-content/theme'
+    }
+    from('src-content') {
+        include 'revinfo.adoc'
+        into 'src-content'
+    }
+
+    inputs.files('scripts/validate-profile-metamodel.rb', 'metamodel/profile-artifact.schema.yaml')
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', 'scripts/validate-profile-metamodel.rb',
+                    '--root', previewSourceRoot.absolutePath,
+                    '--profile-dir', previewContentDir.absolutePath,
+                    '--target', 'preview',
+                    '--generate'
+        }
+    }
+}
+
+// The CV belongs to the public context a preview article is read in, so the
+// target carries it the way build/site does: HTML first, which also clears the
+// target, then the PDF downloads next to it.
+def previewIncludesAttributes = ['includesdir': previewIncludesDir.absolutePath]
+asciidoctorBase('buildSitePreviewCV', 'stageSitePreviewSource', previewCvDir, 'build/site-preview', [], true, 'html5', previewIncludesAttributes)
+asciidoctorBase('buildSitePreviewCVDownload', 'buildSitePreviewCV', previewCvDir, 'build/site-preview', ['cv.adoc'], false, 'pdf', previewIncludesAttributes)
+
+asciidoctorBase('buildSitePreview', 'buildSitePreviewCVDownload', previewSiteDir, 'build/site-preview', [], false, 'html5', previewIncludesAttributes + [
+                                                                        'site-address-name': env('SITE_ADDRESS_NAME') ?: '.',
+                                                                        'site-street': env('SITE_STREET') ?: '.',
+                                                                        'site-plz'   : env('SITE_PLZ') ?: '.',
+                                                                        'site-city'  : env('SITE_CITY') ?: '.',
+                                                                        'site-email' : env('SITE_EMAIL') ?: '.'
+], previewArticleAssetDirs)
+// The other CV languages, one PDF task each, as for build/site.
+['en'].findAll { file("src-content/profile/cv/${it}/cv.adoc").isFile() }.each { language ->
+    def taskName = "buildSitePreviewCVDownload${language.capitalize()}"
+    asciidoctorBase(taskName, 'buildSitePreviewCV', previewCvDir, 'build/site-preview', ["${language}/cv.adoc"], false, 'pdf', previewIncludesAttributes)
+    tasks.named('buildSitePreview') { dependsOn tasks.named(taskName) }
+}
+tasks.named('buildSitePreview') {
+    description = 'Renders the public site plus preview articles into build/site-preview, not indexable and without canonical links.'
+    inputs.file('scripts/inject-site-metadata.rb')
+
+    // The preview target renders preview and published articles. Any other
+    // status is absent from the target rather than merely unlisted.
+    sources {
+        def prefix = 'src-content/profile/site/'
+        previewArticleExclusions.findAll { it.startsWith(prefix) }
+                .each { exclude it.substring(prefix.length()) }
+    }
+
+    // A robots tag on every page and no canonical link. A canonical link here
+    // would point at the public site and make the preview claim to be the
+    // public page. The CV pages are rendered before this runs, so they are
+    // marked too.
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', 'scripts/inject-site-metadata.rb',
+                    '--site-dir', layout.buildDirectory.dir('site-preview').get().asFile,
+                    '--noindex'
+        }
+    }
+
+    finalizedBy tasks.named('verifyPreviewTargetHasOnlyAllowedArticles')
+    finalizedBy tasks.named('verifyPreviewTargetIsNotIndexable')
+    finalizedBy tasks.named('verifyPreviewSiteAssetReferences')
+    finalizedBy tasks.named('verifyPreviewSiteThemeVersions')
+    finalizedBy tasks.named('verifyPreviewSiteHasNoBuildState')
+}
+
+def previewWriters = ['buildSitePreview', 'buildSitePreviewCopyAssets', 'buildSitePreviewCVCopyAssets']
+verifyAssetReferences('verifyPreviewSiteAssetReferences', 'build/site-preview', 'build/site-preview', previewWriters)
+verifyNoBuildState('verifyPreviewSiteHasNoBuildState', 'build/site-preview', 'build/site-preview', previewWriters)
+verifyThemeVersions('verifyPreviewSiteThemeVersions', 'build/site-preview', 'build/site-preview', previewWriters)
+
+// Checked as a result in both directions. Nothing that the status set rules out
+// is in the target, and everything it selects is: the second half is what
+// catches a renderer that looked at the staged tree before it was filled.
+tasks.register('verifyPreviewTargetHasOnlyAllowedArticles') {
+    description = 'Fails when build/site-preview holds an article it must not carry, or lacks one it must.'
+    group = 'verification'
+    mustRunAfter tasks.named('buildSitePreview')
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', 'scripts/validate-profile-metamodel.rb',
+                    '--verify-public-target-output', '--target', 'preview'
+        }
+        execOperations.exec {
+            commandLine 'ruby', 'scripts/validate-profile-metamodel.rb',
+                    '--verify-target-completeness', '--target', 'preview'
+        }
+    }
+}
+
+// Asked of the rendered target rather than of the step that marked it, so a
+// page written after the marking, or by a task that skipped it, is found.
+tasks.register('verifyPreviewTargetIsNotIndexable') {
+    description = 'Fails when a page in build/site-preview lacks the robots noindex tag or carries a canonical link.'
+    group = 'verification'
+    inputs.file('scripts/inject-site-metadata.rb')
+    previewWriters.each { mustRunAfter tasks.named(it) }
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', 'scripts/inject-site-metadata.rb',
+                    '--site-dir', layout.buildDirectory.dir('site-preview').get().asFile,
+                    '--verify-noindex'
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Private target — ADR-009, issue #86
 // ---------------------------------------------------------------------------
 // The private repository holds content and nothing else. It reaches this
@@ -1252,7 +1445,7 @@ tasks.named('buildSitePrivate') {
 // carry that fragment holds the file the fragment links to. A target that
 // starts rendering the shared head without being added here is caught by its
 // own asset reference check rather than by a reader.
-['buildSiteCopyAssets', 'buildSitePrivateCopyAssets'].each { taskName ->
+['buildSiteCopyAssets', 'buildSitePreviewCopyAssets', 'buildSitePrivateCopyAssets'].each { taskName ->
     tasks.named(taskName, Copy) {
         from("src-content/profile/site") {
             include "site.webmanifest"
@@ -1428,6 +1621,19 @@ tasks.register('testProfilePrivateTarget') {
     }
 }
 
+tasks.register('testProfilePreviewTarget') {
+    description = 'Runs the preview target behaviour tests.'
+    group = 'verification'
+    inputs.files('scripts/validate-profile-metamodel.rb', 'test/profile_preview_target_test.rb',
+                 'features/preview-site-target.feature')
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', '-Itest', 'test/profile_preview_target_test.rb'
+        }
+    }
+}
+
 // Invokes the build itself, because the sibling-checkout rules live in the
 // build. Kept in its own task so the fast metadata suites stay fast.
 tasks.register('testPrivateCheckoutContract') {
@@ -1511,9 +1717,10 @@ tasks.register('testReadmeBadges') {
 }
 
 tasks.register('testSiteMetadata') {
-    description = 'Runs the canonical public-site metadata behaviour tests.'
+    description = 'Runs the site metadata behaviour tests: canonical links on the public site, noindex on the preview target.'
     group = 'verification'
-    inputs.files('scripts/inject-site-metadata.rb', 'test/site_metadata_injector_test.rb', 'features/canonical-site-urls.feature')
+    inputs.files('scripts/inject-site-metadata.rb', 'test/site_metadata_injector_test.rb', 'features/canonical-site-urls.feature',
+                 'features/preview-site-target.feature')
 
     doLast {
         execOperations.exec {

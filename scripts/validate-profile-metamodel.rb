@@ -31,8 +31,15 @@ class ProfileArtifactValidator
   # that the owner reads a draft in the same shape as a finished page. It is not
   # a deployment: the target is rendered locally and never published, which is
   # why a wider status set is safe here and would not be above.
+  #
+  # 'preview' is built from this repository alone and carries the public site
+  # plus the articles promoted for review, so a preview article is read in the
+  # context it will be published into. It is served without authentication
+  # (ADR-011), which is why it never carries anything that is not already
+  # public source here. Issue #78.
   TARGET_STATUSES = {
     'public' => %w[published].freeze,
+    'preview' => %w[preview published].freeze,
     'private' => %w[private preview published].freeze
   }.freeze
   # Statuses whose articles are part of the public site: rendered, listed,
@@ -145,7 +152,7 @@ class ProfileArtifactValidator
   end
 
   Artifact = Struct.new(:path, :metadata, keyword_init: true)
-  attr_reader :errors, :warnings, :root, :profile_dir, :includes_dir
+  attr_reader :errors, :warnings, :root, :profile_dir, :includes_dir, :target
 
   # `includes_dir` is where the shared interface terms, images, and docheader
   # live. It defaults to the content root's own `includes`, which is what the
@@ -153,10 +160,21 @@ class ProfileArtifactValidator
   # does: ADR-009 lets the private repository hold content only, so its build
   # reads the public checkout's includes rather than keeping a copy that would
   # drift.
-  def initialize(root:, profile_dir:, includes_dir: nil)
+  #
+  # `target` is the publication target the generators write for. It decides
+  # which articles the listings and related-article suggestions offer, and
+  # nothing else: validation rules about what may be published, the CV
+  # selection, and the comment allowlist stay tied to the public statuses
+  # whatever target is generated. The public target is the default, so a run
+  # that names none writes exactly what it always wrote.
+  def initialize(root:, profile_dir:, includes_dir: nil, target: 'public')
     @root = Pathname.new(root).expand_path
     @profile_dir = Pathname.new(profile_dir).expand_path
     @includes_dir = Pathname.new(includes_dir || @profile_dir.join('includes')).expand_path
+    @target = target
+    @listed_statuses = TARGET_STATUSES.fetch(target) do
+      raise ArgumentError, "unknown publication target '#{target}'"
+    end
     @errors = []
     @warnings = []
   end
@@ -507,12 +525,17 @@ class ProfileArtifactValidator
     { source_dir: 'src-content/profile/site', output_dir: 'build/site', extension: '.html' }
   ].freeze
 
+  PREVIEW_RENDER_ROOTS = [
+    { source_dir: 'src-content/profile/site', output_dir: 'build/site-preview', extension: '.html' }
+  ].freeze
+
   PRIVATE_RENDER_ROOTS = [
     { source_dir: 'src-content/profile/site', output_dir: 'build/site-private', extension: '.html' }
   ].freeze
 
   TARGET_RENDER_ROOTS = {
     'public' => RENDER_ROOTS,
+    'preview' => PREVIEW_RENDER_ROOTS,
     'private' => PRIVATE_RENDER_ROOTS
   }.freeze
 
@@ -540,6 +563,35 @@ class ProfileArtifactValidator
         rendered = source.delete_prefix(prefix).sub(/\.adoc\z/, render_root[:extension])
         candidate = output_root.join(render_root[:output_dir], rendered)
         relative_to(candidate, output_root) if candidate.exist?
+      end
+    end.uniq.sort
+  end
+
+  # Pages a rendered target lacks although it must carry them: the article
+  # pages its own status set selects. The other half of the result check.
+  #
+  # The preview target is rendered from a source tree the build stages and
+  # fills while it runs. A renderer that looks at such a tree too early renders
+  # nothing and says so only as NO-SOURCE (issue #72), and an empty target
+  # passes every check that asks what must not be there. This asks what must.
+  def missing_target_outputs(artifacts, target:, render_roots: nil, output_root: nil)
+    allowed = TARGET_STATUSES.fetch(target) do
+      raise ArgumentError, "unknown publication target '#{target}'"
+    end
+    render_roots ||= TARGET_RENDER_ROOTS.fetch(target, RENDER_ROOTS)
+    output_root = Pathname.new(output_root || root).expand_path
+
+    artifacts.select { |artifact| artifact.metadata['type'] == 'Article' }
+             .select { |article| allowed.include?(article.metadata['status']) }
+             .flat_map do |article|
+      source = relative(article_source_path(article))
+      render_roots.filter_map do |render_root|
+        prefix = "#{render_root[:source_dir]}/"
+        next unless source.start_with?(prefix)
+
+        rendered = source.delete_prefix(prefix).sub(/\.adoc\z/, render_root[:extension])
+        candidate = output_root.join(render_root[:output_dir], rendered)
+        relative_to(candidate, output_root) unless candidate.exist?
       end
     end.uniq.sort
   end
@@ -573,7 +625,7 @@ class ProfileArtifactValidator
     @tag_languages = Hash.new { |hash, key| hash[key] = [] }
     @skill_languages = Hash.new { |hash, key| hash[key] = [] }
     by_language.each do |language, articles|
-      ordered = public_articles(articles)
+      ordered = listed_articles(articles)
       tags_in_use(ordered).each { |tag| @tag_languages[tag] << language }
       skills_in_use(ordered).each { |skill| @skill_languages[skill] << language }
     end
@@ -602,7 +654,7 @@ class ProfileArtifactValidator
 
     # Source and output location of the standalone pages are the same now.
     output_dir = pages_dir
-    ordered = sort_articles(public_articles(articles))
+    ordered = sort_articles(listed_articles(articles))
     written = []
 
     recent_path = lists_dir.join('recent.adoc')
@@ -2172,6 +2224,15 @@ class ProfileArtifactValidator
     end
   end
 
+  # The articles the generated listings of this run offer: those the target
+  # being generated for carries. For the public target these are exactly the
+  # public articles.
+  def listed_articles(artifacts)
+    artifacts.select do |artifact|
+      artifact.metadata['type'] == 'Article' && @listed_statuses.include?(artifact.metadata['status'])
+    end
+  end
+
   # Newest first by publication date, ties broken by id for deterministic output.
   def sort_articles(articles)
     articles.sort_by { |article| [-publication_ordinal(article), article.metadata['id'].to_s] }
@@ -2497,7 +2558,7 @@ class ProfileArtifactValidator
     linked = related_relation_ids(article, all_articles)
 
     candidates = all_articles.reject do |candidate|
-      excluded.include?(candidate.metadata['id']) || !PUBLIC_STATUSES.include?(candidate.metadata['status'])
+      excluded.include?(candidate.metadata['id']) || !@listed_statuses.include?(candidate.metadata['status'])
     end
 
     scored = candidates.filter_map do |candidate|
@@ -2697,6 +2758,7 @@ if $PROGRAM_NAME == __FILE__
     list_public_source_exclusions: false,
     list_target_asset_dirs: false,
     verify_public_target_output: false,
+    verify_target_completeness: false,
     includes_dir: nil,
     target: 'public',
     output_root: nil
@@ -2716,6 +2778,8 @@ if $PROGRAM_NAME == __FILE__
     parser.on('--list-public-source-exclusions') { options[:list_public_source_exclusions] = true }
     parser.on('--list-target-asset-dirs') { options[:list_target_asset_dirs] = true }
     parser.on('--verify-public-target-output') { options[:verify_public_target_output] = true }
+    # The converse: every article page the target's status set selects is there.
+    parser.on('--verify-target-completeness') { options[:verify_target_completeness] = true }
     # Where the shared includes live. A content root that owns none - the private
     # repository, per ADR-009 - points at the tree that does.
     parser.on('--includes-dir PATH') { |value| options[:includes_dir] = Pathname.new(value) }
@@ -2741,7 +2805,8 @@ if $PROGRAM_NAME == __FILE__
   validator = ProfileArtifactValidator.new(
     root: root,
     profile_dir: profile_dir,
-    includes_dir: options[:includes_dir]
+    includes_dir: options[:includes_dir],
+    target: target
   )
 
   # Answers the build's question about publication selection and nothing else.
@@ -2794,6 +2859,24 @@ if $PROGRAM_NAME == __FILE__
     warn "The '#{target}' target contains output of #{unexpected.length} article(s) it must not carry " \
          "(accepted statuses: #{ProfileArtifactValidator::TARGET_STATUSES.fetch(target).join(', ')}):"
     unexpected.each { |path| warn "  - #{path}" }
+    exit(1)
+  end
+
+  if options[:verify_target_completeness]
+    missing = validator.missing_target_outputs(
+      validator.scan_artifacts,
+      target: target,
+      output_root: options[:output_root]
+    )
+
+    if missing.empty?
+      puts "The '#{target}' target contains the page of every article it must carry."
+      exit(0)
+    end
+
+    warn "The '#{target}' target lacks the page of #{missing.length} article(s) it must carry " \
+         "(accepted statuses: #{ProfileArtifactValidator::TARGET_STATUSES.fetch(target).join(', ')}):"
+    missing.each { |path| warn "  - #{path}" }
     exit(1)
   end
 

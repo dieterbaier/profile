@@ -108,6 +108,14 @@ and run `./gradlew buildSitePrivate` (or `./build.sh buildSitePrivate`) here. Th
 target lands in `build/site-private`, carries `noindex` on every page, and is
 deployed by nothing.
 
+To read a promoted article in the site it will be published into, run
+`./gradlew buildSitePreview`. The target lands in `build/site-preview`: the
+public site plus every article with `status: preview`, with listings and
+navigation generated for that status set, `noindex` on every page, and no
+canonical link. It is built from a staged copy of the sources, so it never
+changes what `buildSite` renders. Its deployment is
+[#79](https://github.com/dieterbaier/profile/issues/79).
+
 ### Promoting an article
 
 The binding rules for authors and agents are in
@@ -231,6 +239,7 @@ broken images with no stated cause.
 Available tasks:
 
 - buildSite
+- buildSitePreview (public site plus preview articles, not indexable, into `build/site-preview`)
 - buildReadme
 - buildCVPersonal
 - buildArchitecture
