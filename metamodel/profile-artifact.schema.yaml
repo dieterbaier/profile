@@ -49,7 +49,9 @@ properties:
     format: date
     description: >-
       Optional publication date. Article listings display this date and sort by
-      it; when absent, listings fall back to 'created'.
+      it; when absent, listings fall back to 'created'. The CV's selected
+      publications do not: they fill only with articles that have it and show
+      no date for a curated article without it.
   reviewed:
     type: boolean
     default: false

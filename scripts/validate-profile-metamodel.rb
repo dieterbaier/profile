@@ -1114,7 +1114,11 @@ class ProfileArtifactValidator
       end
     end
 
-    sort_articles(public_articles(articles)).each do |candidate|
+    # Filling ranks by the documented publication date only. 'created' says
+    # when the source was started, not when readers could see the article, so
+    # an article without 'published' never displaces one that has it.
+    fill_candidates = public_articles(articles).select { |article| cv_published_date(article) }
+    fill_candidates.sort_by { |article| [-cv_published_date(article).jd, article.metadata['id'].to_s] }.each do |candidate|
       break if entries.length >= CV_PUBLICATIONS_LIMIT
 
       key = translation_group_key(candidate)
@@ -2019,7 +2023,7 @@ class ProfileArtifactValidator
     if entry[:kind] == :article
       article = entry[:article]
       href = "{cv-publications-base}/#{cv_article_output_path(article)}"
-      details = [CV_PUBLICATIONS_SITE_NAME, format_date(publication_date(article))]
+      details = [CV_PUBLICATIONS_SITE_NAME, cv_published_date(article) && format_date(cv_published_date(article))]
       entry_language = artifact_language(article)
       title = article.metadata['title'].to_s
     else
@@ -2032,6 +2036,14 @@ class ProfileArtifactValidator
     details = details.reject { |part| blank?(part) }
 
     ["* link:#{href}[#{asciidoc_link_text(title)}^] +", "#{details.join(', ')}"]
+  end
+
+  # The article's documented publication date, or nil. Unlike
+  # publication_date, the CV never falls back to 'created': issue #154 makes
+  # the publication date the measure, and a CV must not state a date nobody
+  # recorded.
+  def cv_published_date(article)
+    parse_iso_date(article.metadata['published'])
   end
 
   # Output path of an article relative to the site root. Falls back to the path

@@ -37,7 +37,9 @@ Optional:
   section "Ausgewählte Veröffentlichungen": own articles by ID, external
   contributions with `title`, `medium`, optional `issue`, `url`, optional
   `language`, and `published`. Set `published` only once the contribution has
-  officially appeared; do not guess the date.
+  officially appeared; do not guess the date. The CV fills free places only
+  with articles that carry `published` and never shows `created` as their
+  date, so set `published` on every article once it is public.
 
 ## Output
 

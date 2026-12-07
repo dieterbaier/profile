@@ -152,6 +152,40 @@ class ProfileCvPublicationsTest < Minitest::Test
     end
   end
 
+  def test_filling_uses_only_documented_publication_dates
+    # Given: no selection, a published article with a recent creation date but
+    # no publication date, and an older article with a publication date
+    articles = [
+      { id: 'ART-101-undated', slug: 'undated', created: '2026-11-30' },
+      { id: 'ART-102-dated', slug: 'dated', created: '2026-01-01', published: '2026-02-01' }
+    ]
+
+    with_profile(articles: articles) do |validator, artifacts, root|
+      # When: the CV publications are generated
+      validator.generate_cv_publications(artifacts, today: TODAY)
+
+      # Then: only the article with a publication date is listed
+      assert_equal [article_href('dated')], listed(root)
+      assert_includes fragment(root), "dieterbaier.eu, 01.02.2026"
+    end
+  end
+
+  def test_a_selected_article_without_a_publication_date_is_listed_without_a_date
+    # Given: a selection naming a published article that has no publication date
+    articles = [{ id: 'ART-101-undated', slug: 'undated', created: '2026-11-30' }]
+    selection = [{ 'article' => 'ART-101-undated' }]
+
+    with_profile(articles: articles, selection: selection) do |validator, artifacts, root|
+      # When: the CV publications are generated
+      validator.generate_cv_publications(artifacts, today: TODAY)
+
+      # Then: its entry names the website but no date
+      assert_equal [article_href('undated')], listed(root)
+      assert_includes fragment(root), "[undated^] +\ndieterbaier.eu\n"
+      refute_includes fragment(root), '30.11.2026'
+    end
+  end
+
   def test_fewer_suitable_articles_leave_the_list_shorter
     # Given: no selection and two published articles
     articles = [

@@ -29,6 +29,16 @@ Feature: Selected publications in the CV
     When the CV publications are generated
     Then the list shows the selected article followed by the four newest further articles
 
+  Scenario: Filling uses only documented publication dates
+    Given no selection, a published article with a recent creation date but no publication date, and an older article with a publication date
+    When the CV publications are generated
+    Then only the article with a publication date is listed
+
+  Scenario: A selected article without a publication date is listed without a date
+    Given a selection naming a published article that has no publication date
+    When the CV publications are generated
+    Then its entry names the website but no date
+
   Scenario: Fewer suitable articles leave the list shorter
     Given no selection and two published articles
     When the CV publications are generated

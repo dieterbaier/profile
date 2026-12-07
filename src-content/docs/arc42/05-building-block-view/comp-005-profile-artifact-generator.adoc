@@ -85,6 +85,6 @@ It does not own:
 | Article index replaced by generated listings (recent, all, per tag, per skill) plus skill metadata, adding the article listing outputs to this generator.
 | implemented
 | https://github.com/dieterbaier/profile/issues/154[Issue #154]
-| CV section "Ausgewählte Veröffentlichungen": curated entries in their maintained order, filled up to five with published website articles (newest first, series overviews skipped), one place per contribution and its translations, drafts, previews and not yet published external contributions left out.
+| CV section "Ausgewählte Veröffentlichungen": curated entries in their maintained order, filled up to five with published website articles that have a `published` date (newest by that date first, series overviews skipped; no fallback to `created`, and a curated article without it is shown without a date), one place per contribution and its translations, drafts, previews and not yet published external contributions left out.
 | implemented
 |===
