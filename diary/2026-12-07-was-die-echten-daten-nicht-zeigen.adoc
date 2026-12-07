@@ -130,3 +130,92 @@ gerenderte Artikel, beide vor dem Merge behoben. Auf `promote_AI_articles`
 kamen der Hinweis zur KI-Mitarbeit und ein Abschnitt in Legal dazu. Der Verlag
 hat die Veröffentlichung der Serie freigegeben; publiziert wird in der nächsten
 Session.
+
+=== Am Abend: die Serie ist veröffentlicht
+
+PR #150 ist um 18:43 per Rebase auf `main` (`d47ec84`), der Deploy lief grün
+durch. Die sechs Sidecars der Serie tragen `published: '2026-12-07'`, der
+IT-Spektrum-Beitrag hat in `cv/publications.yaml` dasselbe Datum. Damit ist der
+erste Artikel den ganzen Weg gegangen, den ADR-008 beschreibt: privat
+geschrieben, per Promotion übernommen, als `preview` gegengelesen, als
+`published` ausgeliefert. Der LinkedIn-Post dazu ist draußen:
+https://www.linkedin.com/feed/update/urn:li:activity:7535767243855413248/
+
+Dazu kamen zwei Dinge, die vorher nicht geplant waren: eine Lesedauer am
+Anfang jedes Artikels (`8c85568`) und eine Leseanleitung am Ende des Intros von
+Teil 2 (`d47ec84`). Die zweite folgte aus der ersten. Erst als „39 Min.
+Lesezeit“ im Kopf stand, war die Länge eine Zahl statt eines Gefühls.
+
+=== Die Lesedauer rundete auf, und der Titel war ein Wort
+
+Der Assistent hatte die Minuten zuerst aufgerundet. Der Test mit 1.000 Wörtern
+Prosa erwartete 5 Minuten und bekam 6, weil der Titel des Testartikels das
+tausendunderste Wort war. Plausibel war das Aufrunden, weil eine Lesedauer, die
+zu kurz ist, eher enttäuscht als eine zu lange. Aber bei einer Schätzung mit
+einer angenommenen Rate macht ein einziges Wort sonst eine ganze Minute aus.
+Jetzt wird gerundet, mit einer Minute als Untergrenze.
+
+Die Rate hängt von der Sprache ab, 200 Wörter pro Minute auf Deutsch, 230 auf
+Englisch. Die englische Fassung von Teil 2 hat rund acht Prozent mehr Wörter als
+die deutsche; mit einer Rate für beide wäre die Übersetzung länger geworden als
+das Original. Gemessen ist keine der beiden Zahlen.
+
+=== Eine Freigabe für einen Teil stand im PR für das Ganze
+
+Beim Nachführen der Beschreibung von PR #150 schrieb der Assistent, die
+englische Fassung sei gegengelesen. Ich hatte die Leseanleitung freigegeben,
+nicht die Übersetzung. Plausibel war der Satz, weil die alte Beschreibung mit
+„Die englische Fassung hat noch niemand gegengelesen“ endete und ein „Passt“
+dazwischen lag; die offene Zeile sah nach etwas aus, das jetzt erledigt war.
+Der Assistent hat den Satz noch in derselben Antwort selbst zurückgenommen.
+
+=== Freigegeben ist nicht erschienen
+
+Im LinkedIn-Post wurde aus „erscheint in IT Spektrum 1/2027“ zuerst „ist
+erschienen“. Der Verlag hat die Veröffentlichung freigegeben und der Beitrag ist
+online, das Heft ist aber noch nicht draußen. Die Formulierung lautet jetzt
+„erscheint in IT Spektrum 1/2027 und ist ab sofort online lesbar“
+(`9f23ee8` in `profile-private`).
+
+Dieselbe Unschärfe steckt in `cv/publications.yaml`: Der Kommentar dort sagt,
+das Datum erst einzutragen, wenn der Beitrag offiziell erschienen ist. Ich habe
+die Online-Veröffentlichung als erschienen gelesen. Der CV zeigt das Datum nicht
+an, sondern nur „IT-SPEKTRUM 1/2027“.
+
+=== Veröffentlicht heißt im Preview: zweimal im Netz
+
+Beim Review von PR #150 blieb der fehlende Preview-Deploy als Anmerkung übrig.
+Beim Nachdenken darüber fiel mir auf, dass das Preview-Target auch
+`published`-Artikel rendert (`TARGET_STATUSES['preview']`). Deployt wäre jeder
+veröffentlichte Artikel zweimal erreichbar.
+
+ADR-011 hat das nicht übersehen, sondern anders gerahmt. Die Entscheidung
+fragt, was eine Preview-Seite braucht, damit sie nicht für fertige Arbeit
+gehalten wird: `noindex`, kein Canonical, ein sichtbarer Hinweis. Ein
+veröffentlichter Artikel im Preview *ist* fertige Arbeit, nur unter der falschen
+Adresse. Für Suchmaschinen reicht `noindex`, für einen Leser mit einem geteilten
+Link nicht. Die Anforderung, solche Seiten per `301` auf `dieterbaier.eu`
+weiterzuleiten, steht als Kommentar in #79.
+
+#79 selbst ist zurückgestellt. Ich bin der einzige Reviewer und lese Preview-
+Artikel lokal auf dem Branch; den Deploy nur zu bauen, um den Lebenszyklus
+einmal vollständig zu sehen, wäre ein Lauf auf Verdacht gewesen.
+
+=== Der fremde Daemon, noch einmal
+
+`testProfileReadingTime` scheiterte beim ersten Lauf mit
+`cannot load such file -- asciidoctor`. Der laufende Gradle-Daemon nahm das
+System-Ruby 2.6 statt des Rubys aus `asdf`. Nach `./gradlew --stop` liefen alle
+Tests grün. Das ist #145, diesmal an einem Test, der nichts mit dem privaten
+Checkout zu tun hat; das Issue ist also breiter als sein Titel.
+
+=== Was die Lesedauer von heute Nacht geerbt hat
+
+Die Lesedauer schreibt ihr Include nach `site/articles/**/generated/`, wie
+Statushinweis, KI-Plakette und Navigation. Keines dieser Verzeichnisse ist ein
+deklarierter Output von `generateProfileArtifacts`. Das ist die Form, die in der
+Nacht beim CV-Fragment auffiel: Eine gelöschte Datei lässt den Task
+`UP-TO-DATE`, und das optionale Include lässt die Angabe still weg. Geändert habe
+ich daran heute nichts.
+
+Der Tag ist wieder geschlossen.
