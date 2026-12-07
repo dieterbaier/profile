@@ -32,7 +32,7 @@ include::{includesdir}/i18n/{lang}/professional_experience/listOfProfessionalExp
 <<<
 
 [.new-section]
-== Selected Projects
+== Relevante Projekte
 
 include::{includesdir}/i18n/{lang}/projects/listOfProjects.adoc[]
 
