@@ -6,7 +6,8 @@ ein Entwurf allein dadurch öffentlich wird, dass er im Repository liegt.
 *Status:* in flight. Die AI-Serie liegt seit PR #149 als `preview` auf `main`.
 Ihre Veröffentlichung auf Deutsch und Englisch steht als Draft-PR #150 bereit
 und wartet auf die offizielle Veröffentlichung des IT-Spektrum-Artikels, auf
-den Teil 2 verweist. Vom öffentlichen Preview-Pfad sind #88 (Hinweis am
+den Teil 2 verweist. Mit dem Merge erscheinen Teil 1 und Teil 2 auch im CV unter
+den ausgewählten Veröffentlichungen (#154); die Serienübersicht nicht. Vom öffentlichen Preview-Pfad sind #88 (Hinweis am
 Artikelanfang, PR #151) und #95 (CI-Absicherung, PR #152) fertig. Nächstes
 Arbeitsthema ist #78, danach #79.
 

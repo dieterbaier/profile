@@ -298,3 +298,15 @@ Runden konvergierten nicht. Erst ein Bedrohungsmodell in ADR-012, das jeder
 Prüfung mitgegeben wurde, hat daraus Befunde gegen das Ziel gemacht. Ein
 Schritt „Bedrohungsmodell nennen oder erfragen“ gehört in den Skill
 (docs-as-code-toolkit/architecture-knowledge-toolkit#117).
+
+=== `post-merge-sync` kennt keinen Squash (2026-12-07)
+
+PR #155 wurde als Squash integriert, was die Repository-Regel hier erlaubt.
+Danach erkennt `git branch -d` den Branch nicht als gemergt, und der Skill
+verbietet `git branch -D` ohne ausdrückliche Freigabe. Ob nichts fehlt, zeigte
+erst der Vergleich der Bäume: `7ac4524` ist identisch mit `7428a36`. Dieser
+Vergleich gehört als Schritt in den Skill, wenn Squash erlaubt ist.
+
+Außerdem regelt `commit-message` das Format, aber nicht den Autor. In einer
+Umgebung ohne passendes `git config` entstehen Commits mit dem Assistenten als
+Autor (siehe Day 18). Noch kein Issue stromaufwärts.

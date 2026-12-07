@@ -176,3 +176,8 @@ Deploy-Jobs (`5d2f2ef`, dann `25b98cf`) und bei `mirror`-Optionen (`daf7a23`,
 Eine Prüfung auf Umgehungen beginnt mit einem festgelegten Bedrohungsmodell.::
 Kosten: Vier Konvergenzrunden in PR #152, die überwiegend absichtliche
 Änderungen am Workflow fanden, bis das Modell in ADR-012 stand (`cfe54fd`).
+
+Vor dem Push hat jeder Commit mich als Autor und Committer; der Assistent steht
+nur im Trailer `Co-Authored-By`.:: Kosten: Zwei Commits aus einer Session in der
+Handy-App mussten umgeschrieben und `issue_154` per Force-Push ersetzt werden
+(7. Dezember 2026, PR #155).

@@ -57,6 +57,8 @@ include::2026-12-05-gestaged-ist-kein-zustand.adoc[]
 
 include::2026-12-06-verbotslisten-laufen-hinterher.adoc[]
 
+include::2026-12-07-was-die-echten-daten-nicht-zeigen.adoc[]
+
 include::toolkit-validation.adoc[]
 
 include::working-agreements.adoc[]
