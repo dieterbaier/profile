@@ -30,6 +30,15 @@ In this article I describe what such a versioned working environment can look li
 My first real-world project was https://github.com/dieterbaier/budget[`budget`], an application of my own: a household budget book for a single user, with a backend and an installable web interface. Since then https://github.com/dieterbaier/letterwright[`letterwright`] has joined, and that is a different thing: not a product but a building block for other people's applications, an embeddable library for letter templates. Its architecture has to adapt to applications I do not know. At the very top of its ranked quality goals are accessibility, fidelity between preview and PDF, and integrability into host applications, followed by resource consumption per letter. Different architectural requirements, the same way of working. The toolkit is also integrated differently in the two projects, and both ways stick to its rules. You can choose, and as always every choice has its price.
 
 The path a single feature takes through this environment, from the specification through the architecture impact analysis to the Convergence Check, I described in IT Spektrum 1/2027: https://www.sigs.de/artikel/wenn-die-spec-nicht-reicht-architecture-aware-spec-driven-development-mit-ai/[Wenn die Spec nicht reicht: Architecture-aware Spec-Driven Development mit AI] (in German). This article is about the environment in which such workflows run.
+
+This article is long. Nobody has to read it in one go:
+
+* Why a prompt is not enough, and what _Architecture Knowledge as Code_ means, is covered in the first two sections. The example from `budget` follows a quality goal all the way to a measurement in the build.
+* How the harness is built is described in the sections from <<harness-anforderungen,What an AI harness has to do>> to <<reference-dont-copy,Reference, don't copy>>: contracts, skills and templates, the repository as the authoritative state, deterministic checks and the Convergence Check.
+* If you work with several agents, the section <<agenten-austauschbar,Agents are replaceable>> separates three questions that are usually asked as one.
+* What holds up in real projects, and where it ends, is shown in <<praxistest,the practical test>> and <<harness-grenze,the limits of the harness>>.
+* The <<fazit,conclusion>> sums the article up.
+
 --
 
 toc::[]
@@ -152,6 +161,7 @@ What else it does not see lies not in a counter-test but in the real body of art
 
 So the validator ensures that the knowledge has a verifiable form and that its references resolve. Whether it is still correct, it does not establish.
 
+[#harness-anforderungen]
 == What an AI harness has to do
 
 There are now definitions for the term _AI harness_. Florian Gahn gives a concise summary in https://florian-gahn.de/blog/was-ist-ein-ai-harness[Was ist ein AI Harness?] (in German, retrieved 4 December 2026): for him, a harness is the software infrastructure layer around an AI model that organises execution, tool access, context, state and control mechanisms.
@@ -384,6 +394,7 @@ Who runs it is not specified by the skill. But a check that inherits the context
 
 How much difference this makes I have not only seen on code. The two articles of this series have also gone through several Convergence Checks, many in a fresh session, some I did myself, and the first ones all ended with _Not converged_. One found that this article's conclusion claimed a correction at the source reaches every project that uses that spot, while the chapter on _Reference, don't copy_ proves the opposite. Both passages were in my text, and both sounded right on their own.
 
+[#reference-dont-copy]
 == Reference, don't copy: one way of working for several projects
 
 A toolkit used in several projects has the same problem as any shared library: copies drift apart. The rule against this is called _Reference, don't copy_ in the toolkit. Skills, feature descriptions and contracts are not copied into the project. The project's `AGENTS.md` only says where an agent finds them: via an environment variable, in a local checkout or in the public repository. Only the project's own delta lives in the project, that is, local skills that extend the way of working without repeating it.
@@ -459,6 +470,7 @@ It does not specify _who_ carries something out. A workflow describes work, not 
 
 That is the price of the boundary I drew, not an oversight. It does not follow from cutting by capability, and cutting by role does not remove it by itself: separate roles guarantee neither separate instances nor an independent context. It follows from my toolkit not making the assignment of workflows to executors itself. I have recorded the consequence as a risk instead of keeping quiet about it. It is still a proposal I have not reviewed, but ADR-008 already lists it as https://github.com/docs-as-code-toolkit/architecture-knowledge-toolkit/blob/65d44128a100102da8a2e8704232a6b516938e2e/src/docs/arc42/11-risks-and-technical-debt/r-007-gate-results-lack-independence.adoc[R-007], an acceptance result that looks like an independent check without being one. ADR-008 itself, however, still justifies this relation with the cut and attributes independence "for free" to cutting by role. R-007, on the other hand, names the fresh execution of the acceptance and its enforcement as the effective control, and this text follows R-007. I have recorded the contradiction in the ADR as https://github.com/docs-as-code-toolkit/architecture-knowledge-toolkit/issues/116[issue #116] in the toolkit. How to deal with it is in <<harness-grenze>>.
 
+[#praxistest]
 == The practical test: what real projects have disproved about the toolkit
 
 A toolkit used only in the project in which it came into being mostly confirms itself. `budget` therefore explicitly has a second goal besides the product: to test the toolkit against real work. This is measured not by the number of artefacts but by findings that go back into the toolkit. There are https://github.com/dieterbaier/budget/blob/0e00a1f4f3ebabcdedfeeb788a24e6006fce9c58/diary/toolkit-validation.adoc[seven] so far, and each one arose from ordinary product work, not from searching for something to report.
@@ -496,6 +508,7 @@ What lies beyond all three boundaries I described in the xref:{basedir}/en/artic
 
 How far this holds I leave open. I work on `budget` and `letterwright` alone, both are young, and the toolkit is still changing all the time. The three parallel agents above gave a foretaste of teamwork: they needed the same agreements a team has to make. I have not experienced it with several people. A different limitation applies to the Convergence Check. It could only find the contradiction in ADR-028 because QS-018 was already in the repository and linked. How well it works in a grown body of artefacts without such artefacts, I have not tried.
 
+[#fazit]
 == Conclusion: less randomly wrong
 
 A good prompt helps with one task. You can store and version it, but it remains bound to that task and knows nothing of the decisions its result has to stand up against. What carries across tasks, agents and projects is a working environment that lives in the repository: architecture knowledge with metadata and relations, contracts, skills and templates with separate jobs, tools that give the same answer for the same state, and a repository that is the only place recording what has been decided. That is what the title means. Prompting doesn't scale, because every prompt hangs on its task. A harness scales better, because the way of working lives durably and versioned in one place that every task uses.

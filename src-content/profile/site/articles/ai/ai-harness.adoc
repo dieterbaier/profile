@@ -30,6 +30,15 @@ In diesem Artikel beschreibe ich, wie eine solche versionierte Arbeitsumgebung a
 Mein erstes Praxisprojekt war https://github.com/dieterbaier/budget[`budget`], eine eigene Anwendung: ein Haushaltsbuch für einen einzelnen Nutzer, mit Backend und installierbarer Web-Oberfläche. Inzwischen ist https://github.com/dieterbaier/letterwright[`letterwright`] dazugekommen, und das ist ein anderes Ding: kein Produkt, sondern ein Baustein für fremde Anwendungen, eine einbettbare Bibliothek für Briefvorlagen. Ihre Architektur muss sich nach Anwendungen richten, die ich nicht kenne. Ganz oben in der Rangfolge ihrer Qualitätsziele stehen Barrierefreiheit, die Treue von Vorschau und PDF und die Integrierbarkeit in Host-Anwendungen, danach der Ressourcenverbrauch je Brief. Unterschiedliche architektonische Anforderungen, dieselbe Arbeitsweise. Auch das Toolkit ist in beiden Projekten unterschiedlich eingebunden, und beide Wege halten sich an seine Regeln. Man kann sich entscheiden, und wie immer hat jede Entscheidung ihren Preis.
 
 Welchen Weg ein einzelnes Feature durch diese Umgebung nimmt, von der Spezifikation über die Architecture-Impact-Analyse bis zum Convergence Check, habe ich in IT Spektrum 1/2027 beschrieben: https://www.sigs.de/artikel/wenn-die-spec-nicht-reicht-architecture-aware-spec-driven-development-mit-ai/[Wenn die Spec nicht reicht: Architecture-aware Spec-Driven Development mit AI]. Hier geht es um die Umgebung, in der solche Abläufe laufen.
+
+Der Artikel ist lang. Am Stück lesen muss ihn niemand:
+
+* Warum ein Prompt nicht reicht und was _Architecture Knowledge as Code_ heißt, steht in den ersten beiden Abschnitten. Das Beispiel aus `budget` verfolgt dort ein Qualitätsziel bis zur Messung im Build.
+* Wie das Harness aufgebaut ist, beschreiben die Abschnitte von <<harness-anforderungen,Was ein KI-Harness leisten muss>> bis <<reference-dont-copy,Reference, don't copy>>: Contracts, Skills und Templates, das Repository als autoritativer Stand, deterministische Prüfungen und der Convergence Check.
+* Wer mit mehreren Agenten arbeitet, findet im Abschnitt <<agenten-austauschbar,Agenten sind austauschbar>> drei Fragen, die meist als eine gestellt werden.
+* Was davon in echten Projekten hält und wo es endet, zeigen <<praxistest,der Praxistest>> und <<harness-grenze,die Grenzen des Harness>>.
+* Das <<fazit,Fazit>> fasst den Artikel zusammen.
+
 --
 
 toc::[]
@@ -152,6 +161,7 @@ Was er außerdem nicht sieht, liegt nicht in einer Gegenprobe, sondern im echten
 
 Der Validator stellt also sicher, dass das Wissen eine prüfbare Form hat und seine Verweise auflösen. Ob es noch stimmt, stellt er nicht fest.
 
+[#harness-anforderungen]
 == Was ein KI-Harness leisten muss
 
 Für den Begriff _KI-Harness_ (englisch _AI Harness_) gibt es inzwischen Definitionen. Eine knappe Zusammenfassung gibt Florian Gahn in https://florian-gahn.de/blog/was-ist-ein-ai-harness[Was ist ein AI Harness?] (abgerufen am 4.12.2026): Ein Harness ist für ihn die Software-Infrastrukturschicht um ein KI-Modell, die Ausführung, Werkzeugzugriffe, Kontext, Zustand und Kontrollmechanismen organisiert.
@@ -384,6 +394,7 @@ Wer ihn ausführt, legt der Skill nicht fest. Ein Check, der den Kontext der Ums
 
 Wie viel das ausmacht, habe ich nicht nur an Code gesehen. Auch die beiden Artikel dieser Serie sind durch mehrere Convergence Checks gegangen, viele in einer frischen Sitzung, einige habe ich selbst gemacht, und die ersten endeten alle mit _Not converged_. Einer fand, dass das Fazit dieses Artikels behauptete, eine Korrektur an der Quelle erreiche jedes Projekt, das diese Stelle benutzt, während das Kapitel über _Reference, don't copy_ das Gegenteil belegt. Beide Stellen standen in meinem Text, und beide klangen für sich richtig.
 
+[#reference-dont-copy]
 == Reference, don't copy: eine Arbeitsweise für mehrere Projekte
 
 Ein Toolkit, das in mehreren Projekten benutzt wird, hat dasselbe Problem wie jede geteilte Bibliothek: Kopien laufen auseinander. Die Regel dagegen heißt im Toolkit _Reference, don't copy_. Skills, Feature-Beschreibungen und Contracts werden nicht ins Projekt kopiert. Die `AGENTS.md` des Projekts sagt nur, wo ein Agent sie findet: über eine Umgebungsvariable, in einem lokalen Checkout oder im öffentlichen Repository. Im Projekt liegt nur sein eigenes Delta, also lokale Skills, die die Arbeitsweise erweitern, ohne sie zu wiederholen.
@@ -459,6 +470,7 @@ Er legt nicht fest, _wer_ etwas ausführt. Ein Ablauf beschreibt Arbeit, kein Su
 
 Das ist der Preis der Grenze, die ich gezogen habe, nicht ein Versehen. Er folgt nicht aus dem Schnitt nach Fähigkeiten, und ein Schnitt nach Rollen hebt ihn nicht von selbst auf: Getrennte Rollen garantieren weder getrennte Instanzen noch einen unabhängigen Kontext. Er folgt daraus, dass mein Toolkit die Zuordnung von Abläufen zu Ausführenden nicht selbst trifft. Ich habe die Konsequenz als Risiko notiert, statt sie zu verschweigen. Es ist noch ein Vorschlag, den ich nicht reviewt habe, aber ADR-008 führt es bereits als https://github.com/docs-as-code-toolkit/architecture-knowledge-toolkit/blob/65d44128a100102da8a2e8704232a6b516938e2e/src/docs/arc42/11-risks-and-technical-debt/r-007-gate-results-lack-independence.adoc[R-007], ein Ergebnis der Abnahme, das wie eine unabhängige Prüfung aussieht, ohne eine zu sein. ADR-008 selbst begründet diese Beziehung allerdings noch mit dem Schnitt und schreibt einem Schnitt nach Rollen die Unabhängigkeit „for free“ zu. R-007 nennt dagegen die frische Ausführung der Abnahme und ihre Durchsetzung als wirksame Kontrolle, und dieser Text folgt R-007. Den Widerspruch im ADR habe ich im Toolkit als https://github.com/docs-as-code-toolkit/architecture-knowledge-toolkit/issues/116[Issue #116] festgehalten. Wie damit umzugehen ist, steht in <<harness-grenze>>.
 
+[#praxistest]
 == Der Praxistest: Was reale Projekte am Toolkit widerlegt haben
 
 Ein Toolkit, das nur in dem Projekt benutzt wird, in dem es entstanden ist, bestätigt vor allem sich selbst. `budget` hat deshalb ausdrücklich ein zweites Ziel neben dem Produkt: das Toolkit an echter Arbeit zu prüfen. Gemessen wird das nicht an der Zahl der Artefakte, sondern an Befunden, die zurück ins Toolkit gehen. https://github.com/dieterbaier/budget/blob/0e00a1f4f3ebabcdedfeeb788a24e6006fce9c58/diary/toolkit-validation.adoc[Sieben] sind es bisher, und jeder ist aus gewöhnlicher Produktarbeit entstanden, nicht aus der Suche nach etwas, das sich berichten lässt.
@@ -496,6 +508,7 @@ Was jenseits aller drei Grenzen liegt, habe ich im xref:{basedir}/articles/ai/ai
 
 Wie weit das trägt, lasse ich offen. An `budget` und `letterwright` arbeite ich allein, beide sind jung, und das Toolkit ändert sich noch laufend. Einen Vorgeschmack auf Teamarbeit gaben die drei parallelen Agenten von oben: Sie brauchten dieselben Absprachen, die auch ein Team treffen muss. Mit mehreren Menschen habe ich das nicht erlebt. Für den Convergence Check gilt eine andere Einschränkung. Den Widerspruch in ADR-028 konnte er nur finden, weil QS-018 schon im Repository stand und verknüpft war. Wie gut er in einem gewachsenen Bestand ohne solche Artefakte arbeitet, habe ich nicht ausprobiert.
 
+[#fazit]
 == Fazit: weniger zufällig falsch
 
 Ein guter Prompt hilft bei einer Aufgabe. Man kann ihn speichern und versionieren, aber er bleibt an diese Aufgabe gebunden und weiß nichts von den Entscheidungen, gegen die ihr Ergebnis bestehen muss. Was über Aufgaben, Agenten und Projekte hinweg trägt, ist eine Arbeitsumgebung, die im Repository liegt: Architekturwissen mit Metadaten und Beziehungen, Contracts, Skills und Templates mit getrennten Aufgaben, Werkzeuge, die bei gleichem Stand gleich antworten, und ein Repository, das als einziger Ort festhält, was entschieden ist. Das meint der Titel. Prompting skaliert schlecht, weil jeder Prompt an seiner Aufgabe hängt. Ein Harness skaliert besser, weil die Arbeitsweise dauerhaft und versioniert an einem Ort liegt, den jede Aufgabe benutzt.
