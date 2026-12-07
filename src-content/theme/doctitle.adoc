@@ -54,6 +54,9 @@ ifdef::revdate[]
 endif::[]
 
     </div>
+ifdef::ai_assistance[]
+    <a class="ai-assistance" href="{ai_assistance_href}">{ai_assistance}</a>
+endif::[]
 </div>
 endif::[]
 

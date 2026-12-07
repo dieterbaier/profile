@@ -13,7 +13,7 @@ require 'yaml'
 
 class ProfileArtifactValidator
   REQUIRED = %w[id type title status owner created metadata_version].freeze
-  PROPERTIES = %w[id type title status owner created updated published reviewed generated language translation_of translation_source_digest translation_divergence audience channels summary summary_de summary_en source tags skills previous next series_overview relations metadata_version].freeze
+  PROPERTIES = %w[id type title status owner created updated published reviewed generated language translation_of translation_source_digest translation_divergence audience channels summary summary_de summary_en source tags skills previous next series_overview ai_assistance relations metadata_version].freeze
   TYPES = %w[ProfilePage Article ShortThought CV Project ProfessionalExperience Education Skill Contact ProfileFragment].freeze
   STATUSES = %w[draft proposed preview reviewed published private archived deprecated].freeze
   # Which article statuses each publication target renders. The target decides
@@ -55,6 +55,12 @@ class ProfileArtifactValidator
   # escaped, nothing after the attribute list.
   STATUS_NOTICE_DIRECTIVE = %r{\Ainclude::\{docfile\}/\.\./generated/\{docname\}-status\.adoc\[[^\]]*\]\s*\z}.freeze
   COMMENT_BLOCK_DELIMITER = %r{\A/{4,}\s*\z}.freeze
+  # The section on the legal page of every site language that says how AI is
+  # used in writing. Each article's AI assistance badge links here, so the id
+  # is the same in every language and is part of the published address.
+  AI_ASSISTANCE_ANCHOR = 'ai-writing'
+  # The badge as the header template renders it (theme/doctitle.adoc).
+  AI_ASSISTANCE_BADGE = %r{<a class="ai-assistance" href="([^"]*)">(.*?)</a>}m.freeze
   # Ubiquitous tags carry no discriminating meaning across articles. They are
   # ignored when computing related-article tag overlap, and the validator warns
   # when an article relies on them. Keep meaningful topical tags (for example
@@ -974,6 +980,113 @@ class ProfileArtifactValidator
     end
   end
 
+  # Writes one AI assistance include per article next to it, empty for an
+  # article that declares no `ai_assistance`. docheader.adoc includes it for
+  # every page, ahead of the page header, so the badge reaches an article
+  # without a line in its body: a translation's digest covers the original's
+  # whole source, and stating the AI involvement must not mark it outdated.
+  #
+  # The include sits in the document header, so it holds attribute entries and
+  # nothing else. The wording is the article's own, in its language; the link
+  # goes to the legal page of the page language through the link registry.
+  def generate_ai_assistance_includes(artifacts)
+    articles = artifacts.select { |artifact| artifact.metadata['type'] == 'Article' }
+
+    clean_generated_ai_assistance_includes
+
+    articles.map do |article|
+      include_dir = article_source_path(article).dirname.join('generated')
+      FileUtils.mkdir_p(include_dir)
+      path = include_dir.join("#{article_slug(article)}-ai-assistance.adoc")
+      path.write(render_ai_assistance(article), encoding: 'UTF-8')
+      path
+    end
+  end
+
+  def render_ai_assistance(article)
+    wording = article.metadata['ai_assistance']
+    return '' if blank?(wording)
+
+    [":ai_assistance: #{wording.strip}",
+     ":ai_assistance_href: {url_legal}##{AI_ASSISTANCE_ANCHOR}",
+     ''].join("\n")
+  end
+
+  def clean_generated_ai_assistance_includes
+    Dir.glob(profile_dir.join('**', 'generated', '*-ai-assistance.adoc').to_s).each do |path|
+      File.delete(path)
+    end
+  end
+
+  # Asks a rendered target whether every article shows the AI assistance badge
+  # its metadata declares, and only that one: the article's own wording, linked
+  # to a page of the article's language that carries the AI section. The
+  # generator, the header template, the link registry and the legal page each
+  # hold a part of the badge, and a reader is the only one who would notice a
+  # wrong part. Returns one finding per problem, relative to `output_root`.
+  def ai_assistance_badge_findings(artifacts, output_root:)
+    output_root = Pathname.new(output_root).expand_path
+    articles = artifacts.select { |artifact| artifact.metadata['type'] == 'Article' }
+
+    articles.flat_map do |article|
+      output = artifact_output_path(article)
+      next [] if output.nil?
+
+      page = output_root.join(output)
+      next [] unless page.file?
+
+      ai_assistance_page_findings(article, page, output_root)
+    end
+  end
+
+  def ai_assistance_page_findings(article, page, output_root)
+    where = relative_to(page, output_root)
+    badges = page.read(encoding: 'UTF-8').scan(AI_ASSISTANCE_BADGE)
+    wording = article.metadata['ai_assistance']
+
+    if blank?(wording)
+      return badges.empty? ? [] : ["#{where} shows an AI assistance badge, but its article declares none"]
+    end
+    return ["#{where} shows no AI assistance badge, but its article declares '#{wording}'"] if badges.empty?
+    return ["#{where} shows #{badges.length} AI assistance badges instead of one"] if badges.length > 1
+
+    href, text = badges.first
+    findings = []
+    expected_text = asciidoc_escaped(wording.strip)
+    findings << "#{where} shows the AI assistance badge as '#{text}' instead of '#{expected_text}'" unless text == expected_text
+
+    target, fragment = href.split('#', 2)
+    unless fragment == AI_ASSISTANCE_ANCHOR
+      findings << "#{where} links its AI assistance badge to '#{href}', not to '##{AI_ASSISTANCE_ANCHOR}'"
+      return findings
+    end
+
+    target_page = page.dirname.join(target.to_s).expand_path
+    unless target_page.file?
+      findings << "#{where} links its AI assistance badge to '#{href}', which the target does not contain"
+      return findings
+    end
+
+    target_html = target_page.read(encoding: 'UTF-8')
+    language = artifact_language(article)
+    target_language = target_html[/<html[^>]*\blang="([^"]*)"/, 1]
+    unless target_language == language
+      findings << "#{where} links its AI assistance badge to #{relative_to(target_page, output_root)}, " \
+                  "a page in '#{target_language}' rather than the article's language '#{language}'"
+    end
+    unless target_html.include?(%(id="#{AI_ASSISTANCE_ANCHOR}"))
+      findings << "#{relative_to(target_page, output_root)} has no section '##{AI_ASSISTANCE_ANCHOR}' " \
+                  "for the AI assistance badge of #{where}"
+    end
+    findings
+  end
+
+  # A header attribute value as Asciidoctor puts it into the page: the header
+  # substitutions replace these three characters and leave quotes alone.
+  def asciidoc_escaped(value)
+    value.gsub('&', '&amp;').gsub('<', '&lt;').gsub('>', '&gt;')
+  end
+
   # A generated notice only reaches the page through the include line in the
   # article. An article without that line - most likely one written by hand in
   # the private repository - would render as if it were finished, so the line is
@@ -1310,6 +1423,10 @@ class ProfileArtifactValidator
       validate_boolean(artifact, 'series_overview')
       if artifact.metadata.key?('series_overview') && artifact.metadata['type'] != 'Article'
         errors << "#{relative(artifact.path)} 'series_overview' is only allowed for Articles"
+      end
+      validate_string(artifact, 'ai_assistance', pattern: /\A[^\r\n]+\z/, required: false)
+      if artifact.metadata.key?('ai_assistance') && artifact.metadata['type'] != 'Article'
+        errors << "#{relative(artifact.path)} 'ai_assistance' is only allowed for Articles"
       end
       validate_string_array(artifact, 'audience')
       validate_string_array(artifact, 'channels', allowed: CHANNELS)
@@ -2774,6 +2891,7 @@ if $PROGRAM_NAME == __FILE__
     list_target_asset_dirs: false,
     verify_public_target_output: false,
     verify_target_completeness: false,
+    verify_ai_assistance_badges: false,
     includes_dir: nil,
     target: 'public',
     output_root: nil
@@ -2795,6 +2913,8 @@ if $PROGRAM_NAME == __FILE__
     parser.on('--verify-public-target-output') { options[:verify_public_target_output] = true }
     # The converse: every article page the target's status set selects is there.
     parser.on('--verify-target-completeness') { options[:verify_target_completeness] = true }
+    # The AI assistance badges of a rendered target; needs --output-root.
+    parser.on('--verify-ai-assistance-badges') { options[:verify_ai_assistance_badges] = true }
     # Where the shared includes live. A content root that owns none - the private
     # repository, per ADR-009 - points at the tree that does.
     parser.on('--includes-dir PATH') { |value| options[:includes_dir] = Pathname.new(value) }
@@ -2895,6 +3015,24 @@ if $PROGRAM_NAME == __FILE__
     exit(1)
   end
 
+  # Asked of a rendered target like the publication status above, and for the
+  # same reason no findings of the metadata are reported here: the validator
+  # task owns those.
+  if options[:verify_ai_assistance_badges]
+    output_root = options[:output_root] or abort('--verify-ai-assistance-badges needs --output-root')
+    abort("#{output_root} does not exist") unless output_root.directory?
+
+    findings = validator.ai_assistance_badge_findings(validator.scan_artifacts, output_root: output_root)
+    if findings.empty?
+      puts "Every article in #{output_root} shows the AI assistance badge its metadata declares."
+      exit(0)
+    end
+
+    warn "AI assistance badges in #{output_root} do not match the article metadata:"
+    findings.each { |finding| warn "  - #{finding}" }
+    exit(1)
+  end
+
   artifacts = validator.validate
   if options[:compare_root]
     compare_root = options[:compare_root].expand_path
@@ -2936,6 +3074,8 @@ if $PROGRAM_NAME == __FILE__
     puts "Generated #{note_paths.length} translation note(s)."
     notice_paths = validator.generate_status_notices(artifacts)
     puts "Generated #{notice_paths.length} status notice(s)."
+    ai_assistance_paths = validator.generate_ai_assistance_includes(artifacts)
+    puts "Generated #{ai_assistance_paths.length} AI assistance include(s)."
     switcher_paths = validator.generate_language_switchers(artifacts)
     puts "Generated #{switcher_paths.length} language switcher(s)."
     alternates_path = validator.generate_language_alternates(

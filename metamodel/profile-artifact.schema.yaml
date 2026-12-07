@@ -155,6 +155,19 @@ properties:
       topic of its own. Generated selections that fill places automatically,
       such as the CV's selected publications, skip it; listings still show it.
       Only valid on Article artifacts.
+  ai_assistance:
+    type: string
+    minLength: 1
+    pattern: "^[^\\r\\n]+$"
+    description: >-
+      Reader-facing wording, in the article's own language, of how AI took part
+      in writing this article, for example "Mit KI ausformuliert und
+      überarbeitet" or "KI-gestütztes Lektorat". It describes this article's
+      actual AI involvement, so each article and each translation states its
+      own. Rendered as a badge next to the author line that links to the
+      section on AI use on the legal page of the same language. Absent means no
+      badge. One line, because it becomes a header attribute. Only valid on
+      Article artifacts.
   relations:
     type: array
     items:
@@ -185,3 +198,4 @@ allOf:
         previous: false
         next: false
         series_overview: false
+        ai_assistance: false

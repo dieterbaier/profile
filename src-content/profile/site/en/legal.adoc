@@ -115,3 +115,9 @@ Providing your data is not required by law or contract. Without transmitting the
 == Disclaimer
 
 The content of this website has been compiled with the greatest possible care. However, no guarantee can be given for the accuracy, completeness and topicality of the content.
+
+
+[#ai-writing]
+== How I use AI in my writing
+
+How I use AI varies from one article to another. The note on each article explains how AI contributed. I decide which suggestions to use, review the final version, and take editorial responsibility for what I publish.

@@ -741,6 +741,25 @@ tasks.register('testProfileStatusNotice') {
     }
 }
 
+tasks.register('testProfileAiAssistance') {
+    description = 'Runs the article AI assistance badge behaviour tests.'
+    group = 'verification'
+    inputs.files('scripts/validate-profile-metamodel.rb', 'test/profile_ai_assistance_test.rb')
+    inputs.files('features/article-ai-assistance.feature')
+    // The rendering scenarios copy the real header, includes and interface
+    // terms; the legal scenario reads the real legal pages.
+    inputs.dir('src-content/profile/includes/i18n')
+    inputs.files('src-content/profile/includes/docheader.adoc', 'src-content/profile/includes/menue.adoc',
+                 'src-content/theme/doctitle.adoc',
+                 'src-content/profile/site/legal.adoc', 'src-content/profile/site/en/legal.adoc')
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', '-Itest', 'test/profile_ai_assistance_test.rb'
+        }
+    }
+}
+
 tasks.register('testProfileListings') {
     description = 'Runs the article listing generator behaviour tests.'
     group = 'verification'
@@ -861,6 +880,29 @@ tasks.register('verifyPublicTargetHasOnlyPublishedArticles') {
     }
 }
 
+// Asked of the rendered site rather than of the metadata: the badge's wording
+// comes from the sidecar, its place from the header template, its link from the
+// link registry and its target from the legal page, and only the finished page
+// shows whether the four still agree in every language.
+tasks.register('verifySiteAiAssistanceBadges') {
+    description = 'Fails when an article in build/site does not show the AI assistance badge its metadata declares.'
+    group = 'verification'
+    mustRunAfter tasks.named('buildSite')
+
+    inputs.files(fileTree('src-content/profile') {
+        include '**/*.profile.yaml'
+        exclude '**/generated/**'
+    })
+    inputs.files('scripts/validate-profile-metamodel.rb')
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', 'scripts/validate-profile-metamodel.rb', '--verify-ai-assistance-badges',
+                    '--output-root', layout.buildDirectory.dir('site').get().asFile.absolutePath
+        }
+    }
+}
+
 tasks.register('verifyNoArticleSummariesInGeneratedOutputs') {
     mustRunAfter tasks.named('buildSite')
 
@@ -963,6 +1005,7 @@ tasks.named('buildSite') {
     finalizedBy tasks.named('verifySiteAssetReferences')
     finalizedBy tasks.named('verifySiteThemeVersions')
     finalizedBy tasks.named('verifySiteHasNoBuildState')
+    finalizedBy tasks.named('verifySiteAiAssistanceBadges')
 }
 
 // ---------------------------------------------------------------------------

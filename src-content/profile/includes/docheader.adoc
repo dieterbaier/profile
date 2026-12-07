@@ -6,6 +6,12 @@ include::./i18n/cascade.adoc[]
 // default language otherwise. Values are relative to {basedir}, so they work at
 // any page depth and in the local and PDF builds.
 include::./generated/i18n/links-{lang}.adoc[opts=optional]
+// How AI took part in writing this page, generated from the article's own
+// metadata. Included here rather than from the article body, so declaring it
+// leaves the article's source - and a translation's digest of it - untouched.
+// After the link registry, which the badge's link is built from. Absent for
+// every page that is not an article.
+include::{docfile}/../generated/{docname}-ai-assistance.adoc[opts=optional]
 :docinfo: shared
 :docinfodir: {includesdir}/docinfo/
 ifndef::basedir[]
