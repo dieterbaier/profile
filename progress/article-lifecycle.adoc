@@ -65,6 +65,7 @@ Nebenbefunde:
 * [x] Diagramm-Cache landet im Site-Output — #139, PR #140
 * [ ] `testPrivateCheckoutContract` hängt vom PATH eines fremden Daemons ab — #145
 * [ ] Generierte Traceability-Views werden nirgends inkludiert — #90
+* [ ] Gelöschte generierte Includes neben den Artikeln bleiben unbemerkt — #159
 
 Zwei Reihenfolgen sind weiterhin tragend. **#88 vor #79:** ADR-011 nimmt die
 Zugangsschranke vor dem Preview weg und setzt den Hinweis an ihre Stelle;
