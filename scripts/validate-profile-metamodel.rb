@@ -2481,8 +2481,8 @@ class ProfileArtifactValidator
   end
 
   def render_navigation(article, all_articles, by_id)
-    previous = lookup_article(by_id, article.metadata['previous'])
-    nxt = lookup_article(by_id, article.metadata['next'])
+    previous = series_link_target(by_id, article.metadata['previous'])
+    nxt = series_link_target(by_id, article.metadata['next'])
     related = related_articles(article, all_articles)
 
     sections = [
@@ -2622,6 +2622,16 @@ class ProfileArtifactValidator
 
   def meaningful_tags(article)
     Array(article.metadata['tags']) - UBIQUITOUS_TAGS
+  end
+
+  # A series neighbour the target being generated for renders, or nil. A
+  # preview article may point at a part that is still a draft; the preview
+  # target does not render that part, so a link to it would lead nowhere.
+  # For the public target this changes nothing that is rendered: validation
+  # already refuses a published article whose neighbour is unpublished.
+  def series_link_target(by_id, id)
+    target = lookup_article(by_id, id)
+    target if target && @listed_statuses.include?(target.metadata['status'])
   end
 
   def lookup_article(by_id, id)

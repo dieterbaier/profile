@@ -45,6 +45,11 @@ Feature: Preview site target
     When the article listings and navigation are generated for the preview target
     Then the preview article appears in the listings, on its tag page, and among the related articles
 
+  Scenario: A series link to a part the preview target does not render is left out
+    Given a preview article whose previous part is published and whose next part is still a draft
+    When the article navigation is generated for the preview target
+    Then it links the published part and not the draft
+
   Scenario: Generating for the preview target leaves the public tree untouched
     Given a public tree whose listings were generated for the public target and a staged copy of it
     When the listings and navigation are generated for the preview target in the staged copy

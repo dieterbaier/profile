@@ -61,7 +61,7 @@ class ProfilePreviewTargetTest < Minitest::Test
       'metadata_version' => ProfileArtifactValidator.supported_metadata_versions.first,
       'source' => source_rel
     }
-    metadata['tags'] = spec[:tags] if spec.key?(:tags)
+    %i[tags previous next].each { |key| metadata[key.to_s] = spec[key] if spec.key?(key) }
     metadata.to_yaml
   end
 
@@ -141,6 +141,27 @@ class ProfilePreviewTargetTest < Minitest::Test
       assert_includes (root + 'articles/lists/all.adoc').read, 'soon.html'
       assert_includes (root + 'articles/lists/tag-shared.adoc').read, 'soon.html'
       assert_includes (root + 'articles/generated/live-navigation.adoc').read, 'soon.html'
+    end
+  end
+
+  def test_a_series_link_to_a_part_the_preview_target_does_not_render_is_left_out
+    # Given: a preview article whose previous part is published and whose next part is still a draft
+    spec = [
+      { id: 'ART-7871-first', slug: 'first', title: 'First', status: 'published' },
+      { id: 'ART-7872-second', slug: 'second', title: 'Second', status: 'preview',
+        previous: 'ART-7871-first', next: 'ART-7873-third' },
+      { id: 'ART-7873-third', slug: 'third', title: 'Third', status: 'draft' }
+    ]
+
+    with_tree(spec) do |validator, artifacts, root|
+      # When: the article navigation is generated for the preview target
+      validator.generate_article_navigation(artifacts)
+      navigation = (root + 'articles/generated/second-navigation.adoc').read
+
+      # Then: it links the published part and not the draft
+      assert_includes navigation, 'href="first.html" rel="prev"'
+      refute_includes navigation, 'third.html'
+      refute_includes navigation, 'rel="next"'
     end
   end
 
