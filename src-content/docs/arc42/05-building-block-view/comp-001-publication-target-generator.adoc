@@ -65,9 +65,17 @@ It does not own:
 |===
 | Target | Article eligibility | HTML metadata
 | Public | `status: published` and `channels` includes `website` | canonical links allowed, search indexing allowed
-| Preview | `status: preview` plus public context | no canonical links, `noindex`
+| Preview | `status: preview` and `status: published`, inside the public site | no canonical links, `noindex`
 | Private | private repository content plus preview and published context | no canonical links, `noindex`
 |===
+
+=== Target-Specific Generation
+
+Listings, related-article suggestions, and link registries are generated into the source tree a site build renders, so their content depends on the target they are generated for. The public target generates into the repository tree. The preview target (https://github.com/dieterbaier/profile/issues/78[#78]) stages a copy of the public sources below the build directory and runs the same generators there with its own status set, then renders from that copy. Two targets therefore never share a generated tree, and `build/site` does not depend on whether, or in which order, `build/site-preview` is built in the same run.
+
+The status set changes what the listings and suggestions offer and nothing else. Validation rules about what may be published, the CV publication selection, and the article comment allowlist remain tied to `status: published` for every target.
+
+A rendered target is checked in both directions: nothing its status set rules out is present, and every article it selects has a page. The second check exists because a renderer pointed at a tree that is filled while the build runs can render nothing without failing (https://github.com/dieterbaier/profile/issues/72[#72]).
 
 === Implementation Guard
 

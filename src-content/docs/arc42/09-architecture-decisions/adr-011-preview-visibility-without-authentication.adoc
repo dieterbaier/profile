@@ -122,7 +122,7 @@ The decision holds; the mechanisms that carry it are at different stages.
 |===
 | Rule | State | Where
 | Preview served without authentication | decided | Nothing to implement; the preview deployment is https://github.com/dieterbaier/profile/issues/79[#79]
-| `noindex`, no canonical link on preview pages | decided, not implemented | https://github.com/dieterbaier/profile/issues/78[#78]
+| `noindex`, no canonical link on preview pages | implemented | https://github.com/dieterbaier/profile/issues/78[#78]: `buildSitePreview` marks every page of `build/site-preview`, and `verifyPreviewTargetIsNotIndexable` asks the rendered target whether each page carries the tag and no canonical link
 | No generated link from the public site to preview | implemented | Public listings, navigation, and related entries carry `published` only
 | No hand-written link from the public site to preview | decided, not implemented | Checked as part of https://github.com/dieterbaier/profile/issues/79[#79]
 | Visible notice on every article that is not published | implemented | https://github.com/dieterbaier/profile/issues/88[#88]: a generated `<slug>-status.adoc` per article, wording per status from the interface terms; validation fails for an unfinished article that does not include it
