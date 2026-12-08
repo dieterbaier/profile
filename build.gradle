@@ -959,15 +959,23 @@ tasks.register('verifyNoArticleSummariesInGeneratedOutputs') {
 }
 
 // CV
-asciidoctorBase('buildCVPersonal','','src-content/profile/cv', 'build/cv', ['cv.adoc'],true, 'pdf', [ // personal PDF (not deployed to the site)
-                                                                       'cvprint'       : 'true',
-                                                                       'contact-street': env('CONTACT_STREET') ?: '.',
-                                                                       'contact-plz'   : env('CONTACT_PLZ') ?: '.',
-                                                                       'contact-city'  : env('CONTACT_CITY') ?: '.',
-                                                                       'contact-tel'   : env('CONTACT_TEL') ?: '.',
-                                                                       'contact-tel-print': env('CONTACT_TEL_PRINT') ?: '.',
-                                                                       'contact-email' : env('CONTACT_EMAIL') ?: '.'
-])
+// What the personal PDF adds to the downloadable one. verifyCvVariants allows
+// exactly these attributes to differ, so a new personal attribute is declared
+// here once and cannot slip past the comparison. Switches go to the comparison
+// with their value; private contact values stay in the build. Issue #160.
+def cvPersonalSwitches = [
+        'cvprint'       : 'true'
+]
+def cvPersonalContact = [
+        'contact-street': env('CONTACT_STREET') ?: '.',
+        'contact-plz'   : env('CONTACT_PLZ') ?: '.',
+        'contact-city'  : env('CONTACT_CITY') ?: '.',
+        'contact-tel'   : env('CONTACT_TEL') ?: '.',
+        'contact-tel-print': env('CONTACT_TEL_PRINT') ?: '.',
+        'contact-email' : env('CONTACT_EMAIL') ?: '.'
+]
+def cvPersonalAttributes = cvPersonalSwitches + cvPersonalContact
+asciidoctorBase('buildCVPersonal','','src-content/profile/cv', 'build/cv', ['cv.adoc'],true, 'pdf', cvPersonalAttributes) // personal PDF (not deployed to the site)
 asciidoctorBase('buildCVSite','','src-content/profile/cv', 'build/site', [],true) // HTML
 asciidoctorBase('buildCVDownload','buildCVSite','src-content/profile/cv', 'build/site', ['cv.adoc'],false, 'pdf') // PDF download
 // The HTML task above already renders every language, because it filters no
@@ -1595,6 +1603,19 @@ tasks.register('testRenderedAssetReferences') {
     }
 }
 
+tasks.register('testCvVariants') {
+    description = 'Runs the CV variant comparison behaviour tests.'
+    group = 'verification'
+    inputs.files('scripts/verify-cv-variants.rb', 'test/cv_variants_test.rb',
+                 'features/cv-variants.feature')
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', '-Itest', 'test/cv_variants_test.rb'
+        }
+    }
+}
+
 tasks.register('testTargetBuildState') {
     description = 'Runs the rendered-target build-state behaviour tests.'
     group = 'verification'
@@ -1805,8 +1826,42 @@ tasks.named('buildReadmeDocbook') {
     dependsOn tasks.named('generateProfileArtifacts')
 }
 
+// The two CV PDFs come from one source and differ only in the contact block and
+// the cover picture. The comparison runs on the parsed source, before either PDF
+// is rendered, so it needs no PDF tooling and stops the build early. Switches
+// such as cvprint are passed with their value, because a condition may test it;
+// of the contact attributes only the names are passed, so the private values
+// stay out of the process list.
+tasks.register('verifyCvVariants') {
+    description = 'Fails when the personal and the downloadable CV PDF differ beyond the contact block.'
+    group = 'verification'
+    mustRunAfter tasks.named('generateProfileArtifacts')
+    inputs.file('scripts/verify-cv-variants.rb')
+    inputs.property('personalSwitches', cvPersonalSwitches)
+    inputs.property('personalContactNames', cvPersonalContact.keySet().sort())
+    inputs.dir('src-content/profile/cv')
+    inputs.dir('src-content/profile/includes')
+
+    doLast {
+        def arguments = ['ruby', 'scripts/verify-cv-variants.rb',
+                         '--cv', file('src-content/profile/cv/cv.adoc').absolutePath,
+                         '--base-dir', projectDir.absolutePath,
+                         '--attribute', "includesdir=${file('src-content/profile/includes').absolutePath}",
+                         '--attribute', 'buildsite=true',
+                         '--attribute', 'skip-front-matter=']
+        cvPersonalSwitches.each { name, value -> arguments += ['--personal-attribute', "${name}=${value}"] }
+        cvPersonalContact.keySet().each { arguments += ['--personal-attribute', it] }
+        execOperations.exec { commandLine arguments }
+    }
+}
+
 tasks.named('buildCVPersonal') {
     dependsOn tasks.named('generateProfileArtifacts')
+    dependsOn tasks.named('verifyCvVariants')
+}
+
+tasks.named('buildCVDownload') {
+    dependsOn tasks.named('verifyCvVariants')
 }
 
 tasks.named('buildCVSite') {

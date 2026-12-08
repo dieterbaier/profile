@@ -1,0 +1,64 @@
+= Profil und CV schärfen
+
+Besucher und Auftraggeber sollen früh erkennen, wobei ich als Softwarearchitekt
+unterstütze und wie KI-gestützte Architekturarbeit die bisherigen Schwerpunkte
+ergänzt — #160.
+
+*Status:* PR #161 offen von `issue_160`, Review-Befunde F1–F3 zum Guard nachgearbeitet, wartet auf erneute Prüfung.
+
+== The plan
+
+[options="checklist"]
+* [x] Kurzprofil aus einer Quelle für Startseite, Web-CV und PDF-CV,
+  mit Link auf die KI-Serie
+* [x] envite-Station: Kundenprojekte und Mitwirkung an der internen Software
+  Factory in der ausführlichen Fassung, von der envite freigegeben
+* [x] Projekte und Kenntnismatrix: Toolkit und letterwright als eigene
+  Open-Source-Projekte gestrafft, KI-Zeile präzisiert, Camunda-Ergebnis nennt
+  die Änderung statt einer ungemessenen Wirkung
+* [x] PDF-Lesefluss: Einträge unteilbar, feste Umbrüche vor Projekten und
+  Kenntnissen
+* [x] Beide PDFs in kompakter Form; `verifyCvVariants` prüft, dass sie sich nur im
+  Kontaktblock und im Deckblattbild unterscheiden
+* [x] Englische Inhalte nachgezogen, soweit vorhanden (Kurzprofil, Profil,
+  Kenntnismatrix); Projekte und Stationen haben keine englische Fassung
+* [ ] Review im PR mit Sichtprüfung von Web-CV und Download-PDF — erster
+  Durchgang: Inhalte tragen, der Guard sah den Wert von `cvprint` und Bildziele
+  nicht; zweiter Durchgang: beide Varianten brauchen dieselbe Uhr; alles
+  nachgearbeitet
+
+Inhalt vor Layout: Umbrüche und Leerflächen im PDF hängen an den Texten davor,
+eine Layoutprüfung vor Schritt 3 wäre wertlos.
+
+== Where we are
+
+`includes/i18n/<lang>/profile/profile_summary.adoc` ist das Kurzprofil,
+`profile_lead.adoc` sein erster Satz als Attribut. Die Startseite zeigt den Satz
+im Intro und setzt `profile-lead-in-intro`, damit er nicht doppelt erscheint.
+Der Web-CV bindet das Kurzprofil vor den persönlichen Angaben ein, das PDF über
+`profile.adoc`. Der frühere KI-Absatz in `profile.adoc` ist darin aufgegangen.
+
+Projekt- und Stationseinträge tragen `[%unbreakable]`. Das persönliche PDF hatte
+ungewollt die Langform der Projekte; jetzt teilen beide PDFs Inhalt und Umbrüche,
+und nur der längere Kontaktblock kostet dort eine Seite. Die Kontakttabelle trägt
+die Rolle `contact`; nur sie und die Attribute aus `cvPersonalAttributes` in
+`build.gradle` dürfen von `cvprint` abhängen. Der Guard bekommt Schalter wie
+`cvprint=true` mit ihrem Wert, private Kontaktwerte nur als Namen, und vergleicht
+alle benannten Blockattribute, also auch Bildziele. Beide Varianten lädt er mit
+derselben Uhr, sonst unterscheiden sich `localtime` und `localdatetime` an einer
+Sekundengrenze.
+
+== Open in this topic
+
+* Erneute Prüfung des Guards im PR, danach Merge (Squash oder Rebase).
+
+== Checks
+
+[source,sh]
+----
+./gradlew validateProfileMetamodel buildAll testCvVariants
+----
+
+Die PDFs liegen danach unter `build/site/cv.pdf` und `build/cv/cv.pdf`; das
+zweite enthält private Kontaktdaten und gehört in keinen PR. Ohne Poppler lassen sich die Seiten
+über PDFKit rendern (`PDFPage.thumbnail`).

@@ -4,7 +4,7 @@ ifdef::buildsite[]
 :projects-chrono-base: {basedir}/projects.adoc#projects_chrono
 endif::[]
 ifeval::["{backend}" == "pdf"]
-:projects-chrono-base: https://dieterbaier.eu/projects.html#certificates
+:projects-chrono-base: https://dieterbaier.eu/projects.html#projects_chrono
 :weitereProjekteText: Weitere Projekte findet man auf meiner Website
 endif::[]
 

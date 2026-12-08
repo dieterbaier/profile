@@ -1,0 +1,3 @@
+// Leitsatz des Kurzprofils (#160). Nur Attribut, keine Ausgabe: die Startseite
+// zeigt ihn im Intro, profile_summary.adoc überall sonst.
+:profile_lead: Ich unterstütze Teams bei der Architektur und Integration komplexer Softwaresysteme.

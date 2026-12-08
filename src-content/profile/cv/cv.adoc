@@ -2,6 +2,13 @@ include::{includesdir}/cvheader.adoc[]
 
 include::{includesdir}/i18n/{lang}/contact/setContactAttributes.adoc[]
 ifeval::["{backend}" == "html5"]
+// Kurzprofil vor den persönlichen Angaben (#160); das PDF zeigt dieselbe
+// Quelle am Anfang des Profils (cvheader.adoc).
+[.highlight]
+--
+include::{includesdir}/i18n/{lang}/profile/profile_summary.adoc[]
+--
+
 [subs="attributes,macros"]
 ++++
 <div class="intro">
@@ -40,8 +47,6 @@ include::{includesdir}/i18n/{lang}/projects/listOfProjects.adoc[]
 // empty when nothing qualifies, so the CV shows no empty heading.
 include::{includesdir}/generated/cv/publications-{lang}.adoc[opts=optional]
 
-<<<
-
 [.new-section]
 == Weiter- und Ausbildung
 === Weiterbildung
@@ -51,6 +56,11 @@ include::{includesdir}/i18n/{lang}/education/certificates.adoc[]
 === Ausbildung
 
 include::{includesdir}/i18n/{lang}/education/education.adoc[]
+
+// Die Kenntnisse bleiben im PDF auf einer Seite (#160).
+ifeval::["{backend}" == "pdf"]
+<<<
+endif::[]
 
 [.new-section]
 == Kenntnisse

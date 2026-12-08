@@ -1,5 +1,5 @@
 ifeval::["{backend}" != "html5"]
-[cols="1,2", frame=none, grid=none]
+[cols="1,2", frame=none, grid=none, role=contact]
 !===
 
 ifndef::cvprint[]

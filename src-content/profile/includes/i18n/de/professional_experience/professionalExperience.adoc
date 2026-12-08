@@ -1,6 +1,8 @@
 ifeval::["{type}" == "cv"]
 [.compact]
 endif::[]
+// Im PDF bleibt ein Eintrag auf einer Seite (#160); HTML ignoriert die Option.
+[%unbreakable]
 --
 [.subtle.larger]#{pe-timeframe}# [.larger]#*{pe-company}*# +
 *{pe-role}*

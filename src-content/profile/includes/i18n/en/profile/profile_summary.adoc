@@ -1,0 +1,12 @@
+// Short profile (#160): one source for the home page, web CV and PDF CV.
+// The home page shows the first sentence in the intro next to the picture and
+// sets profile-lead-in-intro for that; it is then not repeated here.
+include::profile_lead.adoc[]
+
+ifndef::profile-lead-in-intro[]
+{profile_lead}
+endif::[]
+My focus is on *distributed, process-oriented applications* and *traceable architecture decisions*.
+To support this, I also develop and test ways of working in which *AI agents work on a versioned project context* and their results are *checked against requirements and architecture*.
+The aim: architecture knowledge survives when people or agents change, changes can be checked against existing decisions, and quality requirements become verifiable.
+I describe what this looks like in practice in the article series https://dieterbaier.eu/en/articles/ai/ai-serie.html[AI in architecture work].

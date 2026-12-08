@@ -1,3 +1,4 @@
+- Softwarearchitekt und Berater in Kundenprojekten; die Aufgaben richten sich nach dem jeweiligen Projekt (siehe Relevante Projekte)
+- Beratende Mitwirkung und Diskussionspartner beim Aufbau der internen Software Factory: KI-Agenten bearbeiten freigegebene Tickets in einer isolierten Umgebung bis zum prüfbaren Merge Request; gemergt wird nur nach menschlichem Review, und jeder Lauf wird mit Kosten, Energieverbrauch und Emissionen erfasst
+- Mitaufbau des Beratungsfeldes „Sustainable Software Architecture“ und Beratung von Kunden zu nachhaltigen Softwarearchitekturen
 - Aufbau der internen IT-Infrastruktur (HR-, CRM- und Collaboration-Systeme)
-- Mitaufbau des Beratungsfeldes „Sustainable Software Architecture“
-- Beratung von Kunden im Bereich nachhaltiger Softwarearchitekturen
