@@ -6,6 +6,8 @@ endif::[]
 [discrete]
 == Profile
 
+include::profile_summary.adoc[]
+
 For over *30 years* I have worked in software development, focusing on the *architecture and integration of complex application systems*.
 
 My career began as a software developer and led, by way of international integration projects, to *software architect and IT consultant*. During the 1990s I worked for *Uniquare (then Genesis)* as a *systems integrator and technical coach* on banking projects in *South Africa, Moscow and Kuala Lumpur*.
@@ -16,7 +18,6 @@ Today I help companies design and build *distributed, process-oriented systems*,
 
 I am also increasingly concerned with *sustainability in software architecture*, in particular the *effect of IT systems on energy consumption and the environment*.
 
-In my architecture work I use *AI assistants* within clear guardrails: *requirements, architecture decisions and quality criteria* are *versioned in the repository* and form the agents' working basis. A *separate review* checks the implementation against these artefacts, not the session that produced it.
 
 ifeval::['{includeskillmatrix}' == 'true']
 [discrete]

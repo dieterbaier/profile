@@ -1,0 +1,3 @@
+// Lead sentence of the short profile (#160). Attribute only, no output: the
+// home page shows it in the intro, profile_summary.adoc everywhere else.
+:profile_lead: I help teams with the architecture and integration of complex software systems.

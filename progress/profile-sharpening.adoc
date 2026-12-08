@@ -1,0 +1,47 @@
+= Profil und CV schärfen
+
+Besucher und Auftraggeber sollen früh erkennen, wobei ich als Softwarearchitekt
+unterstütze und wie KI-gestützte Architekturarbeit die bisherigen Schwerpunkte
+ergänzt — #160.
+
+*Status:* in flight auf `issue_160`.
+
+== The plan
+
+[options="checklist"]
+* [x] Kurzprofil aus einer Quelle für Startseite, Web-CV und PDF-CV,
+  mit Link auf die KI-Serie
+* [ ] envite-Station: Kundenprojekte und Mitwirkung an der internen Software
+  Factory — Entwurf steht, Freigabe des Wortlauts durch den Autor offen
+* [ ] Projekte und Kenntnismatrix: Toolkit und letterwright straffen, KI-Zeile
+  der Kenntnismatrix präzisieren, Ergebnisformulierungen nur mit belegten Angaben
+* [ ] PDF-Lesefluss: Leerflächen, Umbrüche, zusammengehörige Projektblöcke
+* [ ] Englische Inhalte nachziehen, soweit vorhanden; Review mit Sichtprüfung im PR
+
+Inhalt vor Layout: Umbrüche und Leerflächen im PDF hängen an den Texten davor,
+eine Layoutprüfung vor Schritt 3 wäre wertlos.
+
+== Where we are
+
+`includes/i18n/<lang>/profile/profile_summary.adoc` ist das Kurzprofil,
+`profile_lead.adoc` sein erster Satz als Attribut. Die Startseite zeigt den Satz
+im Intro und setzt `profile-lead-in-intro`, damit er nicht doppelt erscheint.
+Der Web-CV bindet das Kurzprofil vor den persönlichen Angaben ein, das PDF über
+`profile.adoc`. Der frühere KI-Absatz in `profile.adoc` ist darin aufgegangen.
+
+== Open in this topic
+
+* Darf die interne Software Factory der envite öffentlich in diesem Detailgrad
+  beschrieben werden?
+* Der Satz „Seit über 30 Jahren … Architektur und Integration komplexer
+  Anwendungssysteme“ wiederholt jetzt den Leitsatz direkt danach.
+
+== Checks
+
+[source,sh]
+----
+./gradlew validateProfileMetamodel buildSite buildCVDownload
+----
+
+Das PDF liegt danach unter `build/site/cv.pdf`. Ohne Poppler lassen sich die Seiten
+über PDFKit rendern (`PDFPage.thumbnail`).

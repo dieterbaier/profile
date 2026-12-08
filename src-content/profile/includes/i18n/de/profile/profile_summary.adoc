@@ -1,0 +1,12 @@
+// Kurzprofil (#160): eine Quelle für Startseite, Web-CV und PDF-CV.
+// Die Startseite zeigt den ersten Satz im Intro neben dem Bild und setzt
+// dafür profile-lead-in-intro; dann steht er hier nicht ein zweites Mal.
+include::profile_lead.adoc[]
+
+ifndef::profile-lead-in-intro[]
+{profile_lead}
+endif::[]
+Meine Schwerpunkte sind *verteilte, prozessorientierte Anwendungen* und *nachvollziehbare Architekturentscheidungen*.
+Dafür entwickle und erprobe ich auch Arbeitsweisen, mit denen *KI-Agenten auf einem versionierten Projektkontext* arbeiten und ihre Ergebnisse *gegen Anforderungen und Architektur geprüft* werden.
+Das Ziel: Architekturwissen bleibt erhalten, wenn Personen oder Agenten wechseln, Änderungen lassen sich gegen bestehende Entscheidungen prüfen, und Qualitätsanforderungen werden überprüfbar.
+Wie das in der Praxis aussieht, beschreibe ich in der Artikelserie https://dieterbaier.eu/articles/ai/ai-serie.html[KI in der Architekturarbeit].
