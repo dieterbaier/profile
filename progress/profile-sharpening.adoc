@@ -4,16 +4,15 @@ Besucher und Auftraggeber sollen früh erkennen, wobei ich als Softwarearchitekt
 unterstütze und wie KI-gestützte Architekturarbeit die bisherigen Schwerpunkte
 ergänzt — #160.
 
-*Status:* PR offen von `issue_160`, wartet auf Review und die Freigabe durch die envite.
+*Status:* PR #161 offen von `issue_160`, Review-Befunde F1/F2 zum Guard nachgearbeitet, wartet auf erneute Prüfung.
 
 == The plan
 
 [options="checklist"]
 * [x] Kurzprofil aus einer Quelle für Startseite, Web-CV und PDF-CV,
   mit Link auf die KI-Serie
-* [ ] envite-Station: Kundenprojekte und Mitwirkung an der internen Software
-  Factory — die ausführliche Fassung steht im PR und dient als Beispiel für die
-  Klärung mit der envite; vor dem Merge steht fest, was davon öffentlich bleibt
+* [x] envite-Station: Kundenprojekte und Mitwirkung an der internen Software
+  Factory in der ausführlichen Fassung, von der envite freigegeben
 * [x] Projekte und Kenntnismatrix: Toolkit und letterwright als eigene
   Open-Source-Projekte gestrafft, KI-Zeile präzisiert, Camunda-Ergebnis nennt
   die Änderung statt einer ungemessenen Wirkung
@@ -23,7 +22,9 @@ ergänzt — #160.
   Kontaktblock und im Deckblattbild unterscheiden
 * [x] Englische Inhalte nachgezogen, soweit vorhanden (Kurzprofil, Profil,
   Kenntnismatrix); Projekte und Stationen haben keine englische Fassung
-* [ ] Review im PR mit Sichtprüfung von Web-CV und Download-PDF
+* [ ] Review im PR mit Sichtprüfung von Web-CV und Download-PDF — erster
+  Durchgang: Inhalte tragen, der Guard sah den Wert von `cvprint` und Bildziele
+  nicht; beides nachgearbeitet
 
 Inhalt vor Layout: Umbrüche und Leerflächen im PDF hängen an den Texten davor,
 eine Layoutprüfung vor Schritt 3 wäre wertlos.
@@ -40,14 +41,13 @@ Projekt- und Stationseinträge tragen `[%unbreakable]`. Das persönliche PDF hat
 ungewollt die Langform der Projekte; jetzt teilen beide PDFs Inhalt und Umbrüche,
 und nur der längere Kontaktblock kostet dort eine Seite. Die Kontakttabelle trägt
 die Rolle `contact`; nur sie und die Attribute aus `cvPersonalAttributes` in
-`build.gradle` dürfen von `cvprint` abhängen.
+`build.gradle` dürfen von `cvprint` abhängen. Der Guard bekommt Schalter wie
+`cvprint=true` mit ihrem Wert, private Kontaktwerte nur als Namen, und vergleicht
+alle benannten Blockattribute, also auch Bildziele.
 
 == Open in this topic
 
-* Wie weit die interne Software Factory der envite öffentlich beschrieben werden
-  darf, klärt der Autor mit der envite. Die ausführliche Fassung bleibt bis dahin
-  auf dem Branch; Rückfallebene ohne Details: „Aufbau einer agentenbasierten
-  Software Factory“.
+* Erneute Prüfung des Guards im PR, danach Merge (Squash oder Rebase).
 
 == Checks
 
