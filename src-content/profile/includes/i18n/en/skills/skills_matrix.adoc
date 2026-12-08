@@ -46,8 +46,8 @@
 :skill_methods_4_badge: Clean_Code
 :skill_methods_5: Architecture Communication
 :skill_methods_5_badge: Architektur_Kommunikation
-:skill_methods_6: Artificial Intelligence (AI)
-:skill_methods_6_badge: Artificial_Intelligence
+:skill_methods_6: AI-assisted architecture work
+:skill_methods_6_badge: AI--assisted_architecture_work
 
 :skill_platform_title: Platform & Delivery
 :skill_platform_badge_color: yellowgreen

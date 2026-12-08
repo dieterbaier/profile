@@ -46,8 +46,8 @@
 :skill_methods_4_badge: Clean_Code
 :skill_methods_5: Architektur Kommunikation
 :skill_methods_5_badge: Architektur_Kommunikation
-:skill_methods_6: Künstliche Intelligenz (KI)
-:skill_methods_6_badge: Künstliche_Intelligenz
+:skill_methods_6: KI-gestützte Architekturarbeit
+:skill_methods_6_badge: KI--gestützte_Architekturarbeit
 
 :skill_platform_title: Plattform & Auslieferung
 :skill_platform_badge_color: yellowgreen
