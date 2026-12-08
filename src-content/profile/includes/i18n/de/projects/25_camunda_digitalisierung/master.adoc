@@ -9,7 +9,7 @@
 :contribution_2: Full-Stack Entwicklung (React, Spring Boot)
 :contribution_3: Integration mehrerer externer Systeme (REST, SOAP)
 :result_1: End-to-End-Digitalisierung eines zuvor manuellen Prozesses
-:result_2: Signifikante Reduktion manueller Aufwände und Durchlaufzeiten
+:result_2: Medienbrüche und manuelle Übergaben zwischen den beteiligten Stellen entfallen
 :project-contribution-file: 25_camunda_digitalisierung/contribution.adoc
 :project-result-file: 25_camunda_digitalisierung/result.adoc
 
