@@ -49,13 +49,28 @@ module CvVariants
   #
   # `personal_attributes` maps each attribute of the personal build to the value
   # it sets, or to nil when the value is private and a placeholder stands in.
+  #
+  # Both variants are loaded with the same clock. Asciidoctor otherwise reads
+  # the time per load, and a second boundary between the two loads made
+  # localtime and localdatetime differ although the content did not.
   def differences(cv_file:, base_dir:, attributes:, personal_attributes:)
     personal_values = personal_attributes.to_h { |name, value| [name, value || PLACEHOLDER] }
-    download = load(cv_file, base_dir, attributes)
-    personal = load(cv_file, base_dir, attributes.merge(personal_values))
+    shared = clock_attributes(Time.now).merge(attributes)
+    download = load(cv_file, base_dir, shared)
+    personal = load(cv_file, base_dir, shared.merge(personal_values))
 
     block_differences(signature(download), signature(personal)) +
       attribute_differences(download.attributes, personal.attributes, personal_values.keys + COVER_ATTRIBUTES)
+  end
+
+  # The local time attributes as Asciidoctor derives them, including its
+  # SOURCE_DATE_EPOCH rule, fixed once for both loads.
+  def clock_attributes(now)
+    now = Time.at(Integer(ENV['SOURCE_DATE_EPOCH'])).utc if ENV.key?('SOURCE_DATE_EPOCH')
+    localdate = now.strftime('%F')
+    localtime = now.strftime("%T #{now.utc_offset.zero? ? 'UTC' : '%z'}")
+    { 'localdate' => localdate, 'localyear' => now.year.to_s,
+      'localtime' => localtime, 'localdatetime' => "#{localdate} #{localtime}" }
   end
 
   def load(cv_file, base_dir, attributes)

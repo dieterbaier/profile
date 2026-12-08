@@ -6,6 +6,7 @@
 # sanitized scenario title, with Given/When/Then comment anchors inside it.
 
 require 'minitest/autorun'
+require 'minitest/mock'
 require 'tmpdir'
 require 'pathname'
 
@@ -103,5 +104,22 @@ class CvVariantsTest < Minitest::Test
     # Then: both images are reported by their target
     assert_equal 1, found.count { |line| line.start_with?('only in the download PDF: image') && line.include?('target=download.png') }
     assert_equal 1, found.count { |line| line.start_with?('only in the personal PDF: image') && line.include?('target=personal.png') }
+  end
+
+  def test_a_second_boundary_between_the_two_loads_is_not_a_difference
+    # Given: an unchanged CV and a clock that moves on by a second at every reading
+    body = "== Projekte\n\nEin Projekt.\n"
+    start = Time.new(2026, 12, 8, 19, 42, 11, '+01:00')
+    readings = 0
+    clock = lambda do
+      readings += 1
+      start + readings
+    end
+
+    # When: the variants are compared
+    found = Time.stub(:now, clock) { differences_for(body) }
+
+    # Then: nothing is reported
+    assert_empty found
   end
 end

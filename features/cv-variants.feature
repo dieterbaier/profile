@@ -45,3 +45,8 @@ Feature: Both CV PDFs show the same content
     Given a CV that shows a different image in each variant outside the cover
     When the variants are compared
     Then both images are reported by their target
+
+  Scenario: A second boundary between the two loads is not a difference
+    Given an unchanged CV and a clock that moves on by a second at every reading
+    When the variants are compared
+    Then nothing is reported
