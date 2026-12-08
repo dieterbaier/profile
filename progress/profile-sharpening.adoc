@@ -4,7 +4,7 @@ Besucher und Auftraggeber sollen früh erkennen, wobei ich als Softwarearchitekt
 unterstütze und wie KI-gestützte Architekturarbeit die bisherigen Schwerpunkte
 ergänzt — #160.
 
-*Status:* in flight auf `issue_160`.
+*Status:* PR offen von `issue_160`, wartet auf Review und die Freigabe durch die envite.
 
 == The plan
 
@@ -12,8 +12,8 @@ ergänzt — #160.
 * [x] Kurzprofil aus einer Quelle für Startseite, Web-CV und PDF-CV,
   mit Link auf die KI-Serie
 * [ ] envite-Station: Kundenprojekte und Mitwirkung an der internen Software
-  Factory — der Entwurf auf dem Branch dient als Beispiel für die Klärung mit
-  der envite; vor dem PR steht fest, was davon öffentlich bleibt
+  Factory — die ausführliche Fassung steht im PR und dient als Beispiel für die
+  Klärung mit der envite; vor dem Merge steht fest, was davon öffentlich bleibt
 * [x] Projekte und Kenntnismatrix: Toolkit und letterwright als eigene
   Open-Source-Projekte gestrafft, KI-Zeile präzisiert, Camunda-Ergebnis nennt
   die Änderung statt einer ungemessenen Wirkung
@@ -21,7 +21,9 @@ ergänzt — #160.
   Kenntnissen
 * [x] Beide PDFs in kompakter Form; `verifyCvVariants` prüft, dass sie sich nur im
   Kontaktblock und im Deckblattbild unterscheiden
-* [ ] Englische Inhalte nachziehen, soweit vorhanden; Review mit Sichtprüfung im PR
+* [x] Englische Inhalte nachgezogen, soweit vorhanden (Kurzprofil, Profil,
+  Kenntnismatrix); Projekte und Stationen haben keine englische Fassung
+* [ ] Review im PR mit Sichtprüfung von Web-CV und Download-PDF
 
 Inhalt vor Layout: Umbrüche und Leerflächen im PDF hängen an den Texten davor,
 eine Layoutprüfung vor Schritt 3 wäre wertlos.
