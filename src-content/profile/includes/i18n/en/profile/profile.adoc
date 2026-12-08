@@ -8,7 +8,7 @@ endif::[]
 
 include::profile_summary.adoc[]
 
-For over *30 years* I have worked in software development, focusing on the *architecture and integration of complex application systems*.
+For almost *40 years* I have worked in software development.
 
 My career began as a software developer and led, by way of international integration projects, to *software architect and IT consultant*. During the 1990s I worked for *Uniquare (then Genesis)* as a *systems integrator and technical coach* on banking projects in *South Africa, Moscow and Kuala Lumpur*.
 

@@ -12,7 +12,8 @@ ergänzt — #160.
 * [x] Kurzprofil aus einer Quelle für Startseite, Web-CV und PDF-CV,
   mit Link auf die KI-Serie
 * [ ] envite-Station: Kundenprojekte und Mitwirkung an der internen Software
-  Factory — Entwurf steht, Freigabe des Wortlauts durch den Autor offen
+  Factory — der Entwurf auf dem Branch dient als Beispiel für die Klärung mit
+  der envite; vor dem PR steht fest, was davon öffentlich bleibt
 * [ ] Projekte und Kenntnismatrix: Toolkit und letterwright straffen, KI-Zeile
   der Kenntnismatrix präzisieren, Ergebnisformulierungen nur mit belegten Angaben
 * [ ] PDF-Lesefluss: Leerflächen, Umbrüche, zusammengehörige Projektblöcke
@@ -31,10 +32,9 @@ Der Web-CV bindet das Kurzprofil vor den persönlichen Angaben ein, das PDF übe
 
 == Open in this topic
 
-* Darf die interne Software Factory der envite öffentlich in diesem Detailgrad
-  beschrieben werden?
-* Der Satz „Seit über 30 Jahren … Architektur und Integration komplexer
-  Anwendungssysteme“ wiederholt jetzt den Leitsatz direkt danach.
+* Wie weit die interne Software Factory der envite öffentlich beschrieben werden
+  darf, klärt der Autor mit der envite. Rückfallebene ohne Details: „Aufbau
+  einer agentenbasierten Software Factory“.
 
 == Checks
 
