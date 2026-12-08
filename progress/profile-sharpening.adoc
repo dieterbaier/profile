@@ -4,7 +4,7 @@ Besucher und Auftraggeber sollen früh erkennen, wobei ich als Softwarearchitekt
 unterstütze und wie KI-gestützte Architekturarbeit die bisherigen Schwerpunkte
 ergänzt — #160.
 
-*Status:* PR #161 offen von `issue_160`, Review-Befunde F1/F2 zum Guard nachgearbeitet, wartet auf erneute Prüfung.
+*Status:* PR #161 offen von `issue_160`, Review-Befunde F1–F3 zum Guard nachgearbeitet, wartet auf erneute Prüfung.
 
 == The plan
 
@@ -24,7 +24,8 @@ ergänzt — #160.
   Kenntnismatrix); Projekte und Stationen haben keine englische Fassung
 * [ ] Review im PR mit Sichtprüfung von Web-CV und Download-PDF — erster
   Durchgang: Inhalte tragen, der Guard sah den Wert von `cvprint` und Bildziele
-  nicht; beides nachgearbeitet
+  nicht; zweiter Durchgang: beide Varianten brauchen dieselbe Uhr; alles
+  nachgearbeitet
 
 Inhalt vor Layout: Umbrüche und Leerflächen im PDF hängen an den Texten davor,
 eine Layoutprüfung vor Schritt 3 wäre wertlos.
@@ -43,7 +44,9 @@ und nur der längere Kontaktblock kostet dort eine Seite. Die Kontakttabelle tr�
 die Rolle `contact`; nur sie und die Attribute aus `cvPersonalAttributes` in
 `build.gradle` dürfen von `cvprint` abhängen. Der Guard bekommt Schalter wie
 `cvprint=true` mit ihrem Wert, private Kontaktwerte nur als Namen, und vergleicht
-alle benannten Blockattribute, also auch Bildziele.
+alle benannten Blockattribute, also auch Bildziele. Beide Varianten lädt er mit
+derselben Uhr, sonst unterscheiden sich `localtime` und `localdatetime` an einer
+Sekundengrenze.
 
 == Open in this topic
 
