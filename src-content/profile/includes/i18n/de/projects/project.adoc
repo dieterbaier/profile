@@ -16,6 +16,8 @@ endif::[]
 ifeval::["{type}" == "cv"]
 [.compact]
 endif::[]
+// Im PDF bleibt ein Eintrag auf einer Seite (#160); HTML ignoriert die Option.
+[%unbreakable]
 --
 ifdef::project-title[]
 ifdef::project-role[]

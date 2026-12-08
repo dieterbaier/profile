@@ -36,7 +36,11 @@ endif::[]
 :is-included:
 include::{includesdir}/i18n/{lang}/professional_experience/listOfProfessionalExperience.adoc[]
 
+// Das persönliche PDF hat den längeren Kontaktblock; dort ließe der Umbruch
+// eine fast leere Seite stehen (#160).
+ifndef::cvprint[]
 <<<
+endif::[]
 
 [.new-section]
 == Relevante Projekte
@@ -47,7 +51,9 @@ include::{includesdir}/i18n/{lang}/projects/listOfProjects.adoc[]
 // empty when nothing qualifies, so the CV shows no empty heading.
 include::{includesdir}/generated/cv/publications-{lang}.adoc[opts=optional]
 
+ifdef::cvprint[]
 <<<
+endif::[]
 
 [.new-section]
 == Weiter- und Ausbildung
@@ -58,6 +64,14 @@ include::{includesdir}/i18n/{lang}/education/certificates.adoc[]
 === Ausbildung
 
 include::{includesdir}/i18n/{lang}/education/education.adoc[]
+
+// Die Kenntnisse bleiben im PDF auf einer Seite (#160). Im persönlichen PDF
+// steht der Umbruch vor der Ausbildung; beides passt dort auf eine Seite.
+ifeval::["{backend}" == "pdf"]
+ifndef::cvprint[]
+<<<
+endif::[]
+endif::[]
 
 [.new-section]
 == Kenntnisse
