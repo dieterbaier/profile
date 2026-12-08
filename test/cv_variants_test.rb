@@ -1,0 +1,82 @@
+# frozen_string_literal: true
+
+# Behaviour specification for the comparison of the two CV PDFs.
+#
+# Bridged to: features/cv-variants.feature. Each test method is named after the
+# sanitized scenario title, with Given/When/Then comment anchors inside it.
+
+require 'minitest/autorun'
+require 'tmpdir'
+require 'pathname'
+
+require_relative '../scripts/verify-cv-variants'
+
+class CvVariantsTest < Minitest::Test
+  PERSONAL = %w[cvprint contact-street].freeze
+
+  CONTACT = <<~ADOC
+    [cols="1,2", role=contact]
+    |===
+    ifndef::cvprint[]
+    a|Adresse
+    a|Deutschland
+    endif::[]
+    ifdef::cvprint[]
+    a|Adresse
+    a|{contact-street}
+    endif::[]
+    |===
+  ADOC
+
+  def differences_for(body)
+    Dir.mktmpdir('cv-variants-test') do |dir|
+      cv = Pathname.new(dir) + 'cv.adoc'
+      cv.write("= CV\nifndef::cvprint[]\n:title-logo-image: image::me.png[]\nendif::[]\n\n#{body}")
+      CvVariants.differences(cv_file: cv.to_s, base_dir: dir, attributes: {}, personal_attributes: PERSONAL)
+    end
+  end
+
+  def test_variants_that_differ_only_in_the_contact_block_are_accepted
+    # Given: a CV whose contact block shows the address only in the personal variant
+    body = "#{CONTACT}\n== Projekte\n\nEin Projekt.\n"
+
+    # When: the variants are compared
+    found = differences_for(body)
+
+    # Then: nothing is reported
+    assert_empty found
+  end
+
+  def test_content_that_depends_on_the_personal_variant_is_reported
+    # Given: a CV that shows a paragraph only in the personal variant
+    body = "#{CONTACT}\n== Projekte\n\nifdef::cvprint[]\nNur im Druck.\nendif::[]\n"
+
+    # When: the variants are compared
+    found = differences_for(body)
+
+    # Then: that paragraph is reported with the variant that has it
+    assert_equal ['only in the personal PDF: paragraph | Nur im Druck.'], found
+  end
+
+  def test_an_attribute_outside_the_allowed_set_is_reported
+    # Given: a CV that sets a layout attribute only in the personal variant
+    body = "ifdef::cvprint[]\n:compact: false\nendif::[]\n\n== Projekte\n\nEin Projekt.\n"
+
+    # When: the variants are compared
+    found = differences_for(body)
+
+    # Then: that attribute is reported by its name
+    assert_equal ['only in the personal PDF: attribute entry :compact: false'], found
+  end
+
+  def test_a_page_break_that_depends_on_the_variant_is_reported
+    # Given: a CV with a page break only in the downloadable variant
+    body = "== Projekte\n\nEin Projekt.\n\nifndef::cvprint[]\n<<<\nendif::[]\n\n== Kenntnisse\n\nViele.\n"
+
+    # When: the variants are compared
+    found = differences_for(body)
+
+    # Then: the page break is reported
+    assert_equal ['only in the download PDF: page_break'], found
+  end
+end

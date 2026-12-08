@@ -253,6 +253,7 @@ Available tasks:
 
 
 - buildAll (builds the main profile outputs at once)
+- verifyCvVariants (fails if the personal and the downloadable CV PDF differ beyond the contact block; runs before both PDF tasks)
 
 ### Local (with container)
 

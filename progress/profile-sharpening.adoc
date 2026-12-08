@@ -17,8 +17,10 @@ ergänzt — #160.
 * [x] Projekte und Kenntnismatrix: Toolkit und letterwright als eigene
   Open-Source-Projekte gestrafft, KI-Zeile präzisiert, Camunda-Ergebnis nennt
   die Änderung statt einer ungemessenen Wirkung
-* [x] PDF-Lesefluss: Einträge unteilbar, Umbrüche je Variante (Download und
-  persönliches PDF mit `cvprint`)
+* [x] PDF-Lesefluss: Einträge unteilbar, feste Umbrüche vor Projekten und
+  Kenntnissen
+* [x] Beide PDFs in kompakter Form; `verifyCvVariants` prüft, dass sie sich nur im
+  Kontaktblock und im Deckblattbild unterscheiden
 * [ ] Englische Inhalte nachziehen, soweit vorhanden; Review mit Sichtprüfung im PR
 
 Inhalt vor Layout: Umbrüche und Leerflächen im PDF hängen an den Texten davor,
@@ -32,22 +34,24 @@ im Intro und setzt `profile-lead-in-intro`, damit er nicht doppelt erscheint.
 Der Web-CV bindet das Kurzprofil vor den persönlichen Angaben ein, das PDF über
 `profile.adoc`. Der frühere KI-Absatz in `profile.adoc` ist darin aufgegangen.
 
-Projekt- und Stationseinträge tragen `[%unbreakable]`. Die harten Umbrüche in
-`cv/cv.adoc` unterscheiden sich je PDF-Variante, weil das persönliche PDF den
-längeren Kontaktblock und die Langform der Projekte hat. Nach Inhaltsänderungen
-beide Varianten rendern, nicht nur den Download.
+Projekt- und Stationseinträge tragen `[%unbreakable]`. Das persönliche PDF hatte
+ungewollt die Langform der Projekte; jetzt teilen beide PDFs Inhalt und Umbrüche,
+und nur der längere Kontaktblock kostet dort eine Seite. Die Kontakttabelle trägt
+die Rolle `contact`; nur sie und die Attribute aus `cvPersonalAttributes` in
+`build.gradle` dürfen von `cvprint` abhängen.
 
 == Open in this topic
 
 * Wie weit die interne Software Factory der envite öffentlich beschrieben werden
-  darf, klärt der Autor mit der envite. Rückfallebene ohne Details: „Aufbau
-  einer agentenbasierten Software Factory“.
+  darf, klärt der Autor mit der envite. Die ausführliche Fassung bleibt bis dahin
+  auf dem Branch; Rückfallebene ohne Details: „Aufbau einer agentenbasierten
+  Software Factory“.
 
 == Checks
 
 [source,sh]
 ----
-./gradlew validateProfileMetamodel buildSite buildCVDownload buildCVPersonal
+./gradlew validateProfileMetamodel buildAll testCvVariants
 ----
 
 Die PDFs liegen danach unter `build/site/cv.pdf` und `build/cv/cv.pdf`; das
