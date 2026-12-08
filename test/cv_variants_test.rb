@@ -12,7 +12,9 @@ require 'pathname'
 require_relative '../scripts/verify-cv-variants'
 
 class CvVariantsTest < Minitest::Test
-  PERSONAL = %w[cvprint contact-street].freeze
+  # As the build passes them: the switch with its value, the contact value
+  # replaced by a placeholder.
+  PERSONAL = { 'cvprint' => 'true', 'contact-street' => nil }.freeze
 
   CONTACT = <<~ADOC
     [cols="1,2", role=contact]
@@ -78,5 +80,28 @@ class CvVariantsTest < Minitest::Test
 
     # Then: the page break is reported
     assert_equal ['only in the download PDF: page_break'], found
+  end
+
+  def test_content_that_depends_on_the_value_of_the_switch_is_reported
+    # Given: a CV that shows a paragraph only when cvprint is set to true
+    body = "== Projekte\n\nifeval::[\"{cvprint}\" == \"true\"]\nNur im persönlichen PDF.\nendif::[]\n"
+
+    # When: the variants are compared
+    found = differences_for(body)
+
+    # Then: that paragraph is reported with the variant that has it
+    assert_equal ['only in the personal PDF: paragraph | Nur im persönlichen PDF.'], found
+  end
+
+  def test_images_that_differ_between_the_variants_are_reported
+    # Given: a CV that shows a different image in each variant outside the cover
+    body = "== Projekte\n\nifdef::cvprint[]\nimage::personal.png[]\nendif::[]\nifndef::cvprint[]\nimage::download.png[]\nendif::[]\n"
+
+    # When: the variants are compared
+    found = differences_for(body)
+
+    # Then: both images are reported by their target
+    assert_equal 1, found.count { |line| line.start_with?('only in the download PDF: image') && line.include?('target=download.png') }
+    assert_equal 1, found.count { |line| line.start_with?('only in the personal PDF: image') && line.include?('target=personal.png') }
   end
 end

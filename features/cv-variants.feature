@@ -35,3 +35,13 @@ Feature: Both CV PDFs show the same content
     Given a CV with a page break only in the downloadable variant
     When the variants are compared
     Then the page break is reported
+
+  Scenario: Content that depends on the value of the switch is reported
+    Given a CV that shows a paragraph only when cvprint is set to true
+    When the variants are compared
+    Then that paragraph is reported with the variant that has it
+
+  Scenario: Images that differ between the variants are reported
+    Given a CV that shows a different image in each variant outside the cover
+    When the variants are compared
+    Then both images are reported by their target

@@ -17,6 +17,10 @@
 #
 # - every block inside an element with the role `contact`;
 # - the attributes the personal build sets, plus the cover picture.
+#
+# Switches such as `cvprint=true` are compared with the value the build sets,
+# because a condition may test the value and not only the presence. Private
+# contact values never reach this script; they are replaced by a placeholder.
 
 require 'asciidoctor'
 require 'optparse'
@@ -25,6 +29,7 @@ module CvVariants
   CONTACT_ROLE = 'contact'
   # Set in cvheader.adoc only when cvprint is absent.
   COVER_ATTRIBUTES = %w[title-logo-image].freeze
+  PLACEHOLDER = 'placeholder'
 
   # Parsing with backend 'pdf' needs a converter registered for it; nothing is
   # converted, so an empty one is enough and the check does not need
@@ -32,19 +37,25 @@ module CvVariants
   class NullPdfConverter < Asciidoctor::Converter::Base
     register_for 'pdf'
 
-    def convert(*) = ''
+    def convert(*)
+      ''
+    end
   end
 
   module_function
 
   # Differences between the two variants of `cv_file`, as readable lines. Empty
   # when the variants agree outside the contact block and the allowed attributes.
+  #
+  # `personal_attributes` maps each attribute of the personal build to the value
+  # it sets, or to nil when the value is private and a placeholder stands in.
   def differences(cv_file:, base_dir:, attributes:, personal_attributes:)
+    personal_values = personal_attributes.to_h { |name, value| [name, value || PLACEHOLDER] }
     download = load(cv_file, base_dir, attributes)
-    personal = load(cv_file, base_dir, attributes.merge(personal_attributes.to_h { |name| [name, 'placeholder'] }))
+    personal = load(cv_file, base_dir, attributes.merge(personal_values))
 
     block_differences(signature(download), signature(personal)) +
-      attribute_differences(download.attributes, personal.attributes, personal_attributes + COVER_ATTRIBUTES)
+      attribute_differences(download.attributes, personal.attributes, personal_values.keys + COVER_ATTRIBUTES)
   end
 
   def load(cv_file, base_dir, attributes)
@@ -85,9 +96,11 @@ module CvVariants
     out
   end
 
+  # Context, title, text and every named block attribute: an image target, a
+  # role, a width or an option changes what the reader sees just as text does.
   def describe(block)
     parts = [block.context.to_s]
-    parts << "role=#{block.role}" if block.role
+    block.attributes.select { |name, _| name.is_a?(String) }.sort.each { |name, value| parts << "#{name}=#{value}" }
     parts << "title=#{block.title}" if block.title?
     text = block.context == :list_item ? block.instance_variable_get(:@text) : (block.lines.join(' ') if block.respond_to?(:lines))
     parts << text if text && !text.empty?
@@ -122,7 +135,12 @@ if $PROGRAM_NAME == __FILE__
       name, attribute_value = value.split('=', 2)
       options[:attributes][name] = attribute_value.to_s
     end
-    opts.on('--personal-attribute NAME') { |value| options[:personal] << value }
+    # NAME=VALUE for a switch the comparison must see, NAME alone for a private
+    # value that a placeholder replaces.
+    opts.on('--personal-attribute NAME[=VALUE]') do |value|
+      name, attribute_value = value.split('=', 2)
+      options[:personal] << [name, attribute_value]
+    end
   end.parse!
 
   cv = options[:cv] or abort('--cv is required')

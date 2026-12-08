@@ -961,9 +961,12 @@ tasks.register('verifyNoArticleSummariesInGeneratedOutputs') {
 // CV
 // What the personal PDF adds to the downloadable one. verifyCvVariants allows
 // exactly these attributes to differ, so a new personal attribute is declared
-// here once and cannot slip past the comparison. Issue #160.
-def cvPersonalAttributes = [
-        'cvprint'       : 'true',
+// here once and cannot slip past the comparison. Switches go to the comparison
+// with their value; private contact values stay in the build. Issue #160.
+def cvPersonalSwitches = [
+        'cvprint'       : 'true'
+]
+def cvPersonalContact = [
         'contact-street': env('CONTACT_STREET') ?: '.',
         'contact-plz'   : env('CONTACT_PLZ') ?: '.',
         'contact-city'  : env('CONTACT_CITY') ?: '.',
@@ -971,6 +974,7 @@ def cvPersonalAttributes = [
         'contact-tel-print': env('CONTACT_TEL_PRINT') ?: '.',
         'contact-email' : env('CONTACT_EMAIL') ?: '.'
 ]
+def cvPersonalAttributes = cvPersonalSwitches + cvPersonalContact
 asciidoctorBase('buildCVPersonal','','src-content/profile/cv', 'build/cv', ['cv.adoc'],true, 'pdf', cvPersonalAttributes) // personal PDF (not deployed to the site)
 asciidoctorBase('buildCVSite','','src-content/profile/cv', 'build/site', [],true) // HTML
 asciidoctorBase('buildCVDownload','buildCVSite','src-content/profile/cv', 'build/site', ['cv.adoc'],false, 'pdf') // PDF download
@@ -1824,13 +1828,17 @@ tasks.named('buildReadmeDocbook') {
 
 // The two CV PDFs come from one source and differ only in the contact block and
 // the cover picture. The comparison runs on the parsed source, before either PDF
-// is rendered, so it needs no PDF tooling and stops the build early. Only the
-// attribute names are passed; the personal values stay out of the process list.
+// is rendered, so it needs no PDF tooling and stops the build early. Switches
+// such as cvprint are passed with their value, because a condition may test it;
+// of the contact attributes only the names are passed, so the private values
+// stay out of the process list.
 tasks.register('verifyCvVariants') {
     description = 'Fails when the personal and the downloadable CV PDF differ beyond the contact block.'
     group = 'verification'
     mustRunAfter tasks.named('generateProfileArtifacts')
     inputs.file('scripts/verify-cv-variants.rb')
+    inputs.property('personalSwitches', cvPersonalSwitches)
+    inputs.property('personalContactNames', cvPersonalContact.keySet().sort())
     inputs.dir('src-content/profile/cv')
     inputs.dir('src-content/profile/includes')
 
@@ -1841,7 +1849,8 @@ tasks.register('verifyCvVariants') {
                          '--attribute', "includesdir=${file('src-content/profile/includes').absolutePath}",
                          '--attribute', 'buildsite=true',
                          '--attribute', 'skip-front-matter=']
-        cvPersonalAttributes.keySet().each { arguments += ['--personal-attribute', it] }
+        cvPersonalSwitches.each { name, value -> arguments += ['--personal-attribute', "${name}=${value}"] }
+        cvPersonalContact.keySet().each { arguments += ['--personal-attribute', it] }
         execOperations.exec { commandLine arguments }
     }
 }
