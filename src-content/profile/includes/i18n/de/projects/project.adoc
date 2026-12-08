@@ -1,8 +1,8 @@
+// Beide CV-PDFs zeigen die kompakte Form; sie unterscheiden sich nur im
+// Kontaktblock und im Deckblattbild (#160).
 :compact: false
 ifeval::["{type}" == "cv"]
-ifndef::cvprint[]
 :compact: true
-endif::[]
 ifdef::cv_technologies[]
 :technologies_to_use: {cv_technologies}
 endif::[]
