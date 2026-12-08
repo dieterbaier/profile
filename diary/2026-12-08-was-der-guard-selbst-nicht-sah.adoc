@@ -1,0 +1,92 @@
+== Day 19 — 8 December 2026: Was der Guard selbst nicht sah
+
+#160 ist seit PR #161 auf `main` (`54933f8`, Squash um 19:50). Ein Kurzprofil
+aus einer Quelle (`profile_summary.adoc`, erster Satz als `profile_lead`) steht
+jetzt auf der Startseite, im Web-CV und im PDF und verlinkt die KI-Serie. Die
+envite-Station nennt Kundenprojekte und die Mitwirkung an der internen Software
+Factory, der Titel blieb. Das Camunda-Ergebnis nennt die Änderung, „Medienbrüche
+und manuelle Übergaben zwischen den beteiligten Stellen entfallen“, statt
+„Signifikante Reduktion manueller Aufwände und Durchlaufzeiten“; für die
+Reduktion gibt es keine Zahl, die ich veröffentlichen darf.
+
+=== Das persönliche PDF hatte seit März eine andere Projektform
+
+Mein persönlicher CV (`buildCVPersonal`, `build/cv/cv.pdf`) hatte eine Seite mehr
+als der zum Download und Leerflächen in der Projektliste. Ich vermutete die
+Anschrift im Kopf. Das stimmte nur zur Hälfte: `project.adoc` setzte `:compact:
+true` nur unter `ifndef::cvprint[]`, das persönliche PDF zeigte also die Langform
+aller Projekte. Die Bedingung steht seit `d75fd3a` (23. März) in der Datei.
+Gewählt hat sie niemand bewusst.
+
+Plausibel war das, weil die beiden PDFs nie nebeneinander lagen. Das
+Download-PDF ist öffentlich und wird angesehen, das persönliche verlässt den
+Rechner nur als Anhang und ist nicht deployt. `cvprint` hieß für mich „Anschrift
+und Telefon“; im Template entschied es mehr. Seit `c06dfe9` haben beide die
+kompakte Form. Die zusätzliche Seite bleibt, jetzt allein wegen des längeren
+Kontaktblocks, der Uniquare auf eine eigene Seite schiebt.
+
+=== Der Guard deckte genau den Fall ab, den der Assistent im Kopf hatte
+
+Auf meinen Wunsch baute der Assistent `verifyCvVariants`: beide Varianten mit
+Asciidoctor laden und vergleichen, erlaubt sind nur die Kontakttabelle (Rolle
+`contact`) und das Deckblattbild. Vier Szenarien, alle grün; gegen den Stand mit
+der Langform schlug er an. Mein Review auf `8892a5c` fand trotzdem zwei Lücken,
+eine weitere Runde auf `6cbbfe3` die dritte.
+
+F1: Damit meine Kontaktdaten nicht in der Prozessliste landen, ersetzte der Guard
+alle persönlichen Attribute durch `placeholder`, auch `cvprint`. Inhalt hinter
+`ifeval::["{cvprint}" == "true"]` sah er deshalb in keiner Variante. Plausibel
+war das, weil die Regel für private Werte richtig ist und `cvprint` in derselben
+Liste stand; im Quelltext wird es nur mit `ifdef` abgefragt, und dafür reicht
+jeder Wert. Jetzt getrennt: `cvPersonalSwitches` mit Wert,
+`cvPersonalContact` nur als Namen (`335a7d7`).
+
+F2: `describe` beschrieb einen Block durch Kontext, Rolle, Titel und Text. Zwei
+Bilder mit verschiedenen Zielen waren für den Guard dasselbe `image`. Jetzt
+gehören alle benannten Blockattribute zur Signatur; der echte CV besteht auch
+diesen Vergleich.
+
+F3 stand schon im ersten Guard. Jede Variante wird einzeln geladen, und
+Asciidoctor liest dabei die Uhr. Liegt eine Sekundengrenze dazwischen,
+unterscheiden sich `localtime` und `localdatetime`, und beide PDF-Builds brechen
+ab. Im Review trat das auf dem echten CV auf, `19:42:11` gegen `19:42:12`. In
+allen Läufen des Assistenten fielen beide Ladevorgänge in dieselbe Sekunde,
+deshalb war jeder davon grün. Behoben in `ea86dac`, mit einem Test, bei dem die
+Uhr bei jedem Ablesen eine Sekunde weiterspringt. Gegen den vorherigen Guard
+schlägt genau dieser Test fehl.
+
+Alle drei Befunde stammen aus Gegenproben, die sich jemand ausgedacht hat, der den
+Guard nicht geschrieben hatte. Die CI war auf beiden geprüften Ständen grün; `build-docs`
+läuft im PR nicht, die PDFs baut dort niemand.
+
+=== Der fremde Daemon, ein drittes Mal
+
+`verifyCvVariants` scheiterte in einem Gradle-Lauf mit einem Syntaxfehler in
+`def convert(*) = ''`, danach mit `cannot load such file -- asciidoctor`. Der
+Daemon hatte das System-Ruby 2.6 im PATH. Nach `./gradlew --stop` lief alles
+grün. Das ist #145, nach `testProfileReadingTime` gestern jetzt an einem Guard,
+von dem beide PDF-Builds abhängen. Die Methode ist seitdem klassisch geschrieben;
+gebraucht wird trotzdem ein Ruby mit Asciidoctor.
+
+Im selben Gesamtlauf scheiterte `testPrivateCheckoutContract` einmal. Einzeln und
+im wiederholten Gesamtlauf war er grün. Die Ursache ist nicht geklärt.
+
+=== Der Kommentar war da, die Abfrage fand ihn nicht
+
+Nach meinem „reviewed und kommentiert“ fand der Assistent auf PR #161 keinen
+Kommentar, weder über `gh pr view` noch über die Issue-Kommentare der REST-API,
+und vermutete ein nicht abgeschicktes Review. Der Kommentar `7523285429` stand
+seit 16:20 im PR; genau dieser Zeitpunkt stand als `updatedAt` in einer
+Abfrage, die der Assistent kurz danach selbst machte. Erst mit dem Link lieferte dieselbe API ihn.
+Plausibel war die Vermutung, weil sie den häufigsten Grund für unsichtbare
+Kommentare nennt. Der Widerspruch zum eigenen `updatedAt` hätte sie aber schon
+verraten.
+
+=== Eine Freigabe, die im PR abgehakt ist
+
+Die envite-Freigabe für die Beschreibung der Software Factory steht als
+abgehakter Punkt in der Beschreibung von PR #161. Von dort hat der Assistent sie
+in den Progress übernommen (`6cbbfe3`). Im Gespräch habe ich sie nicht eigens
+bestätigt.
+
+Der Tag ist geschlossen.

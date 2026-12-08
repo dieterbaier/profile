@@ -59,6 +59,8 @@ include::2026-12-06-verbotslisten-laufen-hinterher.adoc[]
 
 include::2026-12-07-was-die-echten-daten-nicht-zeigen.adoc[]
 
+include::2026-12-08-was-der-guard-selbst-nicht-sah.adoc[]
+
 include::toolkit-validation.adoc[]
 
 include::working-agreements.adoc[]
