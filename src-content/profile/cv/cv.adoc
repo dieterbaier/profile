@@ -4,7 +4,7 @@ include::{includesdir}/i18n/{lang}/contact/setContactAttributes.adoc[]
 ifeval::["{backend}" == "html5"]
 // Kurzprofil vor den persönlichen Angaben (#160); das PDF zeigt dieselbe
 // Quelle am Anfang des Profils (cvheader.adoc).
-[.cv-summary]
+[.highlight]
 --
 include::{includesdir}/i18n/{lang}/profile/profile_summary.adoc[]
 --
