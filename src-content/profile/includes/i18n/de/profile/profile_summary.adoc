@@ -7,6 +7,5 @@ ifndef::profile-lead-in-intro[]
 {profile_lead}
 endif::[]
 Meine Schwerpunkte sind *verteilte, prozessorientierte Anwendungen* und *nachvollziehbare Architekturentscheidungen*.
-Dafür entwickle und erprobe ich auch Arbeitsweisen, mit denen *KI-Agenten auf einem versionierten Projektkontext* arbeiten und ihre Ergebnisse *gegen Anforderungen und Architektur geprüft* werden.
-Das Ziel: Architekturwissen bleibt erhalten, wenn Personen oder Agenten wechseln, Änderungen lassen sich gegen bestehende Entscheidungen prüfen, und Qualitätsanforderungen werden überprüfbar.
+KI nutze ich dabei als Assistenten, nicht als Ersatz für Architekturverantwortung: Agenten arbeiten auf einem *versionierten Projektkontext*, und ihre Ergebnisse werden *gegen Anforderungen und Architektur geprüft* – auch durch ein Review, das unabhängig von der Umsetzung läuft. So bleibt Architekturwissen erhalten, wenn Personen oder Agenten wechseln.
 Wie das in der Praxis aussieht, beschreibe ich in der Artikelserie https://dieterbaier.eu/articles/ai/ai-serie.html[KI in der Architekturarbeit].

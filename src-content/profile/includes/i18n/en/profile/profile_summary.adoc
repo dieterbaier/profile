@@ -7,6 +7,5 @@ ifndef::profile-lead-in-intro[]
 {profile_lead}
 endif::[]
 My focus is on *distributed, process-oriented applications* and *traceable architecture decisions*.
-To support this, I also develop and test ways of working in which *AI agents work on a versioned project context* and their results are *checked against requirements and architecture*.
-The aim: architecture knowledge survives when people or agents change, changes can be checked against existing decisions, and quality requirements become verifiable.
+I use AI as an assistant, not as a substitute for architectural responsibility: agents work on a *versioned project context*, and their results are *checked against requirements and architecture* – including a review that runs independently of the implementation. That way architecture knowledge survives when people or agents change.
 I describe what this looks like in practice in the article series https://dieterbaier.eu/en/articles/ai/ai-serie.html[AI in architecture work].

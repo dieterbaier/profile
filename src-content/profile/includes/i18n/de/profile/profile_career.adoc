@@ -1,12 +1,14 @@
 // Beruflicher Werdegang (#164): Teil des Profils auf Website und im CV und des
 // About-Texts der Social-Network-Profile. Nur Absätze, damit er als Klartext
 // übernommen werden kann.
-Seit fast *40 Jahren* arbeite ich in der Softwareentwicklung.
+Seit *1989* arbeite ich als Entwickler und Consultant in der Softwareentwicklung.
 
-Meine Laufbahn begann als Softwareentwickler und führte über internationale Integrationsprojekte zum *Softwarearchitekten und IT-Consultant*. In den 1990er-Jahren war ich für *Uniquare (damals Genesis)* als *Systemintegrator und technischer Coach* bei Bankenprojekten in *Südafrika, Moskau und Kuala Lumpur* im Einsatz.
+Ab Mitte der 1990er-Jahre war ich für *Uniquare (damals Genesis)* als *Systemintegrator, Entwickler und technischer Coach* in internationalen Bankenprojekten in *Südafrika, Kuala Lumpur und Moskau* im Einsatz.
 
-Heute unterstütze ich Unternehmen bei der Gestaltung und Umsetzung *verteilter, prozessorientierter Systeme* mit Fokus auf *Domain-Driven-Design, Clean Architecture, Event-Driven Architecture und nachhaltige Architekturdokumentation*.
+Seit Anfang der 2000er-Jahre entwerfe und baue ich als *Architekt und Entwickler* Integrationslösungen für verteilte Anwendungslandschaften im *Finanz-, Versicherungs- und Verwaltungssektor* – serviceorientiert ebenso wie *eventgetrieben*, mit *Domain-Driven Design* und *Clean Architecture*.
 
 *Seit 2020* unterstütze ich meine Kolleg:Innen beim *Training zum iSAQB Certified Software Architect - Foundation Level*, wann immer ein Trainer gebraucht wird.
 
-Zudem beschäftige ich mich zunehmend mit *Nachhaltigkeit in der Softwarearchitektur*, insbesondere mit den *Auswirkungen von IT-Systemen auf Energieverbrauch und Umwelt*.
+Nachhaltigkeit ist für mich zuerst eine Haltung: Die Ressourcen dieser Welt dürfen nicht verschwendet werden, auch nicht in der IT.
+Seit 2022 arbeite ich bei *envite* als *Softwarearchitekt mit grünem Anspruch* – mit Ressourcenverbrauch als Architekturqualität und dem Ziel, Software *CO₂-effizienter* zu machen.
+Vielleicht kann ich am Ende sagen: „Ich habe der Welt mehr gegeben, als ich ihr genommen habe.“

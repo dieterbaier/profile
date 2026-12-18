@@ -126,13 +126,13 @@ class SocialNetworkProfilesTest < Minitest::Test
   def test_the_about_text_is_the_professional_profile
     # Given: the public profile sources in German and English
     expected = {
-      'de' => { present: ['Ich unterstütze Teams bei der Architektur', 'Seit fast 40 Jahren', 'Uniquare (damals Genesis)',
-                          'iSAQB Certified Software Architect', "Arbeitsweise\n\n• Verbindung von Architekturarbeit",
-                          'wartbare Softwaresysteme zu schaffen.'],
+      'de' => { present: ['Ich unterstütze Teams bei der Architektur', 'Seit 1989', 'Uniquare (damals Genesis)',
+                          'iSAQB Certified Software Architect', "Arbeitsweise\n\nIch mache mir gern die Finger schmutzig", "• Verbindung von Architekturarbeit",
+                          'genau an dieser Schnittstelle sehe ich meine Rolle.'],
                 absent: ['Kenntnisse', 'Inklusion', 'Persönliches Engagement', 'Sempi', 'Kolleg:Innen über mich'] },
-      'en' => { present: ['I help teams with the architecture', 'For almost 40 years', 'Uniquare (then Genesis)',
-                          'iSAQB Certified Software Architect', "How I work\n\n• Connecting architecture work",
-                          'sustainable and maintainable software systems.'],
+      'en' => { present: ['I help teams design and integrate', 'since 1989', 'Uniquare (then Genesis)',
+                          'iSAQB Certified Software Architect', "How I work\n\nI like to get my hands dirty", "• Connecting architecture work",
+                          'that intersection is where I see my role.'],
                 absent: ['Skills', 'inclusion', 'Personal commitment', 'Sempi', 'What colleagues say'] }
     }
 
