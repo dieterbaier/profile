@@ -1616,6 +1616,23 @@ tasks.register('testCvVariants') {
     }
 }
 
+tasks.register('testNetworkProfiles') {
+    description = 'Runs the network profile behaviour tests.'
+    group = 'verification'
+    inputs.files('scripts/verify-cv-variants.rb', 'test/network_profiles_test.rb',
+                 'features/network-profiles.feature')
+    inputs.files(fileTree('src-content/profile') {
+        include '**/*.adoc'
+        exclude '**/generated/**'
+    })
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', '-Itest', 'test/network_profiles_test.rb'
+        }
+    }
+}
+
 tasks.register('testTargetBuildState') {
     description = 'Runs the rendered-target build-state behaviour tests.'
     group = 'verification'

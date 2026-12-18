@@ -1,0 +1,20 @@
+ifeval::["{backend}" == "html5"]
+<div class="icon">
+    <a href="{sessionize_url}" target="_blank" title="Sessionize – Speaker-Profil">
+        <img src="{iconsdir}/microphone.png" alt="Sessionize – Speaker-Profil">
+    </a>
+</div>
+endif::[]
+ifeval::["{backend}" != "html5"]
+ifeval::["{type}" == "readme"]
+* {sessionize_url}[Sessionize^]
+endif::[]
+ifeval::["{type}" != "readme"]
+ifeval::["{cvcontact}" == "true"]
+icon:microphone[link={sessionize_url}, window=_blank,role='sessionize',title=Sessionize]
+endif::[]
+ifeval::["{cvcontact}" != "true"]
+* icon:microphone[link={sessionize_url}, window=_blank,role='sessionize',title=Sessionize]
+endif::[]
+endif::[]
+endif::[]

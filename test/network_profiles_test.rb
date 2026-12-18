@@ -1,0 +1,106 @@
+# frozen_string_literal: true
+
+# Behaviour specification for the network profiles in the contact block.
+#
+# Bridged to: features/network-profiles.feature. Each test method is named after
+# the sanitized scenario title, with Given/When/Then comment anchors inside it.
+
+require 'minitest/autorun'
+require 'asciidoctor'
+
+# Registers an empty converter for the PDF backend, so a PDF variant can be
+# parsed without asciidoctor-pdf.
+require_relative '../scripts/verify-cv-variants'
+
+class NetworkProfilesTest < Minitest::Test
+  ROOT = File.expand_path('..', __dir__)
+  CONTACT_DIR = File.join(ROOT, 'src-content/profile/includes/i18n/de/contact')
+  LINKEDIN = 'https://www.linkedin.com/in/brdietdidi/'
+  SESSIONIZE = 'https://sessionize.com/dieter-baier'
+
+  # The variants the build renders, by the attributes that select them.
+  VARIANTS = {
+    'website CV' => { backend: 'html5', type: 'cv' },
+    'downloadable CV PDF' => { backend: 'pdf', type: 'cv' },
+    'personal CV PDF' => { backend: 'pdf', type: 'cv', extra: { 'cvprint' => 'true' } },
+    'README' => { backend: 'docbook', type: 'readme' },
+    'README HTML' => { backend: 'html5', type: 'readme' }
+  }.freeze
+
+  # The contact block wrapped the way cv.adoc and README.adoc wrap it.
+  def wrapper(type)
+    <<~ADOC
+      = Kontakt
+      :type: #{type}
+      include::#{CONTACT_DIR}/setContactAttributes.adoc[]
+      ifeval::["{backend}" == "html5"]
+      [subs="attributes"]
+      ++++
+      include::#{CONTACT_DIR}/contact.adoc[]
+      ++++
+      endif::[]
+      ifeval::["{backend}" != "html5"]
+      [cols="1", frame=none, grid=none]
+      |===
+      a|
+      include::#{CONTACT_DIR}/contact.adoc[]
+      |===
+      endif::[]
+    ADOC
+  end
+
+  def options(backend, extra)
+    { safe: :unsafe, backend: backend, base_dir: ROOT,
+      attributes: { 'iconsdir' => 'icons' }.merge(extra || {}) }
+  end
+
+  # The variant as text a link can be found in. The PDF converter is empty, so a
+  # PDF variant is read from its parsed source with attributes resolved.
+  def rendered(variant)
+    spec = VARIANTS.fetch(variant)
+    source = wrapper(spec[:type])
+    return Asciidoctor.convert(source, **options(spec[:backend], spec[:extra])) unless spec[:backend] == 'pdf'
+
+    document = Asciidoctor.load(source, **options('pdf', spec[:extra]))
+    document.find_by(traverse_documents: true) { |block| block.respond_to?(:lines) }
+            .flat_map { |block| block.lines.map { |line| block.apply_subs(line, [:attributes]) } }
+            .join("\n")
+  end
+
+  def test_every_contact_variant_that_links_linkedin_also_links_sessionize
+    # Given: the contact block as the website CV, both CV PDFs and the README render it
+    variants = VARIANTS.keys
+
+    # When: each variant is rendered
+    outputs = variants.to_h { |variant| [variant, rendered(variant)] }
+
+    # Then: each variant that links LinkedIn also links the Sessionize profile
+    outputs.each do |variant, output|
+      assert_includes output, LINKEDIN, "#{variant} no longer shows the network row"
+      assert_includes output, SESSIONIZE, "#{variant} links LinkedIn but not Sessionize"
+    end
+  end
+
+  def test_the_sessionize_url_is_maintained_in_one_place
+    # Given: the profile sources outside generated output
+    sources = Dir.glob(File.join(ROOT, 'src-content/profile/**/*.adoc')).reject { |path| path.include?('/generated/') }
+
+    # When: they are searched for the Sessionize address
+    count = sources.sum { |path| File.read(path).scan('sessionize.com').size }
+
+    # Then: it is written exactly once
+    assert_equal 1, count
+  end
+
+  def test_the_sessionize_link_in_html_has_an_accessible_name
+    # Given: the contact block as the website CV renders it
+    output = rendered('website CV')
+
+    # When: the Sessionize link is read
+    link = output[%r{<a href="#{Regexp.escape(SESSIONIZE)}"[^>]*>.*?</a>}m]
+
+    # Then: it is a link with an address and its image names the speaker profile
+    refute_nil link, 'no anchor with the Sessionize address'
+    assert_match(/<img [^>]*alt="Sessionize – Speaker-Profil"/, link)
+  end
+end
