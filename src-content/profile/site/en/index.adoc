@@ -3,7 +3,10 @@ include::{includesdir}/../../revinfo.adoc[]
 :lang: en
 :revdate!:
 :revnumber!:
-:revremark: Software architect | Integration, architecture and documentation
+// The slogan under the name, shared with the README and the social network
+// profiles (#164). Set in the header, so the title block shows it.
+include::{includesdir}/i18n/en/profile/profile_headline.adoc[]
+:revremark: {profile_headline}
 ifdef::buildsite[]
 :basedir: ..
 endif::[]

@@ -5,6 +5,7 @@ ifdef::buildsite[]
 endif::[]
 :type: readme
 include::{includesdir}/docheader.adoc[]
+include::{includesdir}/i18n/{lang}/profile/profile_headline.adoc[]
 :nolinks:
 :docinfo: private-footer
 
@@ -15,7 +16,7 @@ ifeval::["{backend}" == "html5"]
 image::dieterbaier_image_site_rounded_comic_200.png[]
 endif::[]
 
-*{home_revremark}*
+*{profile_headline}*
 --
 
 [.highlight]
