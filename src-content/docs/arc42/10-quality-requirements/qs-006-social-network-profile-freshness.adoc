@@ -49,6 +49,10 @@ can know.
 
 === Assumptions
 
+`headline` is the profile slogan under the name on the home page; `about` is
+the professional profile from "Profil" to the end of the way of working. Both
+come from the fragments the website renders, so there is one text to maintain.
+
 The comparison basis is the last state confirmed by hand in
 `src-content/socialnetwork/confirmations.yaml`, not the live profile. A change
 made directly on a platform is not detected until someone looks at it again.
@@ -57,5 +61,16 @@ The scenario is specified in `features/social-network-profiles.feature` and
 bridged to `test/social_network_profiles_test.rb`
 (https://github.com/dieterbaier/profile/issues/164[#164]).
 
+A failed run removes the texts of the previous run and says so in the
+checklist, so nothing stale is offered for copying.
+
+Neither platform documents a character limit for these fields. Limits are
+checked only where one is configured with its source; otherwise whether an
+editor accepts a text is checked by hand when copying, per language. The
+runtime is described in
+xref:doc-06004-social-network-profile-runtime[DOC-06004].
+
 QS-003 is unchanged: it measures the deployed artifacts, which these texts
 are deliberately not part of.
+
+include::generated/qs-006-social-network-profile-freshness-traceability.adoc[leveloffset=+1]
