@@ -312,7 +312,8 @@ build/socialnetwork/
 `checklist.md` lists per platform, language and field whether the text needs
 updating, was last confirmed unchanged, or was never confirmed, with the profile
 link and the file to copy. A failed run removes the texts of the previous run
-and the checklist says not to copy anything. After copying a platform's texts,
+and the checklist says not to copy anything. A confirmation is refused, and the
+export removed the same way, when any text no longer matches the sources. After copying a platform's texts,
 confirm them:
 
 ```bash

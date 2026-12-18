@@ -257,6 +257,13 @@ class SocialNetworkProfilesTest < Minitest::Test
     assert_includes heading('Sessionize'), '2 offen'
   end
 
+  def assert_export_invalidated(cause)
+    assert_empty Dir.glob(File.join(@root, 'out', '**', '*.txt')), 'a text of the earlier run is left'
+    assert_match(/FEHLER, nichts übernehmen/, checklist)
+    assert_includes checklist, cause
+    refute_match(/^- \[/, checklist, 'the invalid export still lists fields to copy')
+  end
+
   def test_a_confirmation_names_the_text_that_was_copied
     # Given: a generated text that no longer matches its source
     generator.generate
@@ -266,7 +273,84 @@ class SocialNetworkProfilesTest < Minitest::Test
     error = assert_raises(SocialNetworkProfiles::Error) { generator.confirm(target: 'linkedin') }
 
     # Then: the confirmation is refused and nothing is recorded
-    assert_includes error.message, 'entspricht nicht mehr den Quellen'
+    assert_includes error.message, 'nichts bestätigt'
+    assert_includes error.message, 'de/about.txt'
+    refute File.exist?(File.join(@root, 'confirmations.yaml'))
+
+    # And: the export is invalidated
+    assert_export_invalidated('de/about.txt')
+  end
+
+  def test_a_partial_confirmation_is_refused_while_another_text_is_stale
+    # Given: both targets were confirmed and the texts were generated
+    confirm_everything
+    generator.generate
+    confirmed = File.binread(File.join(@root, 'confirmations.yaml'))
+
+    # And: the German about source changed without generating again
+    write('profile/de/work.adoc', "Geändert nach dem Generieren.\n")
+
+    # When: only the German LinkedIn headline, which still matches, is confirmed
+    error = assert_raises(SocialNetworkProfiles::Error) do
+      generator.confirm(target: 'linkedin', language: 'de', field: 'headline')
+    end
+
+    # Then: the confirmation is refused and the confirmed state is unchanged
+    assert_includes error.message, 'de/about.txt'
+    assert_equal confirmed, File.binread(File.join(@root, 'confirmations.yaml'))
+
+    # And: no checklist offers the old about text for copying
+    assert_export_invalidated('de/about.txt')
+  end
+
+  def test_after_a_confirmation_the_checklist_and_the_texts_agree
+    # Given: the texts were generated
+    generator.generate
+
+    # When: one field of one target is confirmed
+    generator.confirm(target: 'linkedin', language: 'de', field: 'headline')
+
+    # Then: every text and the checklist equal a fresh generation from the same sources and confirmed state
+    after_confirm = output_snapshot.transform_keys { |key| key.delete_prefix('/out') }
+    fresh = generator(output_dir: 'fresh')
+    fresh.generate
+    regenerated = Dir.glob(File.join(@root, 'fresh', '**', '*')).select { |path| File.file?(path) }.sort
+                     .to_h { |path| [path.delete_prefix(File.join(@root, 'fresh')), File.binread(path)] }
+    assert_equal regenerated, after_confirm
+    assert_match(/^- \[x\] de · Headline/, line('LinkedIn', 'de', 'headline'))
+  end
+
+  def test_an_invalid_configuration_after_a_successful_build_leaves_nothing_to_copy
+    { 'targets.yaml' => "targets: [unclosed\n", 'confirmations.yaml' => "linkedin: {de: [\n" }.each do |file, broken|
+      setup_fresh = File.join(@root, file)
+      original = File.exist?(setup_fresh) ? File.binread(setup_fresh) : nil
+
+      # Given: the profiles were generated successfully
+      generator.generate
+
+      # When: the target configuration or the confirmed state is no valid YAML
+      File.write(setup_fresh, broken)
+      error = assert_raises(SocialNetworkProfiles::Error) { generator.generate }
+
+      # Then: the error names the file and the export is invalidated
+      assert_includes error.message, file
+      assert_includes error.message, 'kein gültiges YAML'
+      assert_export_invalidated(file)
+      original ? File.binwrite(setup_fresh, original) : File.delete(setup_fresh)
+    end
+  end
+
+  def test_a_confirmation_with_an_unknown_target_keeps_the_export
+    # Given: the texts were generated
+    generator.generate
+    before = output_snapshot
+
+    # When: a target that is not configured is confirmed
+    error = assert_raises(SocialNetworkProfiles::Error) { generator.confirm(target: 'xing') }
+
+    # Then: the error names the known targets and the export stays as it was
+    assert_includes error.message, 'linkedin, sessionize'
+    assert_equal before, output_snapshot
     refute File.exist?(File.join(@root, 'confirmations.yaml'))
   end
 
@@ -295,10 +379,7 @@ class SocialNetworkProfilesTest < Minitest::Test
     assert_raises(SocialNetworkProfiles::Error) { generator.generate }
 
     # Then: no text of the earlier run is left and the checklist says not to copy anything
-    assert_empty Dir.glob(File.join(@root, 'out', '**', '*.txt'))
-    assert_match(/FEHLER, nichts übernehmen/, checklist)
-    assert_includes checklist, 'missing.adoc'
-    refute_match(/^- \[/, checklist, 'the failed checklist still lists fields to copy')
+    assert_export_invalidated('missing.adoc')
     assert_raises(SocialNetworkProfiles::Error) { generator.confirm(target: 'linkedin') }
     refute File.exist?(File.join(@root, 'confirmations.yaml'))
   end

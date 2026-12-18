@@ -73,31 +73,28 @@ class SocialNetworkProfiles
   end
 
   # Records the fingerprints of the texts in the output directory for one target,
-  # optionally narrowed to a language and a field. The texts must equal what the
-  # sources generate now: a confirmation names what was copied, and a text from
-  # an older build is not what the sources say any more.
+  # optionally narrowed to a language and a field.
+  #
+  # The whole export must still be what the sources produce, not only the
+  # selected files: the checklist is rewritten afterwards, and a checklist from
+  # the current sources next to a text from an older run would offer that old
+  # text for copying. If any text differs, nothing is recorded and the export is
+  # invalidated, so it has to be generated and copied again.
   def confirm(target:, language: nil, field: nil)
+    texts = checked_texts
     target_config = targets.fetch(target) do
       raise Error, "Unbekanntes Ziel '#{target}'. Bekannt: #{targets.keys.join(', ')}."
     end
-    texts = checked_texts
-
     selected = target_entries(target, target_config).select do |entry|
       (language.nil? || entry[:language] == language) && (field.nil? || entry[:field] == field)
     end
     raise Error, "Für #{target} gibt es kein Feld zu Sprache #{language || '*'} und Feld #{field || '*'}." if selected.empty?
 
+    verify_export(texts)
+
     confirmations = read_confirmations
     selected.each do |entry|
       text = texts.fetch([entry[:language], entry[:field]])
-      written = output_dir.join(text.relative_path)
-      unless written.file?
-        raise Error, "#{relative(written)} fehlt. Erst ./gradlew generateSocialNetworkProfiles ausführen und den Text übernehmen."
-      end
-      unless written.read(encoding: ENCODING) == text.file_content
-        raise Error, "#{relative(written)} entspricht nicht mehr den Quellen. Neu generieren, den neuen Text übernehmen und dann bestätigen."
-      end
-
       ((confirmations[target] ||= {})[entry[:language]] ||= {})[entry[:field]] = text.fingerprint
     end
 
@@ -108,7 +105,12 @@ class SocialNetworkProfiles
 
   private
 
+  # Everything the export depends on, checked before anything is written: the
+  # target configuration, the confirmed state the checklist compares with, the
+  # texts and their limits. A failure here means a previous export can no longer
+  # be trusted, so it is invalidated.
   def checked_texts
+    read_confirmations
     texts = render_texts
     validate_limits(texts)
     texts
@@ -117,15 +119,41 @@ class SocialNetworkProfiles
     raise
   end
 
+  # A confirmation needs an export to refer to. Without any text there is nothing
+  # that could have been copied, and nothing to invalidate either; a missing or
+  # different text next to others means the export is inconsistent.
+  def verify_export(texts)
+    files = texts.values.map { |text| [text, output_dir.join(text.relative_path)] }
+    if files.none? { |_, path| path.file? }
+      raise Error, "#{relative(output_dir)} enthält keine Texte. Erst ./gradlew generateSocialNetworkProfiles ausführen und übernehmen."
+    end
+
+    stale = files.reject { |text, path| path.file? && path.read(encoding: ENCODING) == text.file_content }
+    return if stale.empty?
+
+    message = "Die Quellen haben sich seit dem Generieren geändert; nichts bestätigt. Betroffen: " \
+              "#{stale.map { |_, path| relative(path) }.join(', ')}. Neu generieren, übernehmen und dann bestätigen."
+    invalidate_output(message)
+    raise Error, message
+  end
+
   # Leaves no text behind that could be copied, and a checklist that says so.
   def invalidate_output(message)
     FileUtils.rm_rf(output_dir)
     FileUtils.mkdir_p(output_dir)
     lines = ['# Social-Network-Profile: FEHLER, nichts übernehmen', '',
-             'Der letzte Lauf von `./gradlew generateSocialNetworkProfiles` ist fehlgeschlagen.',
-             'Die Texte früherer Läufe sind entfernt; erst nach einem fehlerfreien Lauf übernehmen.', '',
+             'Der Export ist ungültig. Die Texte früherer Läufe sind entfernt;',
+             'erst nach einem fehlerfreien `./gradlew generateSocialNetworkProfiles` übernehmen.', '',
              '```text', *message.lines.map(&:chomp), '```']
     output_dir.join(CHECKLIST).write("#{lines.join("\n")}\n", encoding: ENCODING)
+  end
+
+  def load_yaml(path, what)
+    YAML.safe_load(path.read(encoding: ENCODING), aliases: false)
+  rescue Errno::ENOENT
+    raise Error, "#{what} #{relative(path)} fehlt."
+  rescue Psych::Exception => e
+    raise Error, "#{what} #{relative(path)} ist kein gültiges YAML: #{e.message.lines.first.strip}"
   end
 
   def absolute(path)
@@ -141,7 +169,7 @@ class SocialNetworkProfiles
 
   def config
     @config ||= begin
-      data = YAML.safe_load(config_path.read(encoding: ENCODING), aliases: false)
+      data = load_yaml(config_path, 'Zielkonfiguration')
       raise Error, "#{relative(config_path)} ist keine Zielkonfiguration." unless data.is_a?(Hash)
 
       { 'languages' => Array, 'fields' => Hash, 'targets' => Hash }.each do |key, type|
@@ -285,7 +313,7 @@ class SocialNetworkProfiles
   def read_confirmations
     return {} unless confirmations_path.file?
 
-    data = YAML.safe_load(confirmations_path.read(encoding: ENCODING), aliases: false)
+    data = load_yaml(confirmations_path, 'Bestätigungsstand')
     return {} if data.nil?
     raise Error, "#{relative(confirmations_path)} ist kein Bestätigungsstand." unless data.is_a?(Hash)
 

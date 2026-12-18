@@ -62,7 +62,9 @@ bridged to `test/social_network_profiles_test.rb`
 (https://github.com/dieterbaier/profile/issues/164[#164]).
 
 A failed run removes the texts of the previous run and says so in the
-checklist, so nothing stale is offered for copying.
+checklist, so nothing stale is offered for copying. A confirmation is recorded
+only while the whole export matches the sources, so the checklist it rewrites
+never refers to a text from an older run.
 
 Neither platform documents a character limit for these fields. Limits are
 checked only where one is configured with its source; otherwise whether an
