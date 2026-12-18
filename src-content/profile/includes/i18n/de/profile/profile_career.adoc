@@ -1,11 +1,11 @@
 // Beruflicher Werdegang (#164): Teil des Profils auf Website und im CV und des
 // About-Texts der Social-Network-Profile. Nur Absätze, damit er als Klartext
 // übernommen werden kann.
-Seit *1989* arbeite ich als Entwickler und Consultant in der Softwareentwicklung.
+Seit *1989* arbeite ich in der Softwareentwicklung – zunächst als Entwickler, später auch als Consultant.
 
 Ab Mitte der 1990er-Jahre war ich für *Uniquare (damals Genesis)* als *Systemintegrator, Entwickler und technischer Coach* in internationalen Bankenprojekten in *Südafrika, Kuala Lumpur und Moskau* im Einsatz.
 
-Seit Anfang der 2000er-Jahre entwerfe und baue ich als *Architekt und Entwickler* Integrationslösungen für verteilte Anwendungslandschaften im *Finanz-, Versicherungs- und Verwaltungssektor* – serviceorientiert ebenso wie *eventgetrieben*, mit *Domain-Driven Design* und *Clean Architecture*.
+Seit Anfang der 2000er-Jahre entwerfe und baue ich als *Architekt und Entwickler* Integrationslösungen für verteilte Anwendungslandschaften im *Finanz-, Versicherungs- und Verwaltungssektor* – serviceorientiert ebenso wie *eventgetrieben*. Heute spielen dabei *Domain-Driven Design* und *Clean Architecture* eine wichtige Rolle.
 
 *Seit 2020* unterstütze ich meine Kolleg:Innen beim *Training zum iSAQB Certified Software Architect - Foundation Level*, wann immer ein Trainer gebraucht wird.
 
