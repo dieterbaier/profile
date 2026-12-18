@@ -281,8 +281,43 @@ Available tasks:
 | Architecture documentation | `build/architecture/index.html` |
 | Profile artifact index     | `src-content/profile/generated/profile-artifact-index.adoc` |
 | Architecture traceability  | `src-content/docs/arc42/generated/traceability-matrix.adoc` |
+| Social network profile texts | `build/socialnetwork/` (not deployed) |
 
 Additional needed artifacts are copied during the build process to the according directories.
+
+### Social network profiles
+
+LinkedIn and Sessionize carry the same headline and about texts as the profile.
+They are publication targets updated by hand; the build prepares the texts and
+says which fields need updating.
+
+```bash
+./gradlew generateSocialNetworkProfiles
+```
+
+writes, from `profile_lead.adoc` and `profile_summary.adoc` of each language,
+
+```text
+build/socialnetwork/
+  de/headline.txt   de/about.txt
+  en/headline.txt   en/about.txt
+  checklist.md
+```
+
+`checklist.md` lists per platform, language and field whether the text needs
+updating, was last confirmed unchanged, or was never confirmed, with the profile
+link and the file to copy. After copying a platform's texts, confirm them:
+
+```bash
+./gradlew confirmSocialNetworkProfiles -Ptarget=linkedin   # or sessionize; narrow with -Planguage=de -Pfield=about
+```
+
+This records the fingerprints in `src-content/socialnetwork/confirmations.yaml`,
+which is committed. Nothing else writes that file: a build or a merge is never a
+confirmation. The comparison is with the last confirmed state, not with the live
+profile, so an edit made directly on a platform goes unnoticed. Platforms, their
+field labels, languages, profile links and optional character limits are
+configured in `src-content/socialnetwork/targets.yaml`.
 
 ---
 
@@ -421,6 +456,7 @@ src-content/
     includes/
       diagrams/         # Diagram sources shared by more than one article
     generated/          # Generated profile artifact index
+  socialnetwork/        # Social network targets and their confirmed state
   theme/                # The theme for the docs and the profile
 metamodel/              # Architecture and profile metadata schemas
 scripts/                # Validators and generators

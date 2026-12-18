@@ -27,6 +27,7 @@ metadata_version: '1.0'
 ** xref:qs-002-profile-metadata-validity[QS-002 Profile Metadata Validity]
 ** xref:qs-003-public-artifact-consistency[QS-003 Public Artifact Consistency]
 ** xref:qs-005-publication-visibility-boundary[QS-005 Publication Visibility Boundary]
+** xref:qs-006-social-network-profile-freshness[QS-006 Social Network Profile Freshness]
 * xref:qg-005-sustainability[QG-005 Sustainability]
 ** xref:qs-004-minimal-static-site[QS-004 Minimal Static Site]
 
