@@ -1,0 +1,101 @@
+---
+id: COMP-008-social-network-profile-generator
+type: Component
+title: "Social Network Profile Generator"
+status: proposed
+owner: "Dieter Baier"
+created: '2026-12-18'
+reviewed: false
+generated: false
+summary: "Generates the LinkedIn and Sessionize profile texts from the public profile sources and reports which target fields differ from the last confirmed state."
+tags:
+- component
+- generator
+- profile
+relations:
+- type: refines
+  target: DOC-05000-building-block-view
+  status: proposed
+  rationale: "The component details one Level 3 generator from the building block view."
+  reviewed: false
+- type: addresses
+  target: QS-006-social-network-profile-freshness
+  status: proposed
+  rationale: "The checklist reports exactly the target fields whose text differs from the last confirmed fingerprint."
+  reviewed: false
+metadata_version: '1.0'
+---
+[[comp-008-social-network-profile-generator]]
+== COMP-008: Social Network Profile Generator
+
+=== Responsibility
+
+The Social Network Profile Generator treats LinkedIn and Sessionize as
+publication targets that are updated by hand, tracked as
+https://github.com/dieterbaier/profile/issues/164[feature #164].
+
+It owns:
+
+* rendering the shared fields `headline` and `about` once per language as plain
+  UTF-8 text from the public profile fragments, without AsciiDoc markup;
+* failing a field on an unresolved include, an unknown attribute, a block that
+  is not a paragraph, a language without a source, or a text over a configured
+  field limit, instead of cutting or filling it;
+* comparing each target field with the last confirmed fingerprint and writing
+  the update checklist;
+* recording a confirmation for one target, on an explicit request, after
+  checking that the copied text still matches the sources.
+
+It does not own:
+
+* changing an external profile, reading it, or claiming its live state;
+* deriving a platform-specific text: every target carries the shared texts;
+* deploying the texts: `build/socialnetwork/` is not part of any site target.
+
+[plantuml]
+----
+@startuml
+skinparam componentStyle rectangle
+actor "Profile owner" as Owner
+[Profile fragments\nprofile_lead.adoc, profile_summary.adoc] as Sources
+[Target configuration\nsrc-content/socialnetwork/targets.yaml] as Targets
+[Confirmed state\nsrc-content/socialnetwork/confirmations.yaml] as Confirmed
+[Social Network Profile Generator] as Generator
+[build/socialnetwork/\ntexts and checklist.md] as Output
+cloud "LinkedIn, Sessionize" as Platforms
+
+Sources --> Generator
+Targets --> Generator
+Confirmed --> Generator : compare
+Generator --> Output : generateSocialNetworkProfiles
+Owner --> Output : reads checklist, copies texts
+Owner --> Platforms : updates by hand
+Owner --> Generator : confirmSocialNetworkProfiles
+Generator --> Confirmed : records fingerprints
+@enduml
+----
+
+=== Inputs And Outputs
+
+[cols="1,3", options="header"]
+|===
+| Kind | Description
+| Input | `profile_lead.adoc` and `profile_summary.adoc` under `src-content/profile/includes/i18n/<lang>/profile/`
+| Input | the profile links set once in `setContactAttributes.adoc`
+| Input | `src-content/socialnetwork/targets.yaml`: languages, shared fields and their sources, and per target the field labels, languages, profile link attribute, and optional `max_chars`
+| Input/Output | `src-content/socialnetwork/confirmations.yaml`: SHA-256 per target, language and field of the text last confirmed as copied; written only by the confirm task
+| Output | `build/socialnetwork/<lang>/headline.txt`, `build/socialnetwork/<lang>/about.txt`, `build/socialnetwork/checklist.md`
+|===
+
+A further platform is one more entry in `targets.yaml`; the generator does not
+change.
+
+=== Implementation
+
+[cols="1,3", options="header"]
+|===
+| Field | Value
+| Script | `scripts/generate-social-network-profiles.rb`
+| Gradle tasks | `generateSocialNetworkProfiles`, `confirmSocialNetworkProfiles -Ptarget=<id>`
+| Specification | `features/social-network-profiles.feature`, bridged to `test/social_network_profiles_test.rb` (`testSocialNetworkProfiles`)
+|===

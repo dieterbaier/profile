@@ -106,7 +106,7 @@ PublicSite --> CommentsRepo : create or explicitly load\nlabelled article commen
 | Architecture Knowledge | arc42 chapters, ADRs, quality scenarios, risks, canvases, Q&A, and metadata. | `src-content/docs`
 | Theme Assets | CSS, fonts, icons, JavaScript, and shared docinfo fragments used by generated static outputs. For https://github.com/dieterbaier/profile/issues/44[feature #44], the local article-comments script progressively loads matching GitHub issues only after reader consent. | `src-content/theme`, `src-content/profile/includes`
 | Validators | Check architecture and profile metadata before generation and deployment. | `scripts/`
-| Generators | Create derived indexes, traceability fragments, article summaries, article-specific GitHub comment blocks for https://github.com/dieterbaier/profile/issues/44[feature #44], and proposed publication target inputs. | `scripts/` and generated folders
+| Generators | Create derived indexes, traceability fragments, article summaries, social network profile texts, article-specific GitHub comment blocks for https://github.com/dieterbaier/profile/issues/44[feature #44], and proposed publication target inputs. | `scripts/` and generated folders
 | Gradle Tasks | Orchestrate build, validation, generation, conversion, and asset copying. | `build.gradle`
 |===
 
@@ -121,6 +121,7 @@ package "Gradle Build Orchestrator" {
   [checkEnvironment]
   [buildSite]
   [generateArticleSummaries]
+  [generateSocialNetworkProfiles]
   [buildArchitecture]
   [generateProfileArtifacts]
   [generateArchitectureArtifacts]
@@ -135,6 +136,7 @@ package "Generators" {
   [Architecture Artifact Generator] as ArchitectureGenerator
   [Profile Artifact Generator] as ProfileGenerator
   [Article Summary Generator] as SummaryGenerator
+  [Social Network Profile Generator] as SocialGenerator
   [Publication Target Generator] as TargetGenerator
 }
 
@@ -144,6 +146,7 @@ package "Generators" {
 [generateProfileArtifacts] --> ProfileGenerator
 [buildSite] --> TargetGenerator : proposed
 [generateArticleSummaries] --> SummaryGenerator
+[generateSocialNetworkProfiles] --> SocialGenerator
 @enduml
 ----
 
@@ -156,6 +159,7 @@ package "Generators" {
 | Profile Metamodel Validator | Validates profile sidecar/frontmatter metadata, IDs, statuses, channels, and relations. | xref:comp-003-profile-metamodel-validator[COMP-003]
 | Profile Artifact Generator | Generates the profile artifact index from profile metadata. | xref:comp-005-profile-artifact-generator[COMP-005]
 | Article Summary Generator | Generates LinkedIn/Substack-oriented HTML summary packs without publishing them into public site targets. | xref:comp-006-article-summary-generator[COMP-006]
+| Social Network Profile Generator | Generates the LinkedIn and Sessionize headline and about texts from the public profile sources and lists the target fields that differ from the last confirmed state. Publishing stays manual. | xref:comp-008-social-network-profile-generator[COMP-008]
 | Publication Target Generator | Proposed component for deriving public, preview, and private article source sets and navigation from metadata. | xref:comp-001-publication-target-generator[COMP-001]
 | Article Comments | Lets readers comment on website articles through public GitHub issues, with no backend and no contact with GitHub until the reader asks for it. Spans a generator, a theme script, and the comments repository. | xref:comp-007-article-comments[COMP-007]
 |===

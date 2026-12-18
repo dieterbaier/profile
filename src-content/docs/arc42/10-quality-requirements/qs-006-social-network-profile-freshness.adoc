@@ -1,0 +1,61 @@
+---
+id: QS-006-social-network-profile-freshness
+type: QualityScenario
+title: "Social Network Profile Freshness"
+status: proposed
+owner: "Dieter Baier"
+created: '2026-12-18'
+reviewed: false
+generated: false
+summary: "Every changed social network profile field is reported as open, and no unchanged confirmed field is."
+tags:
+- quality
+- scenario
+- publishing
+relations:
+- type: refines
+  target: QG-004-correctness
+  status: proposed
+  rationale: "The scenario extends correctness from the deployed artifacts to the external profiles that are published by hand from the same sources."
+  reviewed: false
+metadata_version: '1.0'
+---
+[[qs-006-social-network-profile-freshness]]
+== QS-006: Social Network Profile Freshness
+
+=== Quality Goal
+
+xref:qg-004-correctness[QG-004: Correctness]
+
+=== Scenario
+
+[cols="1,3", options="header"]
+|===
+| Element | Description
+| Source | Profile owner, changing a public profile fragment
+| Stimulus | changes the German about text and runs `generateSocialNetworkProfiles`
+| Artifact | the generated social network texts and their update checklist under `build/socialnetwork/`
+| Environment | local or CI build; LinkedIn and Sessionize were both confirmed before
+| Response | the new text is available; the German about field is open for LinkedIn and Sessionize while the other fields and the English version stay confirmed; after LinkedIn alone is confirmed, only Sessionize stays open
+| Response Measure | 100 % of the changed target fields are reported as open, no unchanged confirmed field is; the same sources and confirmed state give byte-identical texts and the same checklist; a target that was never confirmed is never reported as current.
+|===
+
+=== Rationale
+
+LinkedIn and Sessionize carry the same profile texts but are updated by hand, so
+they drift without anything failing. The scenario makes that drift visible as a
+checklist instead of relying on memory, without claiming more than the build
+can know.
+
+=== Assumptions
+
+The comparison basis is the last state confirmed by hand in
+`src-content/socialnetwork/confirmations.yaml`, not the live profile. A change
+made directly on a platform is not detected until someone looks at it again.
+
+The scenario is specified in `features/social-network-profiles.feature` and
+bridged to `test/social_network_profiles_test.rb`
+(https://github.com/dieterbaier/profile/issues/164[#164]).
+
+QS-003 is unchanged: it measures the deployed artifacts, which these texts
+are deliberately not part of.
