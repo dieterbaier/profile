@@ -1,6 +1,7 @@
 ifeval::["{cvcontact}" == "false"]
 include::./linkedin.adoc[]
 include::./github.adoc[]
+include::./sessionize.adoc[]
 endif::[]
 
 ifeval::["{cvcontact}" == "true"]

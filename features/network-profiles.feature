@@ -1,0 +1,30 @@
+# Living documentation for the professional network profiles in the contact block.
+#
+# Bridged to: test/network_profiles_test.rb (classic Minitest, no native BDD
+# runner in this repository). Each scenario maps to a test method named after
+# the sanitized scenario title, with Given/When/Then comment anchors inside it.
+# Traceability is a reviewer-verifiable convention, not a build-enforced link.
+#
+# The "Netzwerk" row of the contact block is shared by the website CV, both CV
+# PDFs and the GitHub profile README. The Sessionize speaker profile stands next
+# to LinkedIn and GitHub in every one of them. Issue #162.
+
+Feature: Sessionize is a network profile like LinkedIn
+  As the owner of the profile
+  I want the Sessionize speaker profile wherever LinkedIn is linked
+  So that talks and conference activity are reachable from every profile output
+
+  Scenario: Every contact variant that links LinkedIn also links Sessionize
+    Given the contact block as the website CV, both CV PDFs and the README render it
+    When each variant is rendered
+    Then each variant that links LinkedIn also links the Sessionize profile
+
+  Scenario: The Sessionize URL is maintained in one place
+    Given the profile sources outside generated output
+    When they are searched for the Sessionize address
+    Then it is written exactly once
+
+  Scenario: The Sessionize link in HTML has an accessible name
+    Given the contact block as the website CV renders it
+    When the Sessionize link is read
+    Then it is a link with an address and its image names the speaker profile
