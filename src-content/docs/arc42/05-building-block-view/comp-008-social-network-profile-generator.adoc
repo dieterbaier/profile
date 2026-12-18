@@ -49,8 +49,11 @@ It owns:
   it, and removing the texts of an earlier run when it fails;
 * comparing each target field with the last confirmed fingerprint and writing
   the update checklist;
-* recording a confirmation for one target, on an explicit request, after
-  checking that the copied text still matches the sources.
+* recording a confirmation for one target, on an explicit request, only while
+  the whole export still matches the sources, and invalidating the export when
+  it does not;
+* failing on a target configuration or confirmed state that is missing or no
+  valid YAML, naming the file.
 
 It does not own:
 

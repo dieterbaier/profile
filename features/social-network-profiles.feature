@@ -65,6 +65,29 @@ Feature: Social network profiles are generated from the profile sources
     Given a generated text that no longer matches its source
     When it is confirmed
     Then the confirmation is refused and nothing is recorded
+    And the export is invalidated
+
+  Scenario: A partial confirmation is refused while another text is stale
+    Given both targets were confirmed and the texts were generated
+    And the German about source changed without generating again
+    When only the German LinkedIn headline, which still matches, is confirmed
+    Then the confirmation is refused and the confirmed state is unchanged
+    And no checklist offers the old about text for copying
+
+  Scenario: After a confirmation the checklist and the texts agree
+    Given the texts were generated
+    When one field of one target is confirmed
+    Then every text and the checklist equal a fresh generation from the same sources and confirmed state
+
+  Scenario: An invalid configuration after a successful build leaves nothing to copy
+    Given the profiles were generated successfully
+    When the target configuration or the confirmed state is no valid YAML
+    Then the error names the file and the export is invalidated
+
+  Scenario: A confirmation with an unknown target keeps the export
+    Given the texts were generated
+    When a target that is not configured is confirmed
+    Then the error names the known targets and the export stays as it was
 
   Scenario: A text over the field limit is reported, not cut
     Given a target field with a character limit shorter than its text
