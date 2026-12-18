@@ -310,3 +310,19 @@ Vergleich gehört als Schritt in den Skill, wenn Squash erlaubt ist.
 Außerdem regelt `commit-message` das Format, aber nicht den Autor. In einer
 Umgebung ohne passendes `git config` entstehen Commits mit dem Assistenten als
 Autor (siehe Day 18). Noch kein Issue stromaufwärts.
+
+=== `convergence-check` fand in jedem Durchlauf etwas (2026-12-18)
+
+PR #165 lief durch drei Convergence Checks, PR #167 durch einen, jeder in einer
+eigenen Sitzung ohne den Kontext der Umsetzung. Jeder Durchlauf fand Befunde,
+die CI und Tests nicht sehen konnten:
+- einen falschen fachlichen Zuschnitt,
+- einen Test, der nicht scheitern konnte,
+- eine Teilbestätigung, die eine falsche Checkliste schrieb,
+- zwei Aussagen in PR und Doku, die der Code nicht hielt,
+- einen Profilsatz, der mehr behauptete als seine Belege.
+
+Die Vorgabe des Skills, nach jeder Nacharbeit neu zu prüfen und ein älteres
+Ergebnis als veraltet zu behandeln, hat sich dabei bewährt: Der zweite und der
+dritte Lauf fanden jeweils etwas, das erst durch die Nacharbeit entstanden oder
+sichtbar geworden war.

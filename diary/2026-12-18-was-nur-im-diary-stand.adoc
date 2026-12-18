@@ -86,3 +86,129 @@ des Merges war abgeschlossen, bevor das Diary auf `main` ging. #74 ist weiterhin
 offen.
 
 Der Tag ist geschlossen.
+
+
+=== Nachtrag vom Abend: #164 und #166
+
+Am Nachmittag kamen zwei Issues dazu. #164 macht LinkedIn und Sessionize zu
+Publikationszielen: `generateSocialNetworkProfiles` erzeugt Headline und About je
+Sprache als Klartext, `checklist.md` zeigt, welches Feld welcher Plattform vom
+zuletzt bestätigten Stand abweicht, und nur `confirmSocialNetworkProfiles`
+schreibt diesen Stand. PR #165 lief durch drei Convergence Checks (18:09, 18:47,
+19:01) und ist seit 19:09 per Rebase auf `main` (`aba2888` bis `5f17f88`). #166,
+um 18:20 aus dem ersten Check heraus angelegt, hat Headline und Profiltext
+redaktionell geschärft, mit meinem LinkedIn-About als Grundlage. PR #167 ist seit
+19:44 auf `main` (`8444a93`, `47e0cad`). Übernommen auf die Plattformen ist noch
+nichts, bestätigt deshalb auch nichts.
+
+=== Nachtrag vom Abend: Die Headline war der Slogan, nicht der Leitsatz
+
+Die erste Fassung von #164 nahm als Headline `profile_lead` („Ich unterstütze
+Teams …“) und als About nur `profile_summary.adoc`. Der erste Check stellte fest:
+Die Headline ist die Zeile unter dem Namen, und About ist das ganze berufliche
+Profil bis zur Arbeitsweise. Seit `9807ed8` steht der Slogan je Sprache einmal in
+`profile_headline.adoc`, seit `b483ae9` sind Werdegang und Arbeitsweise eigene
+Fragmente, die `profile.adoc` weiter einbindet.
+
+Plausibel war die erste Zuordnung, weil das Issue `profile_lead.adoc` und
+`profile_summary.adoc` als Quellen nannte und der Slogan in keinem
+Profilbaustein stand. Er lag auf Deutsch als `home_revremark` in `revinfo.adoc`
+und auf Englisch als Text direkt in `site/en/index.adoc`. Wer unter den
+Profilbausteinen suchte, fand ihn nicht.
+
+=== Nachtrag vom Abend: Der Test bestätigte, bevor er prüfte
+
+Das Szenario „nur ein Feld ändert sich“ änderte in der ersten Fassung beide
+Quelldateien, bestätigte About auf beiden Plattformen und prüfte erst danach,
+dass nur die Headline offen ist. Grün wäre es auch bei einer Kopplung der Felder
+gewesen. Der erste Check fand das. Seit `229db0f` ändert der Test nur die
+englische Headline-Quelle, generiert einmal und prüft ohne neue Bestätigung.
+
+Plausibel war die erste Fassung, weil die Kopplung echt war: Das Kurzprofil
+bindet `profile_lead` ein, eine Änderung am Leitsatz änderte also beide Felder.
+Der Test bog sich um die Kopplung herum, statt sie zu zeigen. Mit dem neuen
+Zuschnitt aus Slogan und Profil gibt es sie nicht mehr.
+
+Der Test, den der Check stattdessen verlangte, fand noch vor dem Commit einen
+Fehler: Der Assistent hatte `:revremark: {profile_headline}` hinter das Include
+von `docheader.adoc` gesetzt. Dort gehört der Eintrag nicht mehr zum Header, und
+die deutsche Startseite hätte den langen CV-Untertitel aus `revinfo.adoc`
+gezeigt.
+
+=== Nachtrag vom Abend: Eine Zusage, die der Code nicht hielt
+
+Die Antwort auf den ersten Check sagte um 18:26: „Ein fehlgeschlagener Lauf
+(auch beim Bestätigen) entfernt die Texte früherer Läufe.“ Der zweite Check fand,
+dass das nicht stimmte. Er fand dazu einen echten Fehler: Eine Teilbestätigung
+prüfte nur die ausgewählten Dateien, schrieb die Checkliste aber aus allen
+aktuellen Texten. Nach einer Änderung außerhalb des bestätigten Feldes hätte die
+Checkliste den neuen About zum Kopieren angeboten, und in der Datei stand der
+alte. Seit `393d053` verlangt eine Bestätigung, dass der ganze Export noch zu den
+Quellen passt. Die Antwort um 18:55 stellte die frühere Aussage richtig.
+
+Der dritte Check fand dasselbe Muster eine Ebene tiefer: COMP-008, DOC-06004 und
+die PR-Beschreibung sagten, auch eine *fehlende* `confirmations.yaml` mache den
+Export ungültig. Code und Erstlauf-Test sagten, sie bedeute „nichts bestätigt“.
+Korrigiert in `5f17f88`.
+
+Plausibel waren beide Sätze, weil sie den beabsichtigten Vertrag beschrieben,
+und zwar symmetrisch: „bei einem Fehler“, „fehlend oder ungültig“. Der Code hatte
+die Fälle einzeln, und für die Hälfte, die die Sätze mitbehaupteten, gab es
+keinen Test.
+
+=== Nachtrag vom Abend: Ein Profilsatz, der mehr behauptete als seine Quellen
+
+Im Entwurf für #166 stand: „Seit Anfang der 2000er-Jahre … serviceorientiert
+ebenso wie eventgetrieben, mit Domain-Driven Design und Clean Architecture.“ Der
+Check zu PR #167 fand, dass DDD und Clean Architecture erst in jüngeren Projekten
+belegt sind. Seit `47e0cad` heißt es: „Heute spielen dabei Domain-Driven Design
+und Clean Architecture eine wichtige Rolle.“
+
+Plausibel war der Satz, weil jede seiner beiden Quellen stimmte. Der LinkedIn-Text
+datiert die Integrationsarbeit auf die frühen 2000er, der alte Website-Text nennt
+DDD und Clean Architecture als heutigen Fokus. Erst der Zusammenzug zu einem Satz
+gab dem Fokus ein Datum, das keine der beiden Quellen hatte.
+
+=== Nachtrag vom Abend: Zum dritten Mal der `cp`
+
+Um zu zeigen, dass die neuen Tests zur Teilbestätigung den alten Code
+erwischen, setzte der Assistent `scripts/generate-social-network-profiles.rb`
+auf den Stand vor der Änderung zurück, mit `git show … > datei`. `noclobber`
+verweigerte das mit „file exists“. Die Tests liefen deshalb gegen den neuen
+Code und meldeten 17 grüne Läufe, also eine Gegenprobe, die nichts zeigte. Das
+Zurückkopieren per `cp` fragte nach und meldete „not overwritten“. Aufgefallen
+ist es an der Meldung „file exists“ in der Ausgabe. Der zweite Versuch mit `>|`
+und `command cp -f` zeigte drei rote Tests gegen den alten Code. Danach belegte
+`cmp`, dass die neue Datei wieder dastand.
+
+Das ist der Fehler vom Vormittag und vom 8. November, am selben Tag, an dem der
+Eintrag oben ihn festhielt und feststellte, dass die Lehre nur im Diary steht.
+Sie steht auch jetzt in keinem Skill: `grep -rln "Gegenprobe" skills AGENTS.md`
+findet nichts. `7edebb9` hat nur die Regel zum Deployment in den Clock-out
+geholt, nicht diese.
+
+=== Nachtrag vom Abend: `testPrivateCheckoutContract` und der fremde Daemon
+
+Der Test war im ersten `testAll` der Nacharbeit wieder rot, mit denselben
+fehlenden Werkzeugen wie am Vormittag. Dazu kam `undefined method 'filter_map'`
+aus `validate-profile-metamodel.rb:2193`, also ein Ruby älter als 2.7, während
+die Shell 3.3.5 hat. Direkt aufgerufen, mit `ruby -Itest
+test/private_checkout_contract_test.rb`, war der Test grün. Nach `./gradlew
+--stop` war `testAll` grün und blieb es für den Rest des Tages.
+
+Damit ist die Vermutung vom Vormittag eine Beobachtung: Der verschachtelte
+Gradle-Lauf erbte die Umgebung eines Daemons, der nicht aus dieser Shell stammte.
+Das ist genau der Titel von #145. Welcher Prozess den Daemon gestartet hatte,
+ist nicht geklärt.
+
+=== Nachtrag vom Abend: Stand
+
+`main` liegt auf `47e0cad`. Der Lauf `50363808264` für diesen Stand war
+abgeschlossen, bevor dieser Nachtrag auf `main` ging. LinkedIn und Sessionize sind
+noch nicht aktualisiert: `./gradlew generateSocialNetworkProfiles`, Texte von Hand
+übernehmen, dann je Plattform `confirmSocialNetworkProfiles` und
+`confirmations.yaml` committen. Seit etwa 19 Uhr scheiterte SSH zu GitHub mit
+„signing failed … communication with agent failed“. Push, Fetch und Sync liefen
+über HTTPS mit der `gh`-Anmeldung.
+
+Der Tag ist wieder geschlossen.

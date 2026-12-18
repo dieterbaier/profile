@@ -236,3 +236,14 @@ wurde das Diary in den Momenten nicht, in denen es gegolten hätte. Der Clock-ou
 pushte ohne zu warten (`2ab35a8`), und die Gegenprobe zu `testNetworkProfiles`
 wiederholte den `cp`-Fehler. Gefangen hätte es: die Regel dort, wo gehandelt
 wird, im Skill (`7edebb9`) statt nur im Tagebuch.
+
+Teilbestätigung in `confirmSocialNetworkProfiles` (2026-12-18):: Dritte
+Kategorie. Die Prüfung verglich nur die ausgewählten Textdateien mit den Quellen;
+die danach geschriebene Checkliste stützte sich auf alle. Bestätigt wurde, was
+stimmte, angeboten wurde auch, was nicht stimmte. Gefangen hätte es: eine
+Änderung außerhalb des bestätigten Feldes vor der Bestätigung (`393d053`, PR #165).
+
+Szenario „nur ein Feld ändert sich“ (2026-12-18):: Dritte Kategorie. Der Test
+bestätigte das zweite Feld, bevor er prüfte, dass es unverändert geblieben war,
+und konnte so nicht scheitern. Gefangen hätte es: die Prüfung ohne jede neue
+Bestätigung zwischen Änderung und Assert (`229db0f`, PR #165).

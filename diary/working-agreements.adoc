@@ -192,3 +192,9 @@ Vor einem Push auf `main` ist der `update-profile.yml`-Lauf des aktuellen
 Der Diary-Push `2ab35a8` brach zwei Minuten nach dem Merge von PR #161 dessen
 Deployment ab; der Job musste von Hand neu gestartet werden (8. Dezember 2026,
 #74).
+
+Eine Gegenprobe läuft an einer Kopie, nicht an der Datei, die danach committet
+wird; die Wiederherstellung belegt `cmp`, nicht die Abwesenheit einer
+Fehlermeldung.:: Kosten: Am 18. Dezember zweimal derselbe Fehler wie am
+8. November. Am Abend meldete eine Gegenprobe 17 grüne Läufe gegen den neuen
+Code, weil `noclobber` das Zurücksetzen verweigert hatte (PR #165).
