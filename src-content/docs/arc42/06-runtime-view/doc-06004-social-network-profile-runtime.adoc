@@ -1,0 +1,91 @@
+---
+id: DOC-06004-social-network-profile-runtime
+type: Document
+title: "Social Network Profile Runtime"
+status: proposed
+owner: "Dieter Baier"
+created: '2026-12-18'
+reviewed: false
+generated: false
+summary: "Runtime scenarios for generating the social network profile texts, copying and confirming them by hand, and the failure and stale-confirmation cases."
+tags:
+- arc42
+- runtime
+- profile
+relations:
+- type: refines
+  target: DOC-06000-runtime-view
+  status: proposed
+  rationale: "The document details the manual publication workflow of the social network profiles."
+  reviewed: false
+- type: documents
+  target: COMP-008-social-network-profile-generator
+  status: proposed
+  rationale: "The scenarios show how generation, the manual copy and the confirmation work together."
+  reviewed: false
+metadata_version: '1.0'
+---
+[[doc-06004-social-network-profile-runtime]]
+== DOC-06004: Social Network Profile Runtime
+
+The parts named here are described in
+xref:comp-008-social-network-profile-generator[COMP-008]; the measurable
+expectation is xref:qs-006-social-network-profile-freshness[QS-006].
+
+LinkedIn and Sessionize are never contacted. Every step that reaches a platform
+is done by the profile owner, and the build learns about it only through an
+explicit confirmation.
+
+=== Scenario 1: Generate, Copy, Confirm
+
+[plantuml]
+----
+@startuml
+actor "Profile owner" as Owner
+participant "generateSocialNetworkProfiles" as Generate
+participant "confirmSocialNetworkProfiles" as Confirm
+database "Profile fragments\nand targets.yaml" as Sources
+database "confirmations.yaml" as Confirmed
+collections "build/socialnetwork/" as Output
+participant "LinkedIn / Sessionize\n(editor in the browser)" as Platform
+
+Owner -> Generate : run
+Generate -> Sources : read slogan and professional profile per language
+Generate -> Confirmed : read last confirmed fingerprints
+Generate -> Output : texts per language and field,\nchecklist.md with status per target field
+Owner -> Output : read checklist, open text file
+Owner -> Platform : paste text into the field, save
+Owner -> Confirm : run with -Ptarget=<id>
+Confirm -> Sources : render the texts again
+Confirm -> Output : compare with the copied files
+Confirm -> Confirmed : record SHA-256 per language and field
+Confirm -> Output : rewrite checklist.md
+Owner -> Confirmed : commit
+@enduml
+----
+
+A field whose text equals its confirmed fingerprint is shown as confirmed
+unchanged; a different text needs updating; a field without a fingerprint was
+never confirmed. Each target is confirmed on its own, so one platform can be
+current while the other stays open.
+
+=== Scenario 2: Generation Fails
+
+A missing language source, an unresolved include, an unknown attribute, a block
+that cannot become plain text, or a text over a configured `max_chars` stops the
+run. The texts of earlier runs are removed and `checklist.md` states the error
+and that nothing is to be copied. Nothing is cut and nothing is filled in.
+
+=== Scenario 3: Stale Confirmation
+
+If the sources changed after the texts were generated, the copied file is no
+longer what the sources produce. `confirmSocialNetworkProfiles` refuses and
+records nothing: generate again, copy the new text, then confirm.
+
+=== Limits
+
+The confirmed state says what was copied, not what the platform shows now. An
+edit made directly on a platform, or a text the platform's editor rejected
+after the confirmation, is not detected. Whether an editor accepts a text is
+checked by hand when copying, because neither platform documents field limits
+for these fields.
