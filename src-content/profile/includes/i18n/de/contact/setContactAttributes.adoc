@@ -19,3 +19,8 @@ endif::[]
 // text. Sessionize has no brand icon, so the link shows a microphone and its
 // accessible name says where it leads.
 :sessionize_url: https://sessionize.com/dieter-baier
+
+// Professional network profile, set here once like the speaker profile above:
+// the contact block links it, and generateSocialNetworkProfiles (#164) names it
+// in the update checklist.
+:linkedin_url: https://www.linkedin.com/in/brdietdidi/
