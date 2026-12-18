@@ -103,4 +103,19 @@ class NetworkProfilesTest < Minitest::Test
     refute_nil link, 'no anchor with the Sessionize address'
     assert_match(/<img [^>]*alt="Sessionize – Speaker-Profil"/, link)
   end
+
+  def test_in_the_pdf_every_network_icon_is_named_in_text
+    # Given: the contact block as both CV PDFs render it
+    variants = ['downloadable CV PDF', 'personal CV PDF']
+
+    # When: the network row is read
+    outputs = variants.map { |variant| rendered(variant) }
+
+    # Then: LinkedIn, GitHub, Sessionize and GitLab each appear as a named link
+    outputs.each do |output|
+      %w[LinkedIn GitHub Sessionize GitLab].each do |name|
+        assert_match(/ link:\S+\[#{name}\^\]/, output, "#{name} has no text label in the PDF")
+      end
+    end
+  end
 end

@@ -28,3 +28,8 @@ Feature: Sessionize is a network profile like LinkedIn
     Given the contact block as the website CV renders it
     When the Sessionize link is read
     Then it is a link with an address and its image names the speaker profile
+
+  Scenario: In the PDF every network icon is named in text
+    Given the contact block as both CV PDFs render it
+    When the network row is read
+    Then LinkedIn, GitHub, Sessionize and GitLab each appear as a named link
