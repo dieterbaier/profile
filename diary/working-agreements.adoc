@@ -186,3 +186,9 @@ Nach einem Push wird der Ref auf dem Remote mit dem lokalen Ziel verglichen,
 nicht mit der Ausgabe von `git log`.:: Kosten: `issue_156` ging nach einem
 Rebase auf losgelöstem HEAD mit dem alten Commit hoch und musste per
 Force-Push ersetzt werden (7. Dezember 2026, vor PR #157).
+
+Vor einem Push auf `main` ist der `update-profile.yml`-Lauf des aktuellen
+`main`-Stands abgeschlossen, auch wenn der Push nur das Diary bringt.:: Kosten:
+Der Diary-Push `2ab35a8` brach zwei Minuten nach dem Merge von PR #161 dessen
+Deployment ab; der Job musste von Hand neu gestartet werden (8. Dezember 2026,
+#74).

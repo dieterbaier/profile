@@ -76,13 +76,24 @@ append-only afterwards. Say plainly which of the two just happened, so that a
 later session knows whether it may still edit the file.
 
 **5. Integrate `session-diary` into `main`.** The day's record is the one thing
-clock-out publishes. It has no acceptance criteria, no checks to wait for, and no
+clock-out publishes. It has no acceptance criteria, no checks of its own, and no
 reviewer but us, so leaving it on a branch only means the next session reads a
 stale `main`.
 
 ```sh
 git log --oneline main..session-diary
 ```
+
+The diary needs no checks, but the commit before it may. Every push to `main`
+cancels the `update-profile.yml` run still in progress there
+(`cancel-in-progress`, #74), and a diary-only run deploys nothing in its place.
+So before pushing, wait until the run for the current `main` head has finished:
+
+```sh
+gh run list --commit "$(git rev-parse origin/main)"
+```
+
+Day 19 lost the deployment of PR #161 this way.
 
 Integrate it, and leave the branch in place for the next session's entries. If
 the day produced no entry, there is nothing to integrate and that is a normal
