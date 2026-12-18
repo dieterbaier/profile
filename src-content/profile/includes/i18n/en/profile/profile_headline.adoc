@@ -1,3 +1,3 @@
 // Profile slogan (#164): the line below the name on the home page and in the
 // README, and the headline/tagline of the social network profiles. Attribute only.
-:profile_headline: Software architect | Integration, architecture and documentation
+:profile_headline: Software architect & IT consultant | Integration, AI-assisted architecture work & sustainable software

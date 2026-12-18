@@ -1,3 +1,3 @@
 // Profil-Slogan (#164): die Zeile unter dem Namen auf der Startseite und im
 // README, und die Headline/Tagline der Social-Network-Profile. Nur Attribut.
-:profile_headline: Software Architekt | Integration, Architektur & Dokumentation
+:profile_headline: Softwarearchitekt & IT-Consultant | Integration, KI-gestützte Architekturarbeit & nachhaltige Software

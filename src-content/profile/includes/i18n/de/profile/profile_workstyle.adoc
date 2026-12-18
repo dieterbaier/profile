@@ -3,11 +3,12 @@
 [discrete]
 === Arbeitsweise
 
+Ich mache mir gern die Finger schmutzig: Was ich mit einem agilen Team für den Kunden entwerfe, setze ich am liebsten auch gemeinsam mit ihm um.
+*Java* und sein Ökosystem sind die Welt, in der ich mich sicher bewege, und ich mag es, wenn Events durch einen *Kafka*-Backbone strömen.
+
 * Verbindung von *Architekturarbeit und praktischer Entwicklung*
-* *Pragmatischer Einsatz agiler Methoden*
+* *Agilität als Mindset*, nicht als Framework – Pragmatismus vor Prozesstreue
 * *Coaching und Wissensvermittlung* in Entwicklungsteams
 * *Nachhaltige Architekturdokumentation*
 
 Gute Software entsteht im *Dialog zwischen Technik, Fachbereich und Nutzern* – genau an dieser Schnittstelle sehe ich meine Rolle.
-
-Ich verbinde *Architekturarbeit, praktische Entwicklung und verständliche Dokumentation*, um *nachhaltige und wartbare Softwaresysteme* zu schaffen.

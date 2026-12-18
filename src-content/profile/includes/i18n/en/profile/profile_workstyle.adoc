@@ -3,11 +3,12 @@
 [discrete]
 === How I work
 
+I like to get my hands dirty: what I design with an agile team for a client, I would rather build together with that team too.
+*Java* and its ecosystem are where I am at home, and I enjoy seeing events flow through a *Kafka* backbone.
+
 * Connecting *architecture work and hands-on development*
-* *Pragmatic use of agile methods*
+* *Agility as a mindset*, not a framework – pragmatism over process compliance
 * *Coaching and sharing knowledge* within development teams
 * *Sustainable architecture documentation*
 
-Good software grows out of the *dialogue between technology, business and users* - and that intersection is where I see my role.
-
-I combine *architecture work, hands-on development and comprehensible documentation* to build *sustainable and maintainable software systems*.
+Good software grows out of the *dialogue between technology, business and users* – and that intersection is where I see my role.
