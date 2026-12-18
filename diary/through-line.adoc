@@ -226,3 +226,13 @@ für „fail-closed“. Belegt war aber nur, dass jede *aufgeschriebene* Regel
 getestet ist, nicht dass die Liste vollständig ist. Gefangen hätte es: eine
 Probe mit einer Variante, die auf keiner Liste steht. Die nächste
 Konvergenzprüfung fand jedes Mal eine (PR #152, `25b98cf`, `1fc8817`).
+
+=== Nachtrag vom 2026-12-18
+
+Vorsicht aus #74 und die Lehre zur Gegenprobe (2026-12-18):: Vierte Kategorie.
+Beide standen korrekt im Diary vom 8. November: nach einem Merge das Deployment
+abwarten, eine Gegenprobe nicht an der Datei machen, die committet wird. Gelesen
+wurde das Diary in den Momenten nicht, in denen es gegolten hätte. Der Clock-out
+pushte ohne zu warten (`2ab35a8`), und die Gegenprobe zu `testNetworkProfiles`
+wiederholte den `cp`-Fehler. Gefangen hätte es: die Regel dort, wo gehandelt
+wird, im Skill (`7edebb9`) statt nur im Tagebuch.

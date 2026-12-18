@@ -1,0 +1,88 @@
+== Day 20 — 18 December 2026: Was nur im Diary stand
+
+#162 ist seit PR #163 auf `main` (`e9dee54`, `135beff`, per Rebase). Das
+Sessionize-Profil steht in der Netzwerkzeile des Kontaktblocks neben LinkedIn,
+GitHub und GitLab, und damit im Web-CV, in beiden CV-PDFs und im README. Die
+Adresse steht einmal, als `:sessionize_url:` in `setContactAttributes.adoc`.
+`testNetworkProfiles` prüft, dass jede Variante, die LinkedIn verlinkt, auch
+Sessionize verlinkt.
+
+=== Die Navigation, die das Issue voraussetzte, gab es nicht
+
+#162 verlangte in der ersten Fassung, Sessionize „in der bestehenden Navigation
+für externe Profile neben LinkedIn und GitHub“ zu verlinken. Die Website hat keine
+solche Navigation. LinkedIn und GitHub stehen nur in der Netzwerkzeile von
+`contact.adoc`, und die teilen sich Web-CV, beide PDFs und das README. Gerade diese
+Ausgaben stellte die erste Fassung ausdrücklich zur Entscheidung. Der Assistent fragte nach, bevor er
+etwas baute. Ich habe das Issue daraufhin um 15:27 neu gefasst: Sessionize gleichwertig zu
+LinkedIn, überall dort, wo das Netzwerk schon steht.
+
+Plausibel war die erste Fassung, weil der CV eine Seite der Website ist und seine
+Netzwerkzeile wie eine Navigation aussieht.
+
+=== Ein Mikrofon sagt nicht Sessionize
+
+Sessionize hat kein Markensymbol, deshalb zeigt der Link ein Mikrofon. Im PDF
+standen bis dahin nur Symbole, ohne Text. Bei LinkedIn und GitHub fiel das nie
+auf, weil man die Logos kennt. Erst beim Mikrofon wurde sichtbar, dass die Zeile
+sich auf das Wiedererkennen verlässt. Der Assistent wies darauf hin, und seit
+`135beff` steht im PDF neben jedem Symbol sein Name. Die Zeile passt knapp noch
+in eine Zeile vor die Sprachenspalte.
+
+=== Dieselbe Gegenprobe, derselbe `cp`
+
+Um zu sehen, ob `testNetworkProfiles` ein fehlendes Include bemerkt, löschte der
+Assistent die Sessionize-Zeile aus `contactpdf.adoc` und wollte die Datei danach
+per `cp` aus einer Sicherung zurückholen. `cp` fragte nach, meldete
+`not overwritten`, und die Zeile blieb gelöscht. Aufgefallen ist es an der
+Diff-Statistik direkt dahinter. Der Assistent stellte die Datei mit `/bin/cp -f`
+wieder her, vor dem Commit.
+
+Das ist der Fehler vom 8. November, Zeichen für Zeichen: Gegenprobe an der Datei,
+die danach committet wird, und ein `cp`, der wegen `-i` nichts tut. Das Diary hielt
+ihn damals mit dem Satz fest: „Falsch war, sie an der Datei zu machen, die danach
+committet werden sollte.“ Plausibel war die Wiederholung, weil dieser Satz nur
+im Diary stand. Was der Assistent vor einer Gegenprobe liest, enthält ihn nicht.
+
+=== Die Vorsicht aus #74 stand auch nur im Diary
+
+Der Nachtrag zu Tag 19 (`02431cc`) beschreibt, wie der Diary-Push `2ab35a8` das
+Deployment von PR #161 abbrach. Am 8. November hatte ich nach jedem Merge das
+Deployment abgewartet, mit #74 als Begründung. Auch das stand im Diary, und
+`skills/clock-out/SKILL.md`, der Schritt, der auf `main` pusht, sagte das
+Gegenteil: „no checks to wait for“. Seit `7edebb9` verlangt der Skill, vor dem
+Push den Lauf des aktuellen `main`-Stands abzuwarten, und
+`working-agreements.adoc` hat die Regel mit ihren Kosten.
+
+Zwei Lehren an einem Tag, die aufgeschrieben waren und trotzdem nicht wirkten,
+weil der Ort, an dem sie standen, beim Handeln nicht gelesen wird.
+
+=== Die Quellen des Nachtrags gibt es nicht mehr
+
+Für den Nachtrag sollten der abgebrochene und der neu gestartete Lauf vom
+8. Dezember belegt werden. Die Actions-API kennt sie nicht:
+`gh api "repos/dieterbaier/profile/actions/workflows/247011257/runs?created=2026-12-08"`
+liefert `total_count` 0. `gh run list --branch main` zeigt als jüngsten Lauf einen
+vom 7. September, und der im Diary vom 8. November genannte Lauf `42510775999`
+liefert 404. Der PR-Lauf von heute, `50319997556`, ist dagegen da. Warum die Läufe
+dazwischen fehlen, ist nicht geklärt.
+
+Plausibel war der Plan, sie nachzuschlagen, weil Lauf-IDs im Diary bisher als
+dauerhafter Beleg galten. Für diese Läufe gilt das nicht mehr. Der Nachtrag sagt
+deshalb, dass Abbruch und Neustart auf meiner Beobachtung beruhen.
+
+=== `testPrivateCheckoutContract` lokal rot, auch auf `main`
+
+In `testAll` scheiterte `testPrivateCheckoutContract` zweimal, mit und ohne die
+Änderung: Der verschachtelte Gradle-Lauf meldete `pandoc`, `dot` und `node` als
+fehlend, obwohl alle drei im PATH der Shell liegen. In der CI ist der Test grün.
+Am 8. Dezember war er einmal rot und danach grün; heute war er reproduzierbar rot.
+Die Ursache ist nicht geklärt. Ob sie zu #145 gehört, ist eine Vermutung.
+
+=== Stand
+
+`main` liegt auf `135beff`, dazu der Tageseintrag aus `session-diary`. Der Lauf
+des Merges war abgeschlossen, bevor das Diary auf `main` ging. #74 ist weiterhin
+offen.
+
+Der Tag ist geschlossen.
