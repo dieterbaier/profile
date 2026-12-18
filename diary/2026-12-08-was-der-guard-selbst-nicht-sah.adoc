@@ -90,3 +90,36 @@ in den Progress übernommen (`6cbbfe3`). Im Gespräch habe ich sie nicht eigens
 bestätigt.
 
 Der Tag ist geschlossen.
+
+
+=== Nachtrag vom 18. Dezember: Der Diary-Push brach das Deployment des Merges ab
+
+Der Squash-Merge von PR #161 ist `54933f8` von 19:50:17, der Diary-Commit des
+Abends ist `2ab35a8` von 19:52:09. Beide gingen kurz nacheinander auf `main`.
+`update-profile.yml` fasst alle Läufe auf `main` in der Gruppe
+`deploy-private-space-${{ github.ref }}` zusammen, mit `cancel-in-progress: true`.
+Der Lauf für `2ab35a8` brach deshalb den Lauf für `54933f8` ab, bevor dieser
+deployt hatte. Selbst deployte er nichts: `2ab35a8` berührt nur `diary/` und
+`progress/`, und keiner der Filter in `detect-changes` nennt diese Pfade. Kurzprofil,
+envite-Station und die gleichen CV-PDFs waren gemergt und nicht live. Ich habe den
+abgebrochenen Job von Hand neu gestartet.
+
+Die Läufe selbst sind heute nicht mehr nachweisbar.
+`gh api "repos/dieterbaier/profile/actions/workflows/247011257/runs?created=2026-12-08"`
+liefert `total_count` 0, und der jüngste `main`-Lauf in der Liste stammt vom
+7. September. Abbruch und Neustart beruhen auf meiner Beobachtung an dem Abend.
+
+Plausibel war der Push, weil `skills/clock-out/SKILL.md` das Integrieren von
+`session-diary` ausdrücklich als Schritt ohne Wartezeit beschreibt: „It has no
+acceptance criteria, no checks to wait for“. Für den Diary-Eintrag selbst stimmt
+das. Über den Lauf des Commits davor sagt der Satz nichts, und genau den trifft
+der Push. Der Mechanismus ist seit dem 2. August als #74 beschrieben, und am
+8. November habe ich nach jedem Merge das Deployment abgewartet, mit #74 als
+Begründung. Diese Vorsicht stand im Diary jenes Tages. In `clock-out`, dem
+Schritt, der am Ende des Tages auf `main` pusht, stand sie nicht.
+
+Gefangen hätte es, vor dem Push mit `gh run list --commit <merge-sha>` zu warten,
+bis der Lauf des Merges abgeschlossen ist. Beheben würde es Option A aus
+#74: Läufe auf `main` nicht abbrechen, sondern einreihen. #74 ist weiterhin offen.
+
+Dieser Nachtrag ändert nichts an den Abschnitten oben, und der Tag bleibt geschlossen.
