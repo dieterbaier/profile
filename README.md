@@ -295,7 +295,12 @@ says which fields need updating.
 ./gradlew generateSocialNetworkProfiles
 ```
 
-writes, from `profile_lead.adoc` and `profile_summary.adoc` of each language,
+writes, for each language, the profile slogan (`profile_headline.adoc`, the
+line under the name on the home page) as headline, and the professional profile
+as the website shows it from "Profil" to the end of the way of working
+(`profile_summary.adoc`, `profile_career.adoc`, `profile_workstyle.adoc`) as
+about text. Skills matrix, personal commitment, quotes and contact data stay
+out. Website, CVs, README and export share these fragments:
 
 ```text
 build/socialnetwork/
@@ -306,7 +311,9 @@ build/socialnetwork/
 
 `checklist.md` lists per platform, language and field whether the text needs
 updating, was last confirmed unchanged, or was never confirmed, with the profile
-link and the file to copy. After copying a platform's texts, confirm them:
+link and the file to copy. A failed run removes the texts of the previous run
+and the checklist says not to copy anything. After copying a platform's texts,
+confirm them:
 
 ```bash
 ./gradlew confirmSocialNetworkProfiles -Ptarget=linkedin   # or sessionize; narrow with -Planguage=de -Pfield=about
@@ -317,7 +324,9 @@ which is committed. Nothing else writes that file: a build or a merge is never a
 confirmation. The comparison is with the last confirmed state, not with the live
 profile, so an edit made directly on a platform goes unnoticed. Platforms, their
 field labels, languages, profile links and optional character limits are
-configured in `src-content/socialnetwork/targets.yaml`.
+configured in `src-content/socialnetwork/targets.yaml`. Neither platform
+documents a limit for these fields, so none is set; check that the editor
+accepts each text when copying it.
 
 ---
 

@@ -1685,7 +1685,8 @@ tasks.register('testSocialNetworkProfiles') {
     description = 'Runs the social network profile behaviour tests.'
     group = 'verification'
     configure socialNetworkProfileInputs
-    inputs.files('test/social_network_profiles_test.rb', 'features/social-network-profiles.feature', 'build.gradle')
+    inputs.files('test/social_network_profiles_test.rb', 'features/social-network-profiles.feature', 'build.gradle',
+                 'src-content/profile/site/index.adoc', 'src-content/profile/site/en/index.adoc', 'src-content/revinfo.adoc')
     inputs.files(fileTree('.github/workflows'))
 
     doLast {

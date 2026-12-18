@@ -63,11 +63,11 @@ class SocialNetworkProfiles
   end
 
   # Renders every text, checks it against the field limits of every target that
-  # carries it, then writes texts and checklist. Nothing is written when any
-  # check fails, so a stale or truncated text cannot be mistaken for a fresh one.
+  # carries it, then writes texts and checklist. When a check fails, the texts of
+  # an earlier run are removed and the checklist says why, so a stale text cannot
+  # be mistaken for a fresh one and copied.
   def generate
-    texts = render_texts
-    validate_limits(texts)
+    texts = checked_texts
     write_output(texts)
     texts
   end
@@ -80,8 +80,7 @@ class SocialNetworkProfiles
     target_config = targets.fetch(target) do
       raise Error, "Unbekanntes Ziel '#{target}'. Bekannt: #{targets.keys.join(', ')}."
     end
-    texts = render_texts
-    validate_limits(texts)
+    texts = checked_texts
 
     selected = target_entries(target, target_config).select do |entry|
       (language.nil? || entry[:language] == language) && (field.nil? || entry[:field] == field)
@@ -108,6 +107,26 @@ class SocialNetworkProfiles
   end
 
   private
+
+  def checked_texts
+    texts = render_texts
+    validate_limits(texts)
+    texts
+  rescue Error => e
+    invalidate_output(e.message)
+    raise
+  end
+
+  # Leaves no text behind that could be copied, and a checklist that says so.
+  def invalidate_output(message)
+    FileUtils.rm_rf(output_dir)
+    FileUtils.mkdir_p(output_dir)
+    lines = ['# Social-Network-Profile: FEHLER, nichts übernehmen', '',
+             'Der letzte Lauf von `./gradlew generateSocialNetworkProfiles` ist fehlgeschlagen.',
+             'Die Texte früherer Läufe sind entfernt; erst nach einem fehlerfreien Lauf übernehmen.', '',
+             '```text', *message.lines.map(&:chomp), '```']
+    output_dir.join(CHECKLIST).write("#{lines.join("\n")}\n", encoding: ENCODING)
+  end
 
   def absolute(path)
     path = Pathname.new(path)
@@ -163,33 +182,53 @@ class SocialNetworkProfiles
     end
   end
 
+  # A field is one attribute a fragment sets, or a sequence of whole fragments
+  # rendered in order. Paragraphs, discrete headings and flat bullet lists become
+  # plain text; any other block fails the field rather than being dropped.
   def render_field(language, field)
     field_config = fields.fetch(field)
-    source = root.join(field_config.fetch('source').gsub('{lang}', language))
-    unless source.file?
-      raise Error, "Feld #{field}, Sprache #{language}: Quelle #{relative(source)} fehlt; keine Übersetzung wird erfunden."
+    sources = Array(field_config['sources'] || field_config['source']).map { |path| root.join(path.gsub('{lang}', language)) }
+    raise Error, "Feld #{field}: keine Quelle konfiguriert." if sources.empty?
+    if field_config['attribute'] && sources.size != 1
+      raise Error, "Feld #{field}: ein Attribut kommt aus genau einer Quelle."
     end
 
-    document = load_source(source, field_config['attribute'])
-    paragraphs = document.blocks.map do |block|
-      unless block.context == :paragraph
-        raise Error, "Feld #{field}, Sprache #{language}: #{relative(source)} enthält einen Block vom Typ #{block.context}; nur Absätze lassen sich als Klartext übernehmen."
+    parts = sources.flat_map do |source|
+      unless source.file?
+        raise Error, "Feld #{field}, Sprache #{language}: Quelle #{relative(source)} fehlt; keine Übersetzung wird erfunden."
       end
 
-      plain_text(block.content)
+      load_source(source, field_config['attribute']) do |document|
+        document.blocks.map { |block| render_block(block, "Feld #{field}, Sprache #{language}: #{relative(source)}") }
+      end
     end
-    text = paragraphs.reject(&:empty?).join("\n\n")
-    raise Error, "Feld #{field}, Sprache #{language}: #{relative(source)} ergibt keinen Text." if text.empty?
+    text = parts.reject(&:empty?).join("\n\n")
+    raise Error, "Feld #{field}, Sprache #{language}: die Quellen ergeben keinen Text." if text.empty?
     if text.match?(/Unresolved directive|\{[a-z][\w-]*\}|include::|^:\w/)
-      raise Error, "Feld #{field}, Sprache #{language}: ungelöstes AsciiDoc in #{relative(source)}: #{text[0, 80]}"
+      raise Error, "Feld #{field}, Sprache #{language}: ungelöstes AsciiDoc: #{text[0, 80]}"
     end
 
     text
   end
 
-  # A field is either a whole fragment or one attribute a fragment defines. Any
-  # warning while loading - a missing include, an unknown attribute - fails the
-  # field instead of leaving a gap or a literal {placeholder} in the text.
+  def render_block(block, where)
+    case block.context
+    when :paragraph then plain_text(block.content)
+    when :floating_title then plain_text(block.title)
+    when :ulist
+      block.items.map do |item|
+        raise Error, "#{where}: verschachtelte Listen lassen sich nicht als Klartext übernehmen." unless item.blocks.empty?
+
+        "• #{plain_text(item.text)}"
+      end.join("\n")
+    else
+      raise Error, "#{where} enthält einen Block vom Typ #{block.context}; nur Absätze, Zwischenüberschriften und einfache Listen lassen sich als Klartext übernehmen."
+    end
+  end
+
+  # Yields the loaded fragment and fails on any warning raised while loading or
+  # rendering it - a missing include, an unknown attribute - instead of leaving a
+  # gap or a literal {placeholder} in the text.
   def load_source(source, attribute)
     logger = Asciidoctor::MemoryLogger.new
     previous = Asciidoctor::LoggerManager.logger
@@ -199,17 +238,18 @@ class SocialNetworkProfiles
     # relative to it, as they do in the site and CV builds.
     body = attribute ? "include::#{source}[]\n\n{#{attribute}}\n" : "include::#{source}[]\n"
     document = Asciidoctor.load(body, **options)
-    document.blocks.each(&:content) # substitutions run here and report missing attributes
-    problems = logger.messages.select { |message| message[:severity] != :DEBUG && message[:severity] != :INFO }
-    unless problems.empty?
-      details = problems.map { |message| message[:message].is_a?(Hash) ? message[:message][:text] : message[:message].to_s }
-      raise Error, "#{relative(source)}: #{details.uniq.join('; ')}"
-    end
     if attribute && !document.attributes.key?(attribute)
       raise Error, "#{relative(source)} setzt das Attribut '#{attribute}' nicht."
     end
 
-    document
+    result = yield document
+    problems = logger.messages.reject { |message| %i[DEBUG INFO].include?(message[:severity]) }
+    unless problems.empty?
+      details = problems.map { |message| message[:message].is_a?(Hash) ? message[:message][:text] : message[:message].to_s }
+      raise Error, "#{relative(source)}: #{details.uniq.join('; ')}"
+    end
+
+    result
   ensure
     Asciidoctor::LoggerManager.logger = previous if previous
   end
@@ -328,7 +368,7 @@ class SocialNetworkProfiles
       lines << ''
       rows.each do |entry, text, state|
         box = state == :confirmed ? '[x]' : '[ ]'
-        limit = entry[:max_chars] ? "#{text.content.length}/#{entry[:max_chars]} Zeichen" : "#{text.content.length} Zeichen, keine dokumentierte Feldgrenze"
+        limit = entry[:max_chars] ? "#{text.content.length}/#{entry[:max_chars]} Zeichen" : "#{text.content.length} Zeichen, keine dokumentierte Feldgrenze: Annahme im Editor prüfen"
         lines << "- #{box} #{entry[:language]} · #{entry[:label]} (`#{entry[:field]}`): " \
                  "#{STATUS_LABELS.fetch(state)}, Text `#{text.relative_path}` (#{limit})"
       end

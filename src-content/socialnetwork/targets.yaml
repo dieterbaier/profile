@@ -18,18 +18,29 @@ languages:
   - en
 
 # The shared fields and their sources. {lang} is replaced by the language.
-# A field is a whole fragment, or one attribute a fragment sets.
+# A field is one attribute a fragment sets, or a list of whole fragments.
+#
+# headline: the profile slogan, the line under the name on the home page and in
+#   the README; the same attribute feeds both.
+# about: the professional profile as the website shows it from "Profil" to the
+#   end of "Arbeitsweise": short profile, career, way of working. The skills
+#   matrix, personal commitment, quotes and contact data are not part of it.
 fields:
   headline:
-    source: src-content/profile/includes/i18n/{lang}/profile/profile_lead.adoc
-    attribute: profile_lead
+    source: src-content/profile/includes/i18n/{lang}/profile/profile_headline.adoc
+    attribute: profile_headline
   about:
-    source: src-content/profile/includes/i18n/{lang}/profile/profile_summary.adoc
+    sources:
+      - src-content/profile/includes/i18n/{lang}/profile/profile_summary.adoc
+      - src-content/profile/includes/i18n/{lang}/profile/profile_career.adoc
+      - src-content/profile/includes/i18n/{lang}/profile/profile_workstyle.adoc
 
 # max_chars is checked when set; a longer text fails the build rather than being
 # cut. Neither platform documents a limit for these fields in its help pages
 # (checked 2026-12-18: LinkedIn help a553140 and 2901, Sessionize playbook
-# speaker-dashboard), so none is set. Add one only with its source.
+# speaker-dashboard), so none is set. Add one only with its source. Until then,
+# whether a platform's editor accepts a text is checked by hand when copying it,
+# per language; the checklist says so on every field without a limit.
 targets:
   linkedin:
     name: LinkedIn

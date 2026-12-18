@@ -10,16 +10,27 @@
 # LinkedIn and Sessionize carry. Publishing them stays manual; the build renders
 # the texts and lists which target fields differ from the last confirmed state.
 # Issue #164, quality scenario QS-006.
+#
+# headline is the profile slogan: the line under the name on the home page.
+# about is the professional profile as the website shows it, from "Profil" to
+# the end of "Arbeitsweise": short profile, career and way of working. Skills
+# matrix, personal commitment, quotes and contact data are not part of it.
 
 Feature: Social network profiles are generated from the profile sources
   As the owner of the profile
   I want the LinkedIn and Sessionize texts generated from the public profile sources
   So that the external profiles do not drift apart from the profile and from each other
 
-  Scenario: The texts are plain text from the public profile sources
-    Given the public headline and about sources of the profile
+  Scenario: The headline is the slogan the website shows under the name
+    Given the German and the English home page
     When the social network profiles are generated
-    Then each language has a headline and an about text without AsciiDoc markup
+    Then each language's headline is the slogan under the name on that home page
+
+  Scenario: The about text is the professional profile
+    Given the public profile sources in German and English
+    When the social network profiles are generated
+    Then each language's about text holds the short profile, the career and the way of working as plain text
+    And it holds neither the skills matrix nor the personal commitment nor the quotes
 
   Scenario: A first run without confirmation shows every field as not yet confirmed
     Given no target has ever been confirmed
@@ -31,16 +42,19 @@ Feature: Social network profiles are generated from the profile sources
     When only LinkedIn is confirmed
     Then LinkedIn is shown as unchanged and Sessionize stays open
 
-  Scenario: A change to a shared text opens that field on every target
+  Scenario: A changed about text confirmed on one target stays open on the other
     Given both targets were confirmed
     When the German about text changes and the profiles are generated again
     Then the German about field is open on LinkedIn and on Sessionize
     And the other fields and the English version stay confirmed
+    When LinkedIn alone is confirmed afterwards
+    Then only the German about field on Sessionize stays open
 
-  Scenario: A change to one field leaves the other field confirmed
+  Scenario: A change to one field leaves every other field confirmed
     Given both targets were confirmed
-    When only the English headline changes
-    Then only the English headline is open on each target
+    When only the English headline source changes and the profiles are generated once
+    Then the English headline is open on each target
+    And every other field stays confirmed without any new confirmation
 
   Scenario: Repeated and clean builds produce the same output
     Given the same sources and the same confirmed state
@@ -56,6 +70,11 @@ Feature: Social network profiles are generated from the profile sources
     Given a target field with a character limit shorter than its text
     When the profiles are generated
     Then the build fails naming target, language and field, and writes no text
+
+  Scenario: A failure after a successful build leaves nothing to copy
+    Given the profiles were generated successfully
+    When a later run fails
+    Then no text of the earlier run is left and the checklist says not to copy anything
 
   Scenario: A language without a source is reported, not translated
     Given a target that carries a language the profile has no source for

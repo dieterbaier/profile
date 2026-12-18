@@ -11,6 +11,7 @@ require 'minitest/autorun'
 require 'fileutils'
 require 'tmpdir'
 require 'yaml'
+require 'cgi'
 require_relative '../scripts/generate-social-network-profiles'
 
 class SocialNetworkProfilesTest < Minitest::Test
@@ -20,8 +21,8 @@ class SocialNetworkProfilesTest < Minitest::Test
     'contact_attributes' => 'contact/attributes.adoc',
     'languages' => %w[de en],
     'fields' => {
-      'headline' => { 'source' => 'profile/{lang}/lead.adoc', 'attribute' => 'profile_lead' },
-      'about' => { 'source' => 'profile/{lang}/summary.adoc' }
+      'headline' => { 'source' => 'profile/{lang}/headline.adoc', 'attribute' => 'profile_headline' },
+      'about' => { 'sources' => ['profile/{lang}/summary.adoc', 'profile/{lang}/work.adoc'] }
     },
     'targets' => {
       'linkedin' => { 'name' => 'LinkedIn', 'profile_link_attribute' => 'linkedin_url', 'languages' => %w[de en],
@@ -35,9 +36,11 @@ class SocialNetworkProfilesTest < Minitest::Test
     @root = Dir.mktmpdir('social-network-profiles')
     write('contact/attributes.adoc', ":linkedin_url: https://linkedin.example/me\n:sessionize_url: https://sessionize.example/me\n")
     %w[de en].each do |language|
+      write("profile/#{language}/headline.adoc", ":profile_headline: Slogan #{language} | A & B\n")
       write("profile/#{language}/lead.adoc", ":profile_lead: Lead #{language}.\n")
       write("profile/#{language}/summary.adoc",
             "include::lead.adoc[]\n\n{profile_lead}\nAbout *#{language}* with https://example.org/x[a link].\n")
+      write("profile/#{language}/work.adoc", "[discrete]\n=== Work #{language}\n\n* *One*\n* Two\n\nClosing.\n")
     end
     write_config(FIXTURE_CONFIG)
   end
@@ -85,24 +88,69 @@ class SocialNetworkProfilesTest < Minitest::Test
        .to_h { |path| [path.delete_prefix(@root), File.binread(path)] }
   end
 
-  def test_the_texts_are_plain_text_from_the_public_profile_sources
-    # Given: the public headline and about sources of the profile
+  def real_profiles(out)
+    generator(root: ROOT, config: 'src-content/socialnetwork/targets.yaml',
+              confirmations: File.join(out, 'none.yaml'), output_dir: out)
+  end
+
+  def generated(out, language, field)
+    File.read(File.join(out, language, "#{field}.txt"), encoding: 'UTF-8')
+  end
+
+  # The slogan as the home page header shows it, with attributes resolved.
+  def home_page_slogan(page)
+    document = Asciidoctor.load_file(File.join(ROOT, page), safe: :safe, base_dir: ROOT, parse_header_only: true,
+                                     attributes: { 'includesdir' => File.join(ROOT, 'src-content/profile/includes'),
+                                                   'buildsite' => '' })
+    CGI.unescapeHTML(document.attr('revremark').to_s)
+  end
+
+  def test_the_headline_is_the_slogan_the_website_shows_under_the_name
+    # Given: the German and the English home page
+    pages = { 'de' => 'src-content/profile/site/index.adoc', 'en' => 'src-content/profile/site/en/index.adoc' }
+
     Dir.mktmpdir do |out|
-      profiles = generator(root: ROOT, config: 'src-content/socialnetwork/targets.yaml',
-                           confirmations: File.join(out, 'none.yaml'), output_dir: out)
-
       # When: the social network profiles are generated
-      profiles.generate
+      real_profiles(out).generate
 
-      # Then: each language has a headline and an about text without AsciiDoc markup
-      %w[de en].product(%w[headline about]).each do |language, field|
-        text = File.read(File.join(out, language, "#{field}.txt"), encoding: 'UTF-8')
-        refute_empty text.strip, "#{language}/#{field}.txt is empty"
-        refute_match(/\*\w|\w\*|include::|\{[a-z_-]+\}|https?:\S+\[|^:\w|^\/\//, text, "#{language}/#{field}.txt carries markup")
+      # Then: each language's headline is the slogan under the name on that home page
+      pages.each do |language, page|
+        slogan = home_page_slogan(page)
+        refute_empty slogan, "#{page} shows no slogan"
+        assert_equal "#{slogan}\n", generated(out, language, 'headline'), "#{language} headline is not the home page slogan"
       end
-      lead = File.read(File.join(out, 'de', 'headline.txt'), encoding: 'UTF-8').strip
-      assert File.read(File.join(out, 'de', 'about.txt'), encoding: 'UTF-8').start_with?(lead),
-             'the about text no longer starts with the profile lead'
+      refute_equal generated(out, 'de', 'headline'), generated(out, 'en', 'headline')
+    end
+  end
+
+  def test_the_about_text_is_the_professional_profile
+    # Given: the public profile sources in German and English
+    expected = {
+      'de' => { present: ['Ich unterstütze Teams bei der Architektur', 'Seit fast 40 Jahren', 'Uniquare (damals Genesis)',
+                          'iSAQB Certified Software Architect', "Arbeitsweise\n\n• Verbindung von Architekturarbeit",
+                          'wartbare Softwaresysteme zu schaffen.'],
+                absent: ['Kenntnisse', 'Inklusion', 'Persönliches Engagement', 'Sempi', 'Kolleg:Innen über mich'] },
+      'en' => { present: ['I help teams with the architecture', 'For almost 40 years', 'Uniquare (then Genesis)',
+                          'iSAQB Certified Software Architect', "How I work\n\n• Connecting architecture work",
+                          'sustainable and maintainable software systems.'],
+                absent: ['Skills', 'inclusion', 'Personal commitment', 'Sempi', 'What colleagues say'] }
+    }
+
+    Dir.mktmpdir do |out|
+      # When: the social network profiles are generated
+      real_profiles(out).generate
+
+      expected.each do |language, phrases|
+        about = generated(out, language, 'about')
+
+        # Then: each language's about text holds the short profile, the career and the way of working as plain text
+        phrases[:present].each { |phrase| assert_includes about, phrase, "#{language} about lacks: #{phrase}" }
+        refute_match(/\*\w|\w\*|include::|\{[a-z_-]+\}|https?:\S+\[|^:\w|^\/\/|^=+ |\[discrete\]/, about,
+                     "#{language} about carries markup")
+
+        # And: it holds neither the skills matrix nor the personal commitment nor the quotes
+        phrases[:absent].each { |phrase| refute_includes about, phrase, "#{language} about contains: #{phrase}" }
+      end
     end
   end
 
@@ -138,12 +186,12 @@ class SocialNetworkProfilesTest < Minitest::Test
     assert_match(/^- \[ \] .*noch nicht bestätigt/, line('Sessionize', 'de', 'about'))
   end
 
-  def test_a_change_to_a_shared_text_opens_that_field_on_every_target
+  def test_a_changed_about_text_confirmed_on_one_target_stays_open_on_the_other
     # Given: both targets were confirmed
     confirm_everything
 
     # When: the German about text changes and the profiles are generated again
-    write('profile/de/summary.adoc', "include::lead.adoc[]\n\n{profile_lead}\nNeuer Text.\n")
+    write('profile/de/work.adoc', "Neuer Abschluss.\n")
     generator.generate
 
     # Then: the German about field is open on LinkedIn and on Sessionize
@@ -153,28 +201,40 @@ class SocialNetworkProfilesTest < Minitest::Test
 
       # And: the other fields and the English version stay confirmed
       [%w[de headline], %w[en headline], %w[en about]].each do |language, field|
-        assert_match(/^- \[x\] /, line(target, language, field))
+        assert_match(/^- \[x\] .*zuletzt bestätigt unverändert/, line(target, language, field))
       end
     end
+
+    # When: LinkedIn alone is confirmed afterwards
+    generator.confirm(target: 'linkedin')
+    generator.generate
+
+    # Then: only the German about field on Sessionize stays open
+    assert_includes heading('LinkedIn'), 'unverändert'
+    assert_includes heading('Sessionize'), '1 offen'
+    assert_match(/^- \[ \] .*Aktualisierung erforderlich/, line('Sessionize', 'de', 'about'))
   end
 
-  def test_a_change_to_one_field_leaves_the_other_field_confirmed
+  def test_a_change_to_one_field_leaves_every_other_field_confirmed
     # Given: both targets were confirmed
     confirm_everything
+    confirmed = File.read(File.join(@root, 'confirmations.yaml'))
 
-    # When: only the English headline changes
-    write('profile/en/lead.adoc', ":profile_lead: Another lead.\n")
-    write('profile/en/summary.adoc', "Fixed about en.\n")
-    generator.generate
-    generator.confirm(target: 'linkedin', language: 'en', field: 'about')
-    generator.confirm(target: 'sessionize', language: 'en', field: 'about')
+    # When: only the English headline source changes and the profiles are generated once
+    write('profile/en/headline.adoc', ":profile_headline: Another slogan\n")
     generator.generate
 
-    # Then: only the English headline is open on each target
     %w[LinkedIn Sessionize].each do |target|
+      # Then: the English headline is open on each target
       assert_match(/^- \[ \] .*Aktualisierung erforderlich/, line(target, 'en', 'headline'))
       assert_includes heading(target), '1 offen'
+
+      # And: every other field stays confirmed without any new confirmation
+      [%w[de headline], %w[de about], %w[en about]].each do |language, field|
+        assert_match(/^- \[x\] .*zuletzt bestätigt unverändert/, line(target, language, field))
+      end
     end
+    assert_equal confirmed, File.read(File.join(@root, 'confirmations.yaml')), 'the build changed the confirmed state'
   end
 
   def test_repeated_and_clean_builds_produce_the_same_output
@@ -200,7 +260,7 @@ class SocialNetworkProfilesTest < Minitest::Test
   def test_a_confirmation_names_the_text_that_was_copied
     # Given: a generated text that no longer matches its source
     generator.generate
-    write('profile/de/summary.adoc', "Geändert nach dem Generieren.\n")
+    write('profile/de/work.adoc', "Geändert nach dem Generieren.\n")
 
     # When: it is confirmed
     error = assert_raises(SocialNetworkProfiles::Error) { generator.confirm(target: 'linkedin') }
@@ -222,7 +282,25 @@ class SocialNetworkProfilesTest < Minitest::Test
     # Then: the build fails naming target, language and field, and writes no text
     assert_includes error.message, 'Sessionize de Tagline (headline)'
     assert_includes error.message, 'nicht abgeschnitten'
-    refute Dir.exist?(File.join(@root, 'out'))
+    assert_empty Dir.glob(File.join(@root, 'out', '**', '*.txt'))
+  end
+
+  def test_a_failure_after_a_successful_build_leaves_nothing_to_copy
+    # Given: the profiles were generated successfully
+    generator.generate
+    refute_empty Dir.glob(File.join(@root, 'out', '**', '*.txt'))
+
+    # When: a later run fails
+    write('profile/de/work.adoc', "include::missing.adoc[]\n")
+    assert_raises(SocialNetworkProfiles::Error) { generator.generate }
+
+    # Then: no text of the earlier run is left and the checklist says not to copy anything
+    assert_empty Dir.glob(File.join(@root, 'out', '**', '*.txt'))
+    assert_match(/FEHLER, nichts übernehmen/, checklist)
+    assert_includes checklist, 'missing.adoc'
+    refute_match(/^- \[/, checklist, 'the failed checklist still lists fields to copy')
+    assert_raises(SocialNetworkProfiles::Error) { generator.confirm(target: 'linkedin') }
+    refute File.exist?(File.join(@root, 'confirmations.yaml'))
   end
 
   def test_a_language_without_a_source_is_reported_not_translated
@@ -241,13 +319,13 @@ class SocialNetworkProfilesTest < Minitest::Test
 
   def test_an_unresolved_include_fails_the_field
     # Given: a field source that includes a missing file
-    write('profile/en/summary.adoc', "include::missing.adoc[]\n\nText.\n")
+    write('profile/en/work.adoc', "include::missing.adoc[]\n\nText.\n")
 
     # When: the profiles are generated
     error = assert_raises(SocialNetworkProfiles::Error) { generator.generate }
 
     # Then: the build fails naming the source
-    assert_includes error.message, 'profile/en/summary.adoc'
+    assert_includes error.message, 'profile/en/work.adoc'
     assert_includes error.message, 'missing.adoc'
   end
 
