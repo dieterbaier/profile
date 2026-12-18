@@ -1,0 +1,13 @@
+// Arbeitsweise (#164): Abschluss des Profils auf Website und im CV und des
+// About-Texts der Social-Network-Profile.
+[discrete]
+=== Arbeitsweise
+
+* Verbindung von *Architekturarbeit und praktischer Entwicklung*
+* *Pragmatischer Einsatz agiler Methoden*
+* *Coaching und Wissensvermittlung* in Entwicklungsteams
+* *Nachhaltige Architekturdokumentation*
+
+Gute Software entsteht im *Dialog zwischen Technik, Fachbereich und Nutzern* – genau an dieser Schnittstelle sehe ich meine Rolle.
+
+Ich verbinde *Architekturarbeit, praktische Entwicklung und verständliche Dokumentation*, um *nachhaltige und wartbare Softwaresysteme* zu schaffen.
