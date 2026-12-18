@@ -1,11 +1,11 @@
 // Professional background (#164): part of the profile on the website and in the
 // CV, and of the social network about text. Paragraphs only, so it can be
 // exported as plain text.
-I have worked in software development *since 1989*, as a developer and as a consultant.
+I have worked in software development *since 1989* – first as a developer, later also as a consultant.
 
 From the mid-1990s I worked for *Uniquare (then Genesis)* as a *systems integrator, developer and technical coach* on international banking projects in *South Africa, Kuala Lumpur and Moscow*.
 
-Since the early 2000s I have designed and built integration solutions for distributed application landscapes in *finance, insurance and public administration* as an *architect and developer* – service-oriented as well as *event-driven*, with *Domain-Driven Design* and *Clean Architecture*.
+Since the early 2000s I have designed and built integration solutions for distributed application landscapes in *finance, insurance and public administration* as an *architect and developer* – service-oriented as well as *event-driven*. Today, *Domain-Driven Design* and *Clean Architecture* play an important part in that work.
 
 *Since 2020* I have supported my colleagues as a trainer for the *iSAQB Certified Software Architect - Foundation Level* whenever a trainer is needed.
 
