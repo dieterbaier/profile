@@ -52,8 +52,9 @@ It owns:
 * recording a confirmation for one target, on an explicit request, only while
   the whole export still matches the sources, and invalidating the export when
   it does not;
-* failing on a target configuration or confirmed state that is missing or no
-  valid YAML, naming the file.
+* failing on a missing target configuration, or on a target configuration or
+  confirmed state that is no valid YAML, naming the file. A confirmed state that
+  does not exist yet means that no field was confirmed.
 
 It does not own:
 

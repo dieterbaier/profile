@@ -72,11 +72,14 @@ current while the other stays open.
 === Scenario 2: Generation Fails
 
 A missing language source, an unresolved include, an unknown attribute, a block
-that cannot become plain text, a text over a configured `max_chars`, or a target
-configuration or confirmed state that is missing or no valid YAML stops the run
-before anything is written. The texts of earlier runs are removed and
-`checklist.md` states the cause and that nothing is to be copied. Nothing is cut
-and nothing is filled in.
+that cannot become plain text, a text over a configured `max_chars`, a missing
+target configuration, or a target configuration or confirmed state that is no
+valid YAML stops the run before anything is written. The texts of earlier runs
+are removed and `checklist.md` states the cause and that nothing is to be
+copied. Nothing is cut and nothing is filled in.
+
+A confirmed state that does not exist yet is not an error: it means that no
+field was confirmed, and every field is shown as not yet confirmed.
 
 === Scenario 3: Stale Confirmation
 
