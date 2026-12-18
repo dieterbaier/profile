@@ -1,0 +1,8 @@
+# Zuletzt von Hand bestätigter Stand der Social-Network-Profile (#164).
+#
+# Je Ziel, Sprache und Feld der SHA-256 der Textdatei unter build/socialnetwork/,
+# die auf die Plattform übernommen wurde. Geschrieben ausschließlich von
+#   ./gradlew confirmSocialNetworkProfiles -Ptarget=<ziel>
+# nachdem der Text auf der Plattform eingetragen ist. Ein Build, ein Merge oder
+# ein fehlender Eintrag gilt nie als Übernahme. Nicht von Hand bearbeiten.
+{}

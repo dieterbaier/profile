@@ -614,6 +614,54 @@ tasks.register('generateArticleSummaries') {
     }
 }
 
+// Social network profile texts (#164). The profile sources are the source; LinkedIn
+// and Sessionize are publication targets copied by hand. The task renders the
+// texts and a checklist of the target fields that differ from the last state
+// confirmed in src-content/socialnetwork/confirmations.yaml. It never writes that
+// file: only confirmSocialNetworkProfiles does, on an explicit request.
+def socialNetworkProfileInputs = {
+    inputs.files('scripts/generate-social-network-profiles.rb')
+    inputs.files(fileTree('src-content/socialnetwork'))
+    inputs.files(fileTree('src-content/profile/includes/i18n') {
+        include '*/profile/**'
+        include '*/contact/**'
+    })
+}
+
+tasks.register('generateSocialNetworkProfiles') {
+    description = 'Generates LinkedIn and Sessionize profile texts and their update checklist under build/socialnetwork.'
+    group = 'documentation'
+    configure socialNetworkProfileInputs
+    outputs.dir(layout.buildDirectory.dir('socialnetwork'))
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', 'scripts/generate-social-network-profiles.rb', 'generate',
+                    '--output-dir', layout.buildDirectory.dir('socialnetwork').get().asFile
+        }
+    }
+}
+
+// Records that the generated texts of one target were copied to the platform.
+// Run by hand after the copy, never by CI: a build or a merge is not a copy.
+tasks.register('confirmSocialNetworkProfiles') {
+    description = 'Confirms that the generated texts of one target were copied: -Ptarget=<id> [-Planguage=<lang>] [-Pfield=<field>].'
+    group = 'documentation'
+    outputs.upToDateWhen { false }
+
+    doLast {
+        if (!project.hasProperty('target')) {
+            throw new GradleException('Name the target that was updated: -Ptarget=linkedin or -Ptarget=sessionize.')
+        }
+        def arguments = ['ruby', 'scripts/generate-social-network-profiles.rb', 'confirm',
+                         '--output-dir', layout.buildDirectory.dir('socialnetwork').get().asFile.absolutePath,
+                         '--target', project.property('target')]
+        if (project.hasProperty('language')) { arguments += ['--language', project.property('language')] }
+        if (project.hasProperty('field')) { arguments += ['--field', project.property('field')] }
+        execOperations.exec { commandLine arguments }
+    }
+}
+
 def agentAdapterInputs = {
     inputs.files(fileTree('skills') { include '**/SKILL.md' })
     inputs.files('scripts/build-agent-adapters.js', 'scripts/check-agent-adapters.js')
@@ -1629,6 +1677,20 @@ tasks.register('testNetworkProfiles') {
     doLast {
         execOperations.exec {
             commandLine 'ruby', '-Itest', 'test/network_profiles_test.rb'
+        }
+    }
+}
+
+tasks.register('testSocialNetworkProfiles') {
+    description = 'Runs the social network profile behaviour tests.'
+    group = 'verification'
+    configure socialNetworkProfileInputs
+    inputs.files('test/social_network_profiles_test.rb', 'features/social-network-profiles.feature', 'build.gradle')
+    inputs.files(fileTree('.github/workflows'))
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', '-Itest', 'test/social_network_profiles_test.rb'
         }
     }
 }

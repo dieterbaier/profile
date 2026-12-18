@@ -1,0 +1,73 @@
+# Living documentation for the social network profile texts and their update
+# checklist.
+#
+# Bridged to: test/social_network_profiles_test.rb (classic Minitest, no native
+# BDD runner in this repository). Each scenario maps to a test method named after
+# the sanitized scenario title, with Given/When/Then comment anchors inside it.
+# Traceability is a reviewer-verifiable convention, not a build-enforced link.
+#
+# The profile repository is the source of the headline and about texts that
+# LinkedIn and Sessionize carry. Publishing them stays manual; the build renders
+# the texts and lists which target fields differ from the last confirmed state.
+# Issue #164, quality scenario QS-006.
+
+Feature: Social network profiles are generated from the profile sources
+  As the owner of the profile
+  I want the LinkedIn and Sessionize texts generated from the public profile sources
+  So that the external profiles do not drift apart from the profile and from each other
+
+  Scenario: The texts are plain text from the public profile sources
+    Given the public headline and about sources of the profile
+    When the social network profiles are generated
+    Then each language has a headline and an about text without AsciiDoc markup
+
+  Scenario: A first run without confirmation shows every field as not yet confirmed
+    Given no target has ever been confirmed
+    When the social network profiles are generated
+    Then every field of every target is an open checkbox marked not yet confirmed
+
+  Scenario: Confirming one target leaves the other one open
+    Given both targets are open
+    When only LinkedIn is confirmed
+    Then LinkedIn is shown as unchanged and Sessionize stays open
+
+  Scenario: A change to a shared text opens that field on every target
+    Given both targets were confirmed
+    When the German about text changes and the profiles are generated again
+    Then the German about field is open on LinkedIn and on Sessionize
+    And the other fields and the English version stay confirmed
+
+  Scenario: A change to one field leaves the other field confirmed
+    Given both targets were confirmed
+    When only the English headline changes
+    Then only the English headline is open on each target
+
+  Scenario: Repeated and clean builds produce the same output
+    Given the same sources and the same confirmed state
+    When the profiles are generated twice, the second time after removing the output
+    Then the texts and the checklist are byte-identical
+
+  Scenario: A confirmation names the text that was copied
+    Given a generated text that no longer matches its source
+    When it is confirmed
+    Then the confirmation is refused and nothing is recorded
+
+  Scenario: A text over the field limit is reported, not cut
+    Given a target field with a character limit shorter than its text
+    When the profiles are generated
+    Then the build fails naming target, language and field, and writes no text
+
+  Scenario: A language without a source is reported, not translated
+    Given a target that carries a language the profile has no source for
+    When the profiles are generated
+    Then the build fails naming the missing language
+
+  Scenario: An unresolved include fails the field
+    Given a field source that includes a missing file
+    When the profiles are generated
+    Then the build fails naming the source
+
+  Scenario: The generated texts are not deployed
+    Given the deployment workflows and the site build
+    When they are searched for the social network output
+    Then none of them reads it
