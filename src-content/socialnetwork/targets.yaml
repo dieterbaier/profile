@@ -1,0 +1,51 @@
+# Publication targets for the social network profile texts (#164).
+#
+# The profile repository is the source; each target below is published by hand.
+# generateSocialNetworkProfiles renders every shared field once per language and
+# lists, per target, which of its fields still need to be copied over.
+#
+# A further platform is one more entry under targets: which shared fields it
+# carries under which label, the languages it carries, the contact attribute
+# that holds its profile link, and optional limits. No generator change needed.
+
+# Where the profile links are set, once, for the contact block as well.
+contact_attributes: src-content/profile/includes/i18n/de/contact/setContactAttributes.adoc
+
+# Languages with a public profile source. A target can carry fewer, not more:
+# a language without a source is reported, never translated here.
+languages:
+  - de
+  - en
+
+# The shared fields and their sources. {lang} is replaced by the language.
+# A field is a whole fragment, or one attribute a fragment sets.
+fields:
+  headline:
+    source: src-content/profile/includes/i18n/{lang}/profile/profile_lead.adoc
+    attribute: profile_lead
+  about:
+    source: src-content/profile/includes/i18n/{lang}/profile/profile_summary.adoc
+
+# max_chars is checked when set; a longer text fails the build rather than being
+# cut. Neither platform documents a limit for these fields in its help pages
+# (checked 2026-12-18: LinkedIn help a553140 and 2901, Sessionize playbook
+# speaker-dashboard), so none is set. Add one only with its source.
+targets:
+  linkedin:
+    name: LinkedIn
+    profile_link_attribute: linkedin_url
+    languages: [de, en]
+    fields:
+      headline:
+        label: Profil-Slogan (Headline)
+      about:
+        label: Info (About)
+  sessionize:
+    name: Sessionize
+    profile_link_attribute: sessionize_url
+    languages: [de, en]
+    fields:
+      headline:
+        label: Tagline
+      about:
+        label: Biography
