@@ -11,4 +11,4 @@ Since the early 2000s I have designed and built integration solutions for distri
 
 For me, sustainability starts as an attitude: the world's resources must not be wasted, and that includes IT.
 Since 2022 I have been with *envite* as a *software architect with a green ambition* – treating resource consumption as an architectural quality and aiming to improve the *carbon efficiency of software*.
-Perhaps one day I will be able to say: "I gave the world more than I took from it."
+Perhaps one day I will be able to say: "I have taken no more from the world than it has given me."
