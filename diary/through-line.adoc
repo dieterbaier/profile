@@ -247,3 +247,19 @@ Szenario „nur ein Feld ändert sich“ (2026-12-18):: Dritte Kategorie. Der Te
 bestätigte das zweite Feld, bevor er prüfte, dass es unverändert geblieben war,
 und konnte so nicht scheitern. Gefangen hätte es: die Prüfung ohne jede neue
 Bestätigung zwischen Änderung und Assert (`229db0f`, PR #165).
+
+=== Nachtrag vom 2026-12-20
+
+Task-Inputs nach dem Verschieben von `profileLinks.adoc` (2026-12-20):: Zweite
+Kategorie, gespiegelt. `generateSocialNetworkProfiles` beobachtete die Datei
+nicht mehr, und jeder Lauf erzeugte trotzdem die richtige Checkliste: CI ohne
+vorherige Ausgabe, lokal immer mit einer zweiten beobachteten Änderung. Bei #77
+verdeckte ein warmer Zustand den Fehler, hier ein kalter. Gefangen hätte es: ein
+Lauf ohne `clean`, in dem sich nur die Links ändern. Gefunden hat es das Review
+von PR #171 (`fb4af17`).
+
+`{nbsp}` zwischen Netzwerksymbol und Name (2026-12-20):: Dritte Kategorie. Der
+Test bestätigte das geschützte Leerzeichen im Quelltext. Das Leerzeichen war ein
+eigenes Textstück, Prawn zog es allein in die nächste Zeile, und das Symbol blieb
+stehen. Geprüft war die Hälfte, die nicht scheitern konnte: dass der Text da
+steht, nicht wie er umbricht. Gefangen hat es das gerenderte PDF (`ce443e9`).

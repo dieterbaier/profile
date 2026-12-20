@@ -63,6 +63,8 @@ include::2026-12-08-was-der-guard-selbst-nicht-sah.adoc[]
 
 include::2026-12-18-was-nur-im-diary-stand.adoc[]
 
+include::2026-12-20-richtig-an-der-alten-stelle.adoc[]
+
 include::toolkit-validation.adoc[]
 
 include::working-agreements.adoc[]

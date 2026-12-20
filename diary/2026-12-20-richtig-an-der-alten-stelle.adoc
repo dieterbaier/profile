@@ -1,0 +1,150 @@
+== Day 21 — 20 December 2026: Richtig an der alten Stelle
+
+#170 ist seit PR #171 auf `main` (`9c62f3a` bis `440e02c`, per Rebase). Mastodon
+(`https://hessen.social/@brdietdidi`) steht in der Netzwerkzeile des Kontaktblocks
+direkt nach LinkedIn. Jede Seite trägt im Kopf `<link rel="me">` und
+`<meta name="fediverse:creator">`. `generateSocialNetworkProfiles` hat Mastodon als
+drittes Ziel mit zwei deutschen Feldern: Biografie = Profil-Slogan, und ein
+angehefteter Beitrag aus `profile_pinned.adoc`, beide mit `max_chars: 500`. Beide
+habe ich übernommen und mit `103ebcb` bestätigt.
+
+Mastodon begrenzt die Biografie auf 500 Zeichen. Ich hatte vorher schon einen
+Eintrag in `targets.yaml` angelegt, mit Slogan und Profil wie bei Sessionize, und
+wollte den Slogan als Biografie. Der Assistent hat den Eintrag darauf reduziert.
+Das Profil allein hat 2583 Zeichen, mehr als das Fünffache.
+
+Fast alles, was an diesem Tag schiefging, hatte dieselbe Form: Text, der an seiner
+bisherigen Stelle richtig war, wurde unverändert an eine andere Stelle gesetzt und
+bedeutete dort etwas anderes.
+
+=== Eine Leerzeile beendete den Dokumentkopf
+
+Für die beiden Kopf-Tags müssen die Profil-Links auf jeder Seite bekannt sein,
+nicht nur im Kontaktblock. Der Assistent zog sie aus `setContactAttributes.adoc`
+in eine eigene Datei `profileLinks.adoc` und band sie in `docheader.adoc` ein. Die
+Gruppen mit ihren Kommentaren übernahm er, wie sie waren: durch Leerzeilen
+getrennt.
+
+`setContactAttributes.adoc` wird im Rumpf eingebunden, und dort trennt eine
+Leerzeile nur Absätze. `docheader.adoc` steht im Dokumentkopf, und dort beendet
+die erste Leerzeile den Kopf. Alles, was `docheader.adoc` danach setzt, wurde zu
+Rumpf-Attributen: `:docinfo: shared`, das Stylesheet, `:docinfodir:`. Der Kopf jeder
+Seite hätte damit nicht nur die neuen Tags verloren, sondern auch Favicon,
+Manifest und das Stylesheet.
+
+Gefangen hat es der Test, den der Assistent für die Kopf-Tags schrieb: Er rendert
+eine deutsche und eine englische Seite mit den echten Includes und fand im `<head>`
+weder `rel="me"` noch `rel="icon"`. Seitdem trennt `profileLinks.adoc` mit `//`
+statt mit Leerzeilen, und der Kopfkommentar der Datei sagt, warum.
+
+Plausibel war es, weil sich kein Zeichen änderte. Dieselben Zeilen, die seit
+August im Rumpf harmlos waren, wurden durch den Ort, an dem sie eingebunden
+werden, zu einem Steuerzeichen.
+
+=== Kontaktdaten gibt es nur auf Deutsch, Profil-Links in keiner Sprache
+
+Der erste Versuch für die Kopf-Tags band `i18n/de/contact/setContactAttributes.adoc`
+direkt in `docheader.adoc` ein, mit dem Kommentar, Kontaktdaten gebe es nur auf
+Deutsch, deshalb lese jede Sprache die deutsche Datei. `validateProfileMetamodel`
+lehnte das für jede englische Seite ab: „a page may only include fragments of its
+own language“.
+
+Die Regel hatte recht, und der Kommentar beschrieb den falschen Gegenstand. Eine
+URL ist keine deutsche Aussage. Sie lag nur im deutschen Ordner, weil der
+Kontaktblock dort lag. Plausibel war der Rückgriff auf Deutsch, weil er dem
+Sprach-Fallback aus ADR-010 ähnelt. Ein Fallback ersetzt aber eine fehlende
+Übersetzung, und hier fehlte keine.
+
+=== Das geschützte Leerzeichen wanderte allein
+
+Im PDF blieb das Sessionize-Mikrofon am Ende der ersten Zeile, der Name stand in
+der zweiten. Das habe ich bemerkt. Der Assistent ersetzte das Leerzeichen zwischen
+Symbol und Link durch `{nbsp}`, ein Test bestätigte das geschützte Leerzeichen im
+Quelltext, und das gerenderte PDF zeigte danach das Mikrofon noch immer oben. In
+der zweiten Zeile stand jetzt ein Leerzeichen vor „Sessionize“.
+
+Prawn bricht zwischen Textstücken um und zieht dabei nur das letzte Wort des
+unmittelbar vorherigen Stücks mit. Symbol, `{nbsp}` und Link waren drei Stücke.
+Mitgezogen wurde das Leerzeichen, nicht das Symbol. Erst mit dem `{nbsp}` im
+Linktext (`ce443e9`) ist das Symbol das vorherige Stück und wandert mit.
+
+Plausibel war die erste Korrektur, weil ein geschütztes Leerzeichen in jedem
+Textsatz genau das tut, was hier gebraucht wurde. Und der Test bestätigte sie,
+weil er den Quelltext prüft, nicht den Umbruch. Das Review hat das später
+ausdrücklich festgehalten. Den Umbruch zeigt nur das gerenderte PDF, und das hat
+der Assistent angesehen, bevor er committete.
+
+=== Der saubere Build war grün, der inkrementelle nicht
+
+Mein Review zu PR #171 fand als P1, dass `profileLinks.adoc` nicht unter den
+Inputs von `generateSocialNetworkProfiles` stand. Der Task beobachtete
+`i18n/*/contact/**`, und dort lagen die Links bis `cf6323f`. Der Generator liest
+die neue Datei über `contact_attributes` in `targets.yaml` und funktionierte.
+Kein Lauf an diesem Tag änderte nur die Links: In CI gab es keine vorherige
+Ausgabe, und lokal änderte sich mit den Links immer auch eine beobachtete Datei.
+Jeder Lauf erzeugte die Checkliste richtig.
+
+Die Gegenprobe des Assistenten belegte den Fehler (`fb4af17`): mit den alten
+Inputs eine geänderte Mastodon-URL, Lauf ohne `clean`, Ergebnis
+`> Task :generateSocialNetworkProfiles UP-TO-DATE` und weiter der alte Link in der
+Checkliste. Mit dem neuen Input lief der Task neu.
+
+Plausibel war die Lücke, weil Verschieben einer Datei keine Funktion ändert, und
+jede Beobachtung kam aus einem Zustand, in dem der Fehler nicht auftreten kann. Es
+ist das Gegenstück zu #77: Dort verdeckte ein warmer Zustand den Fehler, hier ein
+kalter.
+
+=== Die Gegenprobe an einem dritten Tag an der echten Datei
+
+Die Arbeitsvereinbarung vom 18. Dezember sagt: Eine Gegenprobe läuft an einer
+Kopie, nicht an der Datei, die danach committet wird; die Wiederherstellung belegt
+`cmp`. Für P1 änderte der Assistent `profileLinks.adoc` und `build.gradle` an Ort
+und Stelle.
+
+Der erste Anlauf blieb an einem hängenden Gradle-Daemon stehen und lief im
+Hintergrund weiter. Der zweite legte den Gradle-Aufruf in eine Variable `$G`. zsh zerlegt
+die nicht in Wörter, also lief Gradle gar nicht. Ausgegeben wurde trotzdem etwas:
+Das `grep` auf die Checkliste las die Datei aus dem vorigen Lauf. Dreimal stand
+dort der alte Link. Das sah aus wie „die Korrektur wirkt nicht“. Dazwischen endete
+der Hintergrundlauf, dessen letzter Befehl ein `git checkout` derselben Datei war. Im dritten
+Anlauf verweigerten `noclobber` und das `cp -i` das Zurückschreiben von
+`build.gradle`, wie am 8. November und am 18. Dezember. Erst der vierte, mit einer
+Shell-Funktion, `>|` und `command cp -f`, lieferte das Ergebnis oben.
+
+Die Wiederherstellung belegte `git status` und `git diff --stat`, nicht `cmp`. Sie
+stimmte. Belegt war das nur, weil Git die Dateien kennt, nicht durch die
+vereinbarte Prüfung.
+
+Plausibel war es aus demselben Grund wie am 18. Dezember: Die Regel steht in
+`diary/working-agreements.adoc`, und nichts, was der Assistent vor einer
+Gegenprobe liest, verweist dorthin. Die Vorsicht aus #74 steht seit `7edebb9` im
+Clock-out-Skill. Die Gegenprobe-Regel hat keinen solchen Ort.
+
+=== Ein Bild, das niemand benutzt, wäre ausgeliefert worden
+
+Das Profilbanner für LinkedIn, Sessionize und Mastodon lag ungetrackt unter
+`includes/images/`, und ich bat den Assistenten, es einzuchecken. Er prüfte, ob
+der Site-Build den Ordner kopiert, sah, dass er es tut, und schrieb es so in den
+PR: Die Website bindet es nicht ein, der Build kopiert es aber nach
+`assets/images/`. Mein Review fragte, ob das gewollt sei. Seit `440e02c` liegt das
+Banner unter `src-content/socialnetwork/` und wird nicht ausgeliefert.
+
+Plausibel war das, weil der Satz im PR wie eine Offenlegung aussah, und eine
+offengelegte Folge wirkt wie eine abgewogene. Abgewogen war sie nicht. Sie stand
+nur da.
+
+=== Stand
+
+`main` liegt auf `103ebcb`. #170 ist geschlossen. Der Lauf `50662626758` für den
+Merge war beim Schreiben noch im Deployment. Ob auf Mastodon die Website als
+Profilfeld eingetragen und `dieterbaier.eu` für die Autorenschaft erlaubt ist,
+belegt im Repository nichts. Der Convergence Check auf `ac3bb62` ergab *Converged with recorded
+waivers*. W1 (kein automatischer Test für den Task-Input) und W2 (kein Szenario
+für die Banner-Ablage) habe ich akzeptiert.
+
+`testPrivateCheckoutContract` scheitert lokal: Im verschachtelten Build fehlen
+`pandoc`, `dot` und `node`, und er läuft mit einer Ruby-Version ohne
+`filter_map`. Auf `main` war das genauso. Der Gradle-Daemon stürzte einmal ab und
+blieb einmal hängen; mit `--no-daemon` liefen die Builds durch.
+
+Der Tag ist geschlossen.

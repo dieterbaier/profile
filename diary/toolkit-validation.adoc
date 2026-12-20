@@ -326,3 +326,14 @@ Die Vorgabe des Skills, nach jeder Nacharbeit neu zu prüfen und ein älteres
 Ergebnis als veraltet zu behandeln, hat sich dabei bewährt: Der zweite und der
 dritte Lauf fanden jeweils etwas, das erst durch die Nacharbeit entstanden oder
 sichtbar geworden war.
+
+=== `pr-review` fand, was ein grüner Lauf nicht zeigen kann (2026-12-20)
+
+Für PR #171 war CI grün, und alle lokalen Tests und Builds liefen. Das Review nach
+`pr-review` und `architecture-impact` fand trotzdem drei Befunde. Darunter den
+fehlenden Task-Input, der sich nur in einem inkrementellen Lauf zeigt, und ein
+Banner, das die Website ungenutzt ausgeliefert hätte. Der anschließende
+Convergence Check unterschied die zwei Lücken ohne automatischen Test als Waiver
+(W1, W2), statt sie mit einem Test zu füllen, der nur deterministisch aussähe. Die
+Regel des Skills, dass ein Waiver eine menschliche Entscheidung ist, hielt: Das
+Ergebnis stand auf *Blocked (pending)*, bis ich beide akzeptiert hatte.

@@ -297,3 +297,16 @@ im Asset-Verzeichnis eines Artikels wird in keinem Target gerendert, und die
 Ausgabeprüfung findet eine solche Seite im Ergebnis. Ein Fragment an anderer Stelle
 unter `site/` wird weiterhin eine eigene Seite. Die Prüfung auf externe Ressourcen
 bleibt offen.
+
+=== Wo die Gegenprobe-Regel beim Handeln steht (2026-12-20)
+
+Die Arbeitsvereinbarung „eine Gegenprobe läuft an einer Kopie; die
+Wiederherstellung belegt `cmp`“ wurde am 20. Dezember nicht befolgt, an einem
+dritten Tag nach dem 8. November und dem 18. Dezember (PR #171, P1). Die Vorsicht aus #74 wirkt, seit sie im Clock-out-Skill
+steht (`7edebb9`). Für die Gegenprobe gibt es keinen solchen Ort: Sie gehört zur
+Umsetzung eines Issues, und deren Ablauf beschreibt der Toolkit-Skill
+`implement-issue-workflow`, nicht ein Skill dieses Repositories.
+
+Zwei Wege: ein Verweis aus `AGENTS.md`, das jede Sitzung liest, oder ein
+Vorschlag stromaufwärts an das Toolkit. Der erste wirkt sofort und nur hier, der
+zweite überall und später. Auslöser zu entscheiden ist die nächste Gegenprobe.
