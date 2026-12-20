@@ -83,7 +83,8 @@ LAYOUT_LEFT_RIGHT()
 Person(owner, "Profile owner", "Copies texts by hand and confirms them")
 System_Ext(platforms, "LinkedIn, Sessionize, Mastodon", "Profiles edited in the platform's own editor")
 
-ContainerDb(fragments, "Profile fragments", "AsciiDoc", "profile_headline, profile_summary, profile_career, profile_workstyle per language; also rendered by site, CV and README")
+ContainerDb(fragments, "Profile fragments", "AsciiDoc", "profile_headline, profile_summary, profile_career, profile_workstyle per language, also rendered by site, CV and README; profile_pinned, export only")
+ContainerDb(links, "Profile links", "AsciiDoc", "profileLinks.adoc; also read by the contact block and every page head")
 ContainerDb(targets, "Target configuration", "YAML", "src-content/socialnetwork/targets.yaml")
 ContainerDb(confirmed, "Confirmed state", "YAML, versioned", "src-content/socialnetwork/confirmations.yaml")
 
@@ -93,6 +94,7 @@ Container_Boundary(gradle, "Gradle Build Orchestrator") {
 ContainerDb(output, "build/socialnetwork/", "UTF-8 text, Markdown", "texts per language and field, checklist.md")
 
 Rel(generator, fragments, "renders as plain text")
+Rel(generator, links, "reads profile links for the checklist")
 Rel(generator, targets, "reads fields, languages, links, limits")
 Rel(generator, confirmed, "compares; writes only on confirm")
 Rel(generator, output, "writes")
@@ -107,11 +109,11 @@ Rel(owner, generator, "runs generate and confirm")
 [cols="1,3", options="header"]
 |===
 | Kind | Description
-| Input | `profile_headline.adoc`, `profile_summary.adoc` (with `profile_lead.adoc`), `profile_career.adoc` and `profile_workstyle.adoc` under `src-content/profile/includes/i18n/<lang>/profile/`
-| Input | the profile links set once in `profileLinks.adoc`
+| Input | `profile_headline.adoc`, `profile_summary.adoc` (with `profile_lead.adoc`), `profile_career.adoc`, `profile_workstyle.adoc` and `profile_pinned.adoc` (with `profile_lead.adoc`) under `src-content/profile/includes/i18n/<lang>/profile/`
+| Input | the profile links set once in `src-content/profile/includes/profileLinks.adoc`, a declared input of the Gradle task
 | Input | `src-content/socialnetwork/targets.yaml`: languages, shared fields and their sources (one attribute or a list of fragments), and per target the field labels, languages, profile link attribute, and optional `max_chars`
 | Input/Output | `src-content/socialnetwork/confirmations.yaml`: SHA-256 per target, language and field of the text last confirmed as copied; written only by the confirm task
-| Output | `build/socialnetwork/<lang>/headline.txt`, `build/socialnetwork/<lang>/about.txt`, `build/socialnetwork/checklist.md`
+| Output | `build/socialnetwork/<lang>/headline.txt`, `about.txt` and `pinned.txt` for every shared field and language, whether a target carries it or not; `build/socialnetwork/checklist.md` lists only the fields each target carries
 |===
 
 A further platform is one more entry in `targets.yaml`; the generator does not
