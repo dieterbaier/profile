@@ -288,8 +288,9 @@ Additional needed artifacts are copied during the build process to the according
 ### Social network profiles
 
 LinkedIn and Sessionize carry the same headline and about texts as the profile.
-They are publication targets updated by hand; the build prepares the texts and
-says which fields need updating.
+Mastodon carries the German headline only, as its biography, which holds at most
+500 characters. They are publication targets updated by hand; the build prepares
+the texts and says which fields need updating.
 
 ```bash
 ./gradlew generateSocialNetworkProfiles
@@ -317,7 +318,7 @@ export removed the same way, when any text no longer matches the sources. After 
 confirm them:
 
 ```bash
-./gradlew confirmSocialNetworkProfiles -Ptarget=linkedin   # or sessionize; narrow with -Planguage=de -Pfield=about
+./gradlew confirmSocialNetworkProfiles -Ptarget=linkedin   # or sessionize, mastodon; narrow with -Planguage=de -Pfield=about
 ```
 
 This records the fingerprints in `src-content/socialnetwork/confirmations.yaml`,
@@ -325,9 +326,10 @@ which is committed. Nothing else writes that file: a build or a merge is never a
 confirmation. The comparison is with the last confirmed state, not with the live
 profile, so an edit made directly on a platform goes unnoticed. Platforms, their
 field labels, languages, profile links and optional character limits are
-configured in `src-content/socialnetwork/targets.yaml`. Neither platform
-documents a limit for these fields, so none is set; check that the editor
-accepts each text when copying it.
+configured in `src-content/socialnetwork/targets.yaml`. LinkedIn and
+Sessionize document no limit for these fields, so none is set there; check that
+the editor accepts each text when copying it. The Mastodon biography is checked
+against its 500 characters, and a longer slogan fails the build.
 
 ---
 

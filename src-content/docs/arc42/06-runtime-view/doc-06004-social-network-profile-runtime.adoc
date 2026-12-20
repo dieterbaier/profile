@@ -32,7 +32,7 @@ The parts named here are described in
 xref:comp-008-social-network-profile-generator[COMP-008]; the measurable
 expectation is xref:qs-006-social-network-profile-freshness[QS-006].
 
-LinkedIn and Sessionize are never contacted. Every step that reaches a platform
+LinkedIn, Sessionize and Mastodon are never contacted. Every step that reaches a platform
 is done by the profile owner, and the build learns about it only through an
 explicit confirmation.
 
@@ -47,7 +47,7 @@ participant "confirmSocialNetworkProfiles" as Confirm
 database "Profile fragments\nand targets.yaml" as Sources
 database "confirmations.yaml" as Confirmed
 collections "build/socialnetwork/" as Output
-participant "LinkedIn / Sessionize\n(editor in the browser)" as Platform
+participant "LinkedIn / Sessionize / Mastodon\n(editor in the browser)" as Platform
 
 Owner -> Generate : run
 Generate -> Sources : read slogan and professional profile per language

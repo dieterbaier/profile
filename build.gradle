@@ -614,8 +614,8 @@ tasks.register('generateArticleSummaries') {
     }
 }
 
-// Social network profile texts (#164). The profile sources are the source; LinkedIn
-// and Sessionize are publication targets copied by hand. The task renders the
+// Social network profile texts (#164). The profile sources are the source; LinkedIn,
+// Sessionize and Mastodon are publication targets copied by hand. The task renders the
 // texts and a checklist of the target fields that differ from the last state
 // confirmed in src-content/socialnetwork/confirmations.yaml. It never writes that
 // file: only confirmSocialNetworkProfiles does, on an explicit request.
@@ -629,7 +629,7 @@ def socialNetworkProfileInputs = {
 }
 
 tasks.register('generateSocialNetworkProfiles') {
-    description = 'Generates LinkedIn and Sessionize profile texts and their update checklist under build/socialnetwork.'
+    description = 'Generates LinkedIn, Sessionize and Mastodon profile texts and their update checklist under build/socialnetwork.'
     group = 'documentation'
     configure socialNetworkProfileInputs
     outputs.dir(layout.buildDirectory.dir('socialnetwork'))
@@ -651,7 +651,7 @@ tasks.register('confirmSocialNetworkProfiles') {
 
     doLast {
         if (!project.hasProperty('target')) {
-            throw new GradleException('Name the target that was updated: -Ptarget=linkedin or -Ptarget=sessionize.')
+            throw new GradleException('Name the target that was updated: -Ptarget=linkedin, -Ptarget=sessionize or -Ptarget=mastodon.')
         }
         def arguments = ['ruby', 'scripts/generate-social-network-profiles.rb', 'confirm',
                          '--output-dir', layout.buildDirectory.dir('socialnetwork').get().asFile.absolutePath,

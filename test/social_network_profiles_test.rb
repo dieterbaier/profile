@@ -154,6 +154,26 @@ class SocialNetworkProfilesTest < Minitest::Test
     end
   end
 
+  def test_the_mastodon_biography_is_the_german_slogan_within_its_limit
+    # Given: the real target configuration
+    Dir.mktmpdir do |out|
+      # When: the social network profiles are generated
+      real_profiles(out).generate
+
+      # Then: Mastodon carries one field, the biography, in German only
+      checklist = File.read(File.join(out, 'checklist.md'), encoding: 'UTF-8')
+      section = checklist.split(/^## /).find { |part| part.start_with?('Mastodon ') }
+      refute_nil section, 'no Mastodon section in the checklist'
+      assert_includes section, 'Profil: https://hessen.social/@brdietdidi'
+      fields = section.lines.grep(/^- \[/)
+      assert_equal 1, fields.size, "Mastodon should carry one field: #{fields.inspect}"
+
+      # And: it is the profile slogan, checked against Mastodon's 500 characters
+      slogan = generated(out, 'de', 'headline').chomp
+      assert_match(%r{de · Biografie \(`headline`\): .*\(#{slogan.length}/500 Zeichen\)}, fields.first)
+    end
+  end
+
   def test_a_first_run_without_confirmation_shows_every_field_as_not_yet_confirmed
     # Given: no target has ever been confirmed
     refute File.exist?(File.join(@root, 'confirmations.yaml'))
