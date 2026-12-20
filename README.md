@@ -288,8 +288,9 @@ Additional needed artifacts are copied during the build process to the according
 ### Social network profiles
 
 LinkedIn and Sessionize carry the same headline and about texts as the profile.
-Mastodon carries the German headline only, as its biography, which holds at most
-500 characters. They are publication targets updated by hand; the build prepares
+Mastodon carries the German headline as its biography, which holds at most 500
+characters, and a pinned post (`profile_pinned.adoc`): the lead sentence of the
+short profile, a link to the full profile on the website and hashtags. They are publication targets updated by hand; the build prepares
 the texts and says which fields need updating.
 
 ```bash
@@ -305,8 +306,8 @@ out. Website, CVs, README and export share these fragments:
 
 ```text
 build/socialnetwork/
-  de/headline.txt   de/about.txt
-  en/headline.txt   en/about.txt
+  de/headline.txt   de/about.txt   de/pinned.txt
+  en/headline.txt   en/about.txt   en/pinned.txt
   checklist.md
 ```
 

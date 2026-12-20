@@ -1,0 +1,11 @@
+// Angehefteter Mastodon-Beitrag (#170): Leitsatz des Kurzprofils, Verweis auf
+// das vollständige Profil und Hashtags. Nur für generateSocialNetworkProfiles;
+// keine Seite bindet ihn ein. Die Hashtags stehen in einer Passthrough-Klammer,
+// weil # in AsciiDoc Hervorhebung markiert.
+include::profile_lead.adoc[]
+
+{profile_lead}
+
+Mein vollständiges Profil: https://dieterbaier.eu
+
++#Softwarearchitektur #DocsAsCode #KI #SpecDrivenDevelopment+

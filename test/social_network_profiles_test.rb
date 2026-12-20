@@ -154,23 +154,48 @@ class SocialNetworkProfilesTest < Minitest::Test
     end
   end
 
-  def test_the_mastodon_biography_is_the_german_slogan_within_its_limit
+  def test_mastodon_carries_the_german_slogan_and_a_pinned_post_within_its_limits
     # Given: the real target configuration
     Dir.mktmpdir do |out|
       # When: the social network profiles are generated
       real_profiles(out).generate
 
-      # Then: Mastodon carries one field, the biography, in German only
+      # Then: Mastodon carries two fields, the biography and the pinned post, in German only
       checklist = File.read(File.join(out, 'checklist.md'), encoding: 'UTF-8')
       section = checklist.split(/^## /).find { |part| part.start_with?('Mastodon ') }
       refute_nil section, 'no Mastodon section in the checklist'
       assert_includes section, 'Profil: https://hessen.social/@brdietdidi'
       fields = section.lines.grep(/^- \[/)
-      assert_equal 1, fields.size, "Mastodon should carry one field: #{fields.inspect}"
+      assert_equal 2, fields.size, "Mastodon should carry two fields: #{fields.inspect}"
+      assert(fields.all? { |field| field.start_with?('- [ ] de · ') }, "Mastodon carries German only: #{fields.inspect}")
 
-      # And: it is the profile slogan, checked against Mastodon's 500 characters
+      # And: the biography is the profile slogan, checked against Mastodon's 500 characters
       slogan = generated(out, 'de', 'headline').chomp
-      assert_match(%r{de · Biografie \(`headline`\): .*\(#{slogan.length}/500 Zeichen\)}, fields.first)
+      assert_match(%r{de · Biografie \(`headline`\): .*\(#{slogan.length}/500 Zeichen\)}, fields[0])
+
+      # And: the pinned post is the lead sentence, a link to the full profile and hashtags, checked against 500 characters
+      lead = Asciidoctor.load_file(File.join(ROOT, 'src-content/profile/includes/i18n/de/profile/profile_lead.adoc'),
+                                   safe: :safe).attr('profile_lead')
+      post = generated(out, 'de', 'pinned').chomp
+      assert post.start_with?("#{lead}\n\n"), "pinned post does not open with the lead sentence: #{post}"
+      assert_includes post, 'https://dieterbaier.eu'
+      assert_match(%r{de · Angehefteter Beitrag \(`pinned`\): .*\(#{post.length}/500 Zeichen\)}, fields[1])
+    end
+  end
+
+  def test_the_pinned_post_keeps_its_hashtags_as_typed
+    # Given: the pinned post sources in German and English
+    hashtags = { 'de' => '#Softwarearchitektur #DocsAsCode #KI #SpecDrivenDevelopment',
+                 'en' => '#SoftwareArchitecture #DocsAsCode #AI #SpecDrivenDevelopment' }
+
+    Dir.mktmpdir do |out|
+      # When: the social network profiles are generated
+      real_profiles(out).generate
+
+      # Then: each language's pinned post ends with its hashtags, without AsciiDoc highlighting
+      hashtags.each do |language, line|
+        assert generated(out, language, 'pinned').end_with?("\n\n#{line}\n"), "#{language} pinned post lost its hashtags"
+      end
     end
   end
 

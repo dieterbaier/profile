@@ -32,11 +32,17 @@ Feature: Social network profiles are generated from the profile sources
     Then each language's about text holds the short profile, the career and the way of working as plain text
     And it holds neither the skills matrix nor the personal commitment nor the quotes
 
-  Scenario: The Mastodon biography is the German slogan within its limit
+  Scenario: Mastodon carries the German slogan and a pinned post within its limits
     Given the real target configuration
     When the social network profiles are generated
-    Then Mastodon carries one field, the biography, in German only
-    And it is the profile slogan, checked against Mastodon's 500 characters
+    Then Mastodon carries two fields, the biography and the pinned post, in German only
+    And the biography is the profile slogan, checked against Mastodon's 500 characters
+    And the pinned post is the lead sentence, a link to the full profile and hashtags, checked against 500 characters
+
+  Scenario: The pinned post keeps its hashtags as typed
+    Given the pinned post sources in German and English
+    When the social network profiles are generated
+    Then each language's pinned post ends with its hashtags, without AsciiDoc highlighting
 
   Scenario: A first run without confirmation shows every field as not yet confirmed
     Given no target has ever been confirmed

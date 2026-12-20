@@ -25,6 +25,8 @@ languages:
 # about: the professional profile as the website shows it from "Profil" to the
 #   end of "Arbeitsweise": short profile, career, way of working. The skills
 #   matrix, personal commitment, quotes and contact data are not part of it.
+# pinned: a post to pin on the profile (#170): the short profile's lead
+#   sentence, a link to the full profile on the website and hashtags.
 fields:
   headline:
     source: src-content/profile/includes/i18n/{lang}/profile/profile_headline.adoc
@@ -34,6 +36,9 @@ fields:
       - src-content/profile/includes/i18n/{lang}/profile/profile_summary.adoc
       - src-content/profile/includes/i18n/{lang}/profile/profile_career.adoc
       - src-content/profile/includes/i18n/{lang}/profile/profile_workstyle.adoc
+  pinned:
+    sources:
+      - src-content/profile/includes/i18n/{lang}/profile/profile_pinned.adoc
 
 # max_chars is checked when set; a longer text fails the build rather than being
 # cut. Neither LinkedIn nor Sessionize documents a limit for these fields in its
@@ -64,7 +69,11 @@ targets:
   # German instance, so the target carries German only. The biography holds at
   # most 500 characters (Mastodon source, app/models/account.rb,
   # NOTE_LENGTH_LIMIT = 500; confirmed in the profile editor 2026-12-20), too
-  # few for the whole profile, so it carries the profile slogan.
+  # few for the whole profile, so it carries the profile slogan. The pinned
+  # post points to the full profile; a post holds 500 characters by default
+  # (Mastodon source, app/validators/status_length_validator.rb, MAX_CHARS =
+  # 500; an instance may allow more). Mastodon counts a link as 23 characters,
+  # the check here its full length, which is stricter.
   mastodon:
     name: Mastodon
     profile_link_attribute: mastodon_url
@@ -72,4 +81,7 @@ targets:
     fields:
       headline:
         label: Biografie
+        max_chars: 500
+      pinned:
+        label: Angehefteter Beitrag
         max_chars: 500

@@ -1,0 +1,11 @@
+// Pinned Mastodon post (#170): the short profile's lead sentence, a pointer to
+// the full profile and hashtags. Only for generateSocialNetworkProfiles; no page
+// includes it. The hashtags are in a passthrough, because # marks highlighting
+// in AsciiDoc. Mastodon currently carries the German version only.
+include::profile_lead.adoc[]
+
+{profile_lead}
+
+My full profile: https://dieterbaier.eu/en/
+
++#SoftwareArchitecture #DocsAsCode #AI #SpecDrivenDevelopment+

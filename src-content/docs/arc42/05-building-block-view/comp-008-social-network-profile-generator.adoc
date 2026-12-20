@@ -36,17 +36,20 @@ https://github.com/dieterbaier/profile/issues/164[feature #164] and, for
 Mastodon, https://github.com/dieterbaier/profile/issues/170[#170]. A target
 carries a subset of the shared fields: Mastodon has a single biography of at
 most 500 characters and no language variants, so it carries the German
-`headline` only.
+`headline` as biography and the German `pinned` post, but not `about`.
 
 It owns:
 
-* rendering the two shared fields once per language as plain UTF-8 text:
+* rendering the shared fields once per language as plain UTF-8 text:
 ** `headline`, the profile slogan that the home page shows under the name and
    the README repeats, from `profile_headline.adoc`;
 ** `about`, the professional profile as the website shows it from "Profil" to
    the end of the way of working, from `profile_summary.adoc`,
    `profile_career.adoc` and `profile_workstyle.adoc`. The skills matrix,
    personal commitment, quotes and contact data are not part of it;
+** `pinned`, a post to pin on a profile: the lead sentence of the short
+   profile, a link to the full profile on the website and hashtags, from
+   `profile_pinned.adoc`;
 * failing a field on an unresolved include, an unknown attribute, a block that
   is neither paragraph, discrete heading nor flat list, a language without a
   source, or a text over a configured field limit, instead of cutting or filling
