@@ -118,7 +118,7 @@ class NetworkProfilesTest < Minitest::Test
     # Then: LinkedIn, Mastodon, GitHub, Sessionize and GitLab each appear as a named link
     outputs.each do |output|
       %w[LinkedIn Mastodon GitHub Sessionize GitLab].each do |name|
-        assert_match(/ link:\S+\[#{name}\^\]/, output, "#{name} has no text label in the PDF")
+        assert_match(/link:\S+\[(&#160;)?#{name}\^\]/, output, "#{name} has no text label in the PDF")
       end
     end
   end
@@ -159,6 +159,28 @@ class NetworkProfilesTest < Minitest::Test
     refute_nil link, 'no anchor with the Mastodon address'
     assert_match(/\A<a [^>]*rel="me"/, link)
     assert_match(/<img [^>]*alt="Mastodon"/, link)
+  end
+
+  # Prawn wraps a line by pulling the last word of the preceding text fragment
+  # onto the next line, and only of that one. The icon is a fragment, the link
+  # text another; a non-breaking space between them would be a third, which
+  # moves alone and leaves the icon behind. Inside the link text it joins the
+  # name, so the icon is the preceding fragment and moves with it.
+  def test_in_the_pdf_every_network_icon_stays_on_the_line_of_its_name
+    # Given: the contact block as both CV PDFs render it
+    variants = ['downloadable CV PDF', 'personal CV PDF']
+
+    # When: the network row wraps
+    outputs = variants.map { |variant| rendered(variant) }
+
+    # Then: no network icon is separated from its name by a breakable space
+    outputs.each do |output|
+      %w[LinkedIn Mastodon GitHub Sessionize GitLab].each do |name|
+        pair = output[/icon:\S+\[[^\]]*\]\s*link:\S+\[\S*#{name}\^\]/]
+        refute_nil pair, "#{name}: icon and name not found side by side"
+        assert_match(/\[&#160;#{name}\^\]\z/, pair, "#{name}: icon and name may break apart")
+      end
+    end
   end
 
   # A page as the site build renders it: the shared header, the shared head.

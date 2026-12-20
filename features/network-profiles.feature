@@ -35,6 +35,11 @@ Feature: Sessionize is a network profile like LinkedIn
     When the network row is read
     Then LinkedIn, Mastodon, GitHub, Sessionize and GitLab each appear as a named link
 
+  Scenario: In the PDF every network icon stays on the line of its name
+    Given the contact block as both CV PDFs render it
+    When the network row wraps
+    Then no network icon is separated from its name by a breakable space
+
   Scenario: Every contact variant that links LinkedIn also links Mastodon
     Given the contact block as the website CV, both CV PDFs and the README render it
     When each variant is rendered
