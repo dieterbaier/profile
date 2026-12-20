@@ -626,6 +626,9 @@ def socialNetworkProfileInputs = {
         include '*/profile/**'
         include '*/contact/**'
     })
+    // The profile links the checklist names; targets.yaml points to it as
+    // contact_attributes. Language-neutral, so outside the i18n tree (#170).
+    inputs.files('src-content/profile/includes/profileLinks.adoc')
 }
 
 tasks.register('generateSocialNetworkProfiles') {
