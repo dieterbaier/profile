@@ -50,7 +50,7 @@ collections "build/socialnetwork/" as Output
 participant "LinkedIn / Sessionize / Mastodon\n(editor in the browser)" as Platform
 
 Owner -> Generate : run
-Generate -> Sources : read slogan and professional profile per language
+Generate -> Sources : read slogan, professional profile\nand pinned post per language, profile links
 Generate -> Confirmed : read last confirmed fingerprints
 Generate -> Output : texts per language and field,\nchecklist.md with status per target field
 Owner -> Output : read checklist, open text file
@@ -98,5 +98,7 @@ the export, because the export is still valid.
 The confirmed state says what was copied, not what the platform shows now. An
 edit made directly on a platform, or a text the platform's editor rejected
 after the confirmation, is not detected. Whether an editor accepts a text is
-checked by hand when copying, because neither platform documents field limits
-for these fields.
+checked by hand when copying where no limit is configured: LinkedIn and
+Sessionize document none for these fields. Mastodon's 500 characters are
+configured and checked; Mastodon counts a link as 23 characters, the check its
+full length.
