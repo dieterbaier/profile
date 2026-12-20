@@ -1,0 +1,20 @@
+ifeval::["{backend}" == "html5"]
+<div class="icon">
+    <a href="{mastodon_url}" target="_blank" rel="me" title="Mastodon">
+        <img src="{iconsdir}/mastodon.png" alt="Mastodon">
+    </a>
+</div>
+endif::[]
+ifeval::["{backend}" != "html5"]
+ifeval::["{type}" == "readme"]
+* {mastodon_url}[Mastodon^]
+endif::[]
+ifeval::["{type}" != "readme"]
+ifeval::["{cvcontact}" == "true"]
+icon:mastodon[link={mastodon_url}, window=_blank,role='mastodon',title=Mastodon] link:{mastodon_url}[Mastodon^]
+endif::[]
+ifeval::["{cvcontact}" != "true"]
+* icon:mastodon[link={mastodon_url}, window=_blank,role='mastodon',title=Mastodon]
+endif::[]
+endif::[]
+endif::[]

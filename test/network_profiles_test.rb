@@ -17,6 +17,7 @@ class NetworkProfilesTest < Minitest::Test
   CONTACT_DIR = File.join(ROOT, 'src-content/profile/includes/i18n/de/contact')
   LINKEDIN = 'https://www.linkedin.com/in/brdietdidi/'
   SESSIONIZE = 'https://sessionize.com/dieter-baier'
+  MASTODON = 'https://hessen.social/@brdietdidi'
 
   # The variants the build renders, by the attributes that select them.
   VARIANTS = {
@@ -111,11 +112,49 @@ class NetworkProfilesTest < Minitest::Test
     # When: the network row is read
     outputs = variants.map { |variant| rendered(variant) }
 
-    # Then: LinkedIn, GitHub, Sessionize and GitLab each appear as a named link
+    # Then: LinkedIn, Mastodon, GitHub, Sessionize and GitLab each appear as a named link
     outputs.each do |output|
-      %w[LinkedIn GitHub Sessionize GitLab].each do |name|
+      %w[LinkedIn Mastodon GitHub Sessionize GitLab].each do |name|
         assert_match(/ link:\S+\[#{name}\^\]/, output, "#{name} has no text label in the PDF")
       end
     end
+  end
+
+  def test_every_contact_variant_that_links_linkedin_also_links_mastodon
+    # Given: the contact block as the website CV, both CV PDFs and the README render it
+    variants = VARIANTS.keys
+
+    # When: each variant is rendered
+    outputs = variants.to_h { |variant| [variant, rendered(variant)] }
+
+    # Then: each variant that links LinkedIn also links the Mastodon profile
+    outputs.each do |variant, output|
+      assert_includes output, LINKEDIN, "#{variant} no longer shows the network row"
+      assert_includes output, MASTODON, "#{variant} links LinkedIn but not Mastodon"
+    end
+  end
+
+  def test_the_mastodon_url_is_maintained_in_one_place
+    # Given: the profile sources outside generated output
+    sources = Dir.glob(File.join(ROOT, 'src-content/profile/**/*.adoc')).reject { |path| path.include?('/generated/') }
+
+    # When: they are searched for the Mastodon address
+    count = sources.sum { |path| File.read(path).scan('hessen.social/@brdietdidi').size }
+
+    # Then: it is written exactly once
+    assert_equal 1, count
+  end
+
+  def test_the_mastodon_link_in_html_verifies_the_website
+    # Given: the contact block as the website CV renders it
+    output = rendered('website CV')
+
+    # When: the Mastodon link is read
+    link = output[%r{<a href="#{Regexp.escape(MASTODON)}"[^>]*>.*?</a>}m]
+
+    # Then: it carries rel="me" and its image names Mastodon
+    refute_nil link, 'no anchor with the Mastodon address'
+    assert_match(/\A<a [^>]*rel="me"/, link)
+    assert_match(/<img [^>]*alt="Mastodon"/, link)
   end
 end
