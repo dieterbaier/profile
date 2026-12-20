@@ -5,4 +5,14 @@
 #   ./gradlew confirmSocialNetworkProfiles -Ptarget=<ziel>
 # nachdem der Text auf der Plattform eingetragen ist. Ein Build, ein Merge oder
 # ein fehlender Eintrag gilt nie als Übernahme. Nicht von Hand bearbeiten.
-{}
+linkedin:
+  de:
+    headline: sha256:ecb8fd472d3e2ca6dcda7a79ce9cc1f34cefa526322440fb89feadfc2e6c4e9f
+    about: sha256:9eb69b528725ecb17e033b7436ef6521028a8cde4db1fdaa7fcdf1a881746505
+sessionize:
+  de:
+    headline: sha256:ecb8fd472d3e2ca6dcda7a79ce9cc1f34cefa526322440fb89feadfc2e6c4e9f
+    about: sha256:9eb69b528725ecb17e033b7436ef6521028a8cde4db1fdaa7fcdf1a881746505
+  en:
+    headline: sha256:9b27ed2172641ab9d4c82778046a5da32ce13994b8246624c471c2ad078fb24e
+    about: sha256:29393c478f0d9a764dac7824657f2a428d1c4bc8fd36996ca072373964060251
