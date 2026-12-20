@@ -14,18 +14,6 @@ ifeval::["{type}" == "readme"]
 :addwebsite: true
 endif::[]
 
-// Speaker profile (#162), set here once: sessionize.adoc is included inside a
-// passthrough block, where an attribute entry or a comment would be emitted as
-// text. Sessionize has no brand icon, so the link shows a microphone and its
-// accessible name says where it leads.
-:sessionize_url: https://sessionize.com/dieter-baier
-
-// Professional network profile, set here once like the speaker profile above:
-// the contact block links it, and generateSocialNetworkProfiles (#164) names it
-// in the update checklist.
-:linkedin_url: https://www.linkedin.com/in/brdietdidi/
-
-// Mastodon profile (#170), set here once and listed next to LinkedIn. The
-// website link carries rel="me", so Mastodon can verify dieterbaier.eu as the
-// owner's site; generateSocialNetworkProfiles names it in the update checklist.
-:mastodon_url: https://hessen.social/@brdietdidi
+// The profile links are language-neutral and also needed in every page's
+// head, so they live outside i18n (#170).
+include::../../../profileLinks.adoc[]

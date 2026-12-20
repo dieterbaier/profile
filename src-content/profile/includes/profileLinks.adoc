@@ -1,0 +1,22 @@
+// Public profile links, set once (#162, #164, #170). Language-neutral: the
+// contact block includes them through setContactAttributes.adoc, every page's
+// head through docheader.adoc, and generateSocialNetworkProfiles reads them for
+// its update checklist. The contact fragments are included inside passthrough
+// blocks, where an attribute entry or a comment would be emitted as text, so
+// the links are set here and not next to their markup. Included in the document
+// header, so this file must not contain a blank line: one would end the header.
+//
+// Speaker profile (#162). Sessionize has no brand icon, so the link shows a
+// microphone and its accessible name says where it leads.
+:sessionize_url: https://sessionize.com/dieter-baier
+//
+// Professional network profile.
+:linkedin_url: https://www.linkedin.com/in/brdietdidi/
+//
+// Mastodon profile (#170), listed next to LinkedIn. Its links carry rel="me",
+// in the contact block and in every page's head, so Mastodon can verify
+// dieterbaier.eu as the owner's site.
+:mastodon_url: https://hessen.social/@brdietdidi
+// The same account as a fediverse handle: fediverse:creator in every page's
+// head credits it as the author when a page is shared on Mastodon.
+:mastodon_creator: @brdietdidi@hessen.social

@@ -50,7 +50,7 @@ class ProfileAiAssistanceTest < Minitest::Test
       profile = content + 'profile'
       includes = profile + 'includes'
       includes.mkpath
-      %w[docheader.adoc menue.adoc author.adoc].each { |name| FileUtils.cp(REPO_INCLUDES + name, includes + name) }
+      %w[docheader.adoc menue.adoc author.adoc profileLinks.adoc].each { |name| FileUtils.cp(REPO_INCLUDES + name, includes + name) }
       %w[i18n docinfo].each { |name| FileUtils.cp_r(REPO_INCLUDES + name, includes + name) }
       (content + 'theme').mkpath
       FileUtils.cp(REPO_CONTENT + 'theme/doctitle.adoc', content + 'theme/doctitle.adoc')
