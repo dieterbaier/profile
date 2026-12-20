@@ -290,8 +290,11 @@ Additional needed artifacts are copied during the build process to the according
 LinkedIn and Sessionize carry the same headline and about texts as the profile.
 Mastodon carries the German headline as its biography, which holds at most 500
 characters, and a pinned post (`profile_pinned.adoc`): the lead sentence of the
-short profile, a link to the full profile on the website and hashtags. They are publication targets updated by hand; the build prepares
-the texts and says which fields need updating.
+short profile, a link to the full profile on the website and hashtags. They
+are publication targets updated by hand; the build prepares the texts and says
+which fields need updating. The profile banner all three show is kept as
+`src-content/socialnetwork/banner.jpg`; the website does not use it, so no
+target deploys it.
 
 ```bash
 ./gradlew generateSocialNetworkProfiles
