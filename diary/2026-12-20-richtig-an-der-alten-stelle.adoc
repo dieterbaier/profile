@@ -155,3 +155,12 @@ Der Lauf `50662626758` hat Site, Architektur und beide READMEs erfolgreich
 deployt. Er war abgeschlossen, bevor der Eintrag mit `b6e1b22` auf `main` ging.
 
 Der Tag ist wieder geschlossen.
+
+=== Nachtrag: Mastodon eingerichtet
+
+Die Website ist auf Mastodon als Profilfeld eingetragen, und `dieterbaier.eu` ist
+für die Autorenschaft erlaubt. Beides hatte ich schon vor dem Clock-out erledigt;
+der Eintrag oben sagte, dass im Repository nichts dafür spricht. Das stimmte, nur
+hatte ich es nicht gesagt.
+
+Der Tag ist wieder geschlossen.
