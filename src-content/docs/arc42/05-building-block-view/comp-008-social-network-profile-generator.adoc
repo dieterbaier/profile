@@ -105,7 +105,7 @@ Rel(owner, generator, "runs generate and confirm")
 |===
 | Kind | Description
 | Input | `profile_headline.adoc`, `profile_summary.adoc` (with `profile_lead.adoc`), `profile_career.adoc` and `profile_workstyle.adoc` under `src-content/profile/includes/i18n/<lang>/profile/`
-| Input | the profile links set once in `setContactAttributes.adoc`
+| Input | the profile links set once in `profileLinks.adoc`
 | Input | `src-content/socialnetwork/targets.yaml`: languages, shared fields and their sources (one attribute or a list of fragments), and per target the field labels, languages, profile link attribute, and optional `max_chars`
 | Input/Output | `src-content/socialnetwork/confirmations.yaml`: SHA-256 per target, language and field of the text last confirmed as copied; written only by the confirm task
 | Output | `build/socialnetwork/<lang>/headline.txt`, `build/socialnetwork/<lang>/about.txt`, `build/socialnetwork/checklist.md`

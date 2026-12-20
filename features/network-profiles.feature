@@ -49,3 +49,9 @@ Feature: Sessionize is a network profile like LinkedIn
     Given the contact block as the website CV renders it
     When the Mastodon link is read
     Then it carries rel="me" and its image names Mastodon
+
+  Scenario: Every site page's head verifies the website and credits the author
+    Given a German and an English page rendered with the site's header and head
+    When the head is read
+    Then it links the Mastodon profile with rel="me"
+    And it names the Mastodon account as fediverse:creator

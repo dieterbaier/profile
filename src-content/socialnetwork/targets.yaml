@@ -9,7 +9,7 @@
 # that holds its profile link, and optional limits. No generator change needed.
 
 # Where the profile links are set, once, for the contact block as well.
-contact_attributes: src-content/profile/includes/i18n/de/contact/setContactAttributes.adoc
+contact_attributes: src-content/profile/includes/profileLinks.adoc
 
 # Languages with a public profile source. A target can carry fewer, not more:
 # a language without a source is reported, never translated here.

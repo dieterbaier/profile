@@ -7,6 +7,7 @@
 
 require 'minitest/autorun'
 require 'asciidoctor'
+require 'tmpdir'
 
 # Registers an empty converter for the PDF backend, so a PDF variant can be
 # parsed without asciidoctor-pdf.
@@ -18,6 +19,8 @@ class NetworkProfilesTest < Minitest::Test
   LINKEDIN = 'https://www.linkedin.com/in/brdietdidi/'
   SESSIONIZE = 'https://sessionize.com/dieter-baier'
   MASTODON = 'https://hessen.social/@brdietdidi'
+  MASTODON_HANDLE = '@brdietdidi@hessen.social'
+  INCLUDES = File.join(ROOT, 'src-content/profile/includes')
 
   # The variants the build renders, by the attributes that select them.
   VARIANTS = {
@@ -156,5 +159,31 @@ class NetworkProfilesTest < Minitest::Test
     refute_nil link, 'no anchor with the Mastodon address'
     assert_match(/\A<a [^>]*rel="me"/, link)
     assert_match(/<img [^>]*alt="Mastodon"/, link)
+  end
+
+  # A page as the site build renders it: the shared header, the shared head.
+  def site_page_head(language)
+    Dir.mktmpdir('network-profiles-head') do |dir|
+      source = File.join(dir, 'page.adoc')
+      File.write(source, "= Page\n:lang: #{language}\ninclude::{includesdir}/docheader.adoc[]\n\nBody.\n")
+      html = Asciidoctor.convert_file(source, safe: :unsafe, to_file: false, standalone: true,
+                                              attributes: { 'includesdir' => INCLUDES, 'buildsite' => '' })
+      html[%r{<head>.*?</head>}m]
+    end
+  end
+
+  def test_every_site_pages_head_verifies_the_website_and_credits_the_author
+    %w[de en].each do |language|
+      # Given: a German and an English page rendered with the site's header and head
+      # When: the head is read
+      head = site_page_head(language)
+      refute_nil head, "#{language} page has no head"
+
+      # Then: it links the Mastodon profile with rel="me"
+      assert_includes head, %(<link rel="me" href="#{MASTODON}">)
+
+      # And: it names the Mastodon account as fediverse:creator
+      assert_includes head, %(<meta name="fediverse:creator" content="#{MASTODON_HANDLE}">)
+    end
   end
 end
