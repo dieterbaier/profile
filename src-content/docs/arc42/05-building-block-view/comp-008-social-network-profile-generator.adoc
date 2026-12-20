@@ -7,7 +7,7 @@ owner: "Dieter Baier"
 created: '2026-12-18'
 reviewed: false
 generated: false
-summary: "Generates the LinkedIn and Sessionize profile texts from the public profile sources and reports which target fields differ from the last confirmed state."
+summary: "Generates the LinkedIn, Sessionize and Mastodon profile texts from the public profile sources and reports which target fields differ from the last confirmed state."
 tags:
 - component
 - generator
@@ -30,9 +30,13 @@ metadata_version: '1.0'
 
 === Responsibility
 
-The Social Network Profile Generator treats LinkedIn and Sessionize as
-publication targets that are updated by hand, tracked as
-https://github.com/dieterbaier/profile/issues/164[feature #164].
+The Social Network Profile Generator treats LinkedIn, Sessionize and Mastodon
+as publication targets that are updated by hand, tracked as
+https://github.com/dieterbaier/profile/issues/164[feature #164] and, for
+Mastodon, https://github.com/dieterbaier/profile/issues/170[#170]. A target
+carries a subset of the shared fields: Mastodon has a single biography of at
+most 500 characters and no language variants, so it carries the German
+`headline` only.
 
 It owns:
 
@@ -74,7 +78,7 @@ described in xref:doc-06004-social-network-profile-runtime[DOC-06004].
 LAYOUT_LEFT_RIGHT()
 
 Person(owner, "Profile owner", "Copies texts by hand and confirms them")
-System_Ext(platforms, "LinkedIn, Sessionize", "Profiles edited in the platform's own editor")
+System_Ext(platforms, "LinkedIn, Sessionize, Mastodon", "Profiles edited in the platform's own editor")
 
 ContainerDb(fragments, "Profile fragments", "AsciiDoc", "profile_headline, profile_summary, profile_career, profile_workstyle per language; also rendered by site, CV and README")
 ContainerDb(targets, "Target configuration", "YAML", "src-content/socialnetwork/targets.yaml")

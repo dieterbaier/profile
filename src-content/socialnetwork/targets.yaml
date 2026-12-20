@@ -36,9 +36,9 @@ fields:
       - src-content/profile/includes/i18n/{lang}/profile/profile_workstyle.adoc
 
 # max_chars is checked when set; a longer text fails the build rather than being
-# cut. Neither platform documents a limit for these fields in its help pages
-# (checked 2026-12-18: LinkedIn help a553140 and 2901, Sessionize playbook
-# speaker-dashboard), so none is set. Add one only with its source. Until then,
+# cut. Neither LinkedIn nor Sessionize documents a limit for these fields in its
+# help pages (checked 2026-12-18: LinkedIn help a553140 and 2901, Sessionize
+# playbook speaker-dashboard), so none is set there. Add one only with its source. Until then,
 # whether a platform's editor accepts a text is checked by hand when copying it,
 # per language; the checklist says so on every field without a limit.
 targets:
@@ -60,3 +60,16 @@ targets:
         label: Tagline
       about:
         label: Biography
+  # Mastodon has one biography and no language variants; hessen.social is a
+  # German instance, so the target carries German only. The biography holds at
+  # most 500 characters (Mastodon source, app/models/account.rb,
+  # NOTE_LENGTH_LIMIT = 500; confirmed in the profile editor 2026-12-20), too
+  # few for the whole profile, so it carries the profile slogan.
+  mastodon:
+    name: Mastodon
+    profile_link_attribute: mastodon_url
+    languages: [de]
+    fields:
+      headline:
+        label: Biografie
+        max_chars: 500

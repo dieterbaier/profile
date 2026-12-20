@@ -7,7 +7,7 @@
 # Traceability is a reviewer-verifiable convention, not a build-enforced link.
 #
 # The profile repository is the source of the headline and about texts that
-# LinkedIn and Sessionize carry. Publishing them stays manual; the build renders
+# LinkedIn, Sessionize and Mastodon carry. Publishing them stays manual; the build renders
 # the texts and lists which target fields differ from the last confirmed state.
 # Issue #164, quality scenario QS-006.
 #
@@ -18,7 +18,7 @@
 
 Feature: Social network profiles are generated from the profile sources
   As the owner of the profile
-  I want the LinkedIn and Sessionize texts generated from the public profile sources
+  I want the LinkedIn, Sessionize and Mastodon texts generated from the public profile sources
   So that the external profiles do not drift apart from the profile and from each other
 
   Scenario: The headline is the slogan the website shows under the name
@@ -31,6 +31,12 @@ Feature: Social network profiles are generated from the profile sources
     When the social network profiles are generated
     Then each language's about text holds the short profile, the career and the way of working as plain text
     And it holds neither the skills matrix nor the personal commitment nor the quotes
+
+  Scenario: The Mastodon biography is the German slogan within its limit
+    Given the real target configuration
+    When the social network profiles are generated
+    Then Mastodon carries one field, the biography, in German only
+    And it is the profile slogan, checked against Mastodon's 500 characters
 
   Scenario: A first run without confirmation shows every field as not yet confirmed
     Given no target has ever been confirmed
