@@ -57,6 +57,7 @@ ifeval::["{type}" == "readme"]
 endif::[]
         <div class="contactvalue">
 include::./linkedin.adoc[]
+include::./mastodon.adoc[]
 include::./github.adoc[]
 include::./sessionize.adoc[]
 include::./gitlab.adoc[]

@@ -24,3 +24,8 @@ endif::[]
 // the contact block links it, and generateSocialNetworkProfiles (#164) names it
 // in the update checklist.
 :linkedin_url: https://www.linkedin.com/in/brdietdidi/
+
+// Mastodon profile (#170), set here once and listed next to LinkedIn. The
+// website link carries rel="me", so Mastodon can verify dieterbaier.eu as the
+// owner's site; generateSocialNetworkProfiles names it in the update checklist.
+:mastodon_url: https://hessen.social/@brdietdidi

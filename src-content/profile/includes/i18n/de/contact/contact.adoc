@@ -1,5 +1,6 @@
 ifeval::["{cvcontact}" == "false"]
 include::./linkedin.adoc[]
+include::./mastodon.adoc[]
 include::./github.adoc[]
 include::./sessionize.adoc[]
 endif::[]

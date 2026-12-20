@@ -7,7 +7,8 @@
 #
 # The "Netzwerk" row of the contact block is shared by the website CV, both CV
 # PDFs and the GitHub profile README. The Sessionize speaker profile stands next
-# to LinkedIn and GitHub in every one of them. Issue #162.
+# to LinkedIn and GitHub in every one of them. Issue #162. Mastodon stands next
+# to LinkedIn on equal terms. Issue #170.
 
 Feature: Sessionize is a network profile like LinkedIn
   As the owner of the profile
@@ -32,4 +33,19 @@ Feature: Sessionize is a network profile like LinkedIn
   Scenario: In the PDF every network icon is named in text
     Given the contact block as both CV PDFs render it
     When the network row is read
-    Then LinkedIn, GitHub, Sessionize and GitLab each appear as a named link
+    Then LinkedIn, Mastodon, GitHub, Sessionize and GitLab each appear as a named link
+
+  Scenario: Every contact variant that links LinkedIn also links Mastodon
+    Given the contact block as the website CV, both CV PDFs and the README render it
+    When each variant is rendered
+    Then each variant that links LinkedIn also links the Mastodon profile
+
+  Scenario: The Mastodon URL is maintained in one place
+    Given the profile sources outside generated output
+    When they are searched for the Mastodon address
+    Then it is written exactly once
+
+  Scenario: The Mastodon link in HTML verifies the website
+    Given the contact block as the website CV renders it
+    When the Mastodon link is read
+    Then it carries rel="me" and its image names Mastodon
