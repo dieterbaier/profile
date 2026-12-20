@@ -148,3 +148,10 @@ für die Banner-Ablage) habe ich akzeptiert.
 blieb einmal hängen; mit `--no-daemon` liefen die Builds durch.
 
 Der Tag ist geschlossen.
+
+=== Nachtrag: Deployment
+
+Der Lauf `50662626758` hat Site, Architektur und beide READMEs erfolgreich
+deployt. Er war abgeschlossen, bevor der Eintrag mit `b6e1b22` auf `main` ging.
+
+Der Tag ist wieder geschlossen.
