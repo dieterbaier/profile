@@ -2,6 +2,22 @@
 :ui_nav_cv: Curriculum Vitae
 :ui_nav_toolkit: Werkzeugkasten & Kenntnismatrix
 :ui_nav_articles: Artikel
+:ui_nav_contact: Kontakt
+:ui_contact_title: Kontakt
+:ui_contact_intro: Sie erreichen mich über diese öffentlichen Kanäle. Für alles Weitere schreiben Sie mir am besten auf LinkedIn, auf Mastodon oder per Threema.
+:ui_contact_channels: Kontaktkanäle
+:ui_contact_linkedin: Berufliches Netzwerk, Nachrichten
+:ui_contact_mastodon: Fediverse, öffentliche Beiträge und Direktnachrichten
+:ui_contact_threema: Threema-Kontakt, Instant Messaging ohne Telefonnummer
+:ui_contact_threema_label: Threema
+:ui_contact_github: Code und Projekte
+:ui_contact_gitlab: Code und Projekte
+:ui_contact_sessionize: Speaker-Profil, Vorträge und Konferenzen
+:ui_contact_qr_title: QR-Code dieser Seite
+:ui_contact_qr_text: Der QR-Code führt auf diese Seite und enthält nichts außer ihrer Adresse.
+:ui_contact_qr_alt: QR-Code mit der Adresse der Kontaktseite
+:ui_contact_qr_download: QR-Code herunterladen (PNG)
+:ui_contact_url_label: Adresse dieser Seite:
 :ui_nav_open: Menu öffnen
 :ui_nav_close: Menü schließen
 :ui_toc_title: Inhalt

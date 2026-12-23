@@ -278,6 +278,25 @@ jobs:
           bye
           EOF
 
+  # The contact address is printed in signatures and encoded in a QR code, and
+  # the server, not the build, decides whether it reaches the page. Asked after
+  # every upload of the site, so a host without the redirect fails here rather
+  # than in front of a reader (#173). A job of its own, because a job that
+  # deploys runs nothing but the transfer and its guard.
+  verify-contact-address:
+    needs: [deploy-site]
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            scripts
+            src-content/profile/includes
+
+      - name: Check the stable contact address
+        run: ruby scripts/verify-contact-page.rb --live --profile-links src-content/profile/includes/profileLinks.adoc
+
   deploy-architecture:
     needs: [build-docs, detect-changes]
     runs-on: ubuntu-latest

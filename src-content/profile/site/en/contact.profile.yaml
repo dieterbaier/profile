@@ -1,0 +1,24 @@
+  id: PAGE-002-website-contact-en
+  type: ProfilePage
+  title: "Contact (English)"
+  status: published
+  owner: "Dieter Baier"
+  created: '2026-12-23'
+  reviewed: false
+  generated: false
+  language: en
+  translation_of: PAGE-002-website-contact
+  audience:
+    - employers
+    - clients
+    - technical-community
+  channels:
+    - website
+  summary: "English contact page with the released public contact channels and a QR code of its own address."
+  summary_en: "English contact page with the released public contact channels and a QR code of its own address."
+  source: src-content/profile/site/en/contact.adoc
+  tags:
+    - profile
+    - contact
+  relations: []
+  metadata_version: '1.0'

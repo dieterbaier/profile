@@ -2,6 +2,22 @@
 :ui_nav_cv: Curriculum Vitae
 :ui_nav_toolkit: Toolbox & Skills Matrix
 :ui_nav_articles: Articles
+:ui_nav_contact: Contact
+:ui_contact_title: Contact
+:ui_contact_intro: You can reach me through these public channels. For anything else, the best way is a message on LinkedIn, on Mastodon or via Threema.
+:ui_contact_channels: Contact channels
+:ui_contact_linkedin: Professional network, messages
+:ui_contact_mastodon: Fediverse, public posts and direct messages
+:ui_contact_threema: Threema contact, instant messaging without a phone number
+:ui_contact_threema_label: Threema
+:ui_contact_github: Code and projects
+:ui_contact_gitlab: Code and projects
+:ui_contact_sessionize: Speaker profile, talks and conferences
+:ui_contact_qr_title: QR code of this page
+:ui_contact_qr_text: The QR code leads to this page and holds nothing but its address.
+:ui_contact_qr_alt: QR code with the address of the contact page
+:ui_contact_qr_download: Download QR code (PNG)
+:ui_contact_url_label: Address of this page:
 :ui_nav_open: Open menu
 :ui_nav_close: Close menu
 :ui_toc_title: Contents

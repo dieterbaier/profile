@@ -1,0 +1,22 @@
+  id: PAGE-002-website-contact
+  type: ProfilePage
+  title: "Contact"
+  status: published
+  owner: "Dieter Baier"
+  created: '2026-12-23'
+  reviewed: false
+  generated: false
+  language: de
+  audience:
+    - employers
+    - clients
+    - technical-community
+  channels:
+    - website
+  summary: "Stable contact page with the released public contact channels and a QR code of its own address."
+  source: src-content/profile/site/contact.adoc
+  tags:
+    - profile
+    - contact
+  relations: []
+  metadata_version: '1.0'
