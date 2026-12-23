@@ -30,7 +30,7 @@ carddav:
 # order. A rule with `type` takes the values carrying all of these types,
 # `index` picks one of them (counting from 1). FN and N are required. PHOTO,
 # BDAY, BIRTHPLACE, ANNIVERSARY, NOTE, GEO, KEY, CLOUD, RELATED and any ADR not
-# typed work are refused even if listed. An EMAIL or TEL typed home is taken
+# typed work or typed home are refused even if listed. An EMAIL or TEL typed home is taken
 # over only by a card with `audience: private` whose rule names `type: home`;
 # a rule without type never picks it.
 cards:
