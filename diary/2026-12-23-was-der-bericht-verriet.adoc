@@ -1,0 +1,124 @@
+== Day 22 — 23 December 2026: Was der Bericht verriet
+
+Drei Issues sind an diesem Tag auf `main` gekommen, in dieser Reihenfolge und
+jeweils per Rebase. #174 kam mit PR #175 (`19b6f60` bis `2e15071`), #173 mit
+PR #176 (`b0d9cc9` bis `68dfa17`) und #172 mit PR #177 (`2598a07` bis
+`f490320`):
+
+* ein Privacy Gate, das jedes veröffentlichte Ziel und jeden Push auf die
+  bekannten privaten Kontaktwerte prüft, mit ADR-013 und QS-007;
+* eine Kontaktseite unter `https://dieterbaier.eu/contact` mit QR-Code;
+* `generateBusinessCard`, das lokal Visitenkarten aus meiner Murena-Kontaktkarte
+  erzeugt.
+
+Der Lauf `51435912009` auf `f490320` war in allen Jobs grün. Der Privacy-Check
+fand mit den echten Werten aus dem Secret nichts in Site, Architektur und README.
+Der neue Job `verify-contact-address` meldete „https://dieterbaier.eu/contact
+leads to https://dieterbaier.eu/contact.html“. Die beiden Läufe nach #175 und
+#176 wurden durch den jeweils nächsten Merge abgebrochen.
+
+=== Der Test kannte den Server, nicht den Schlüsselbund
+
+Der erste echte Lauf von `generateBusinessCard` auf meinem Mac scheiterte mit
+„the keychain has no password for the configured service“. Der Eintrag im
+Schlüsselbund war da und lesbar. Das hat der Assistent geprüft, ohne einen Wert
+auszugeben. Der Fehler lag im Skript: `command.insert(3, '-a', …)` setzte das
+Konto zwischen `-s` und den Dienstnamen, und `security` suchte nach einem Dienst
+namens `-a`.
+
+Die acht Szenarien für die Visitenkarte waren grün. Sie prüften CardDAV über einen
+aufzeichnenden Transport, Auswahl, QR-Code und Fehlermeldungen. Den Aufruf von
+`security` prüfte keines. Plausibel war die Stelle 3, weil sie im Array direkt
+hinter `-s` zu liegen scheint; dort steht aber noch der Wert von `-s`. Seit
+`d4e3617` baut eine eigene Methode den Aufruf, und ein Szenario prüft genau ihn.
+
+=== Das Kartenformat war nicht die Ursache
+
+Die Kamera meines Fairphone 6 mit e/OS öffnete beim Scannen „Neuer Kontakt“, trug
+aber nur die E-Mail ein. Der Scanner `com.gamma.scan` las dieselbe Karte
+vollständig. Zwei Scanner, zwei Ergebnisse: Das sprach für ein Detail im Format.
+
+Der Assistent erzeugte deshalb vier Test-Codes mit erfundenen Daten. Einer war wie
+die echte Karte, einer ohne UTF-8-Kennung im QR-Code, einer ohne
+`TYPE`-Parameter, und einer war MECARD statt vCard. Die e/OS-Kamera lieferte bei
+allen vier dasselbe. Das Format war also nicht die Ursache, sondern die Kamera-App.
+Später übernahmen die Kameras von iOS und Android beide Karten wie gewünscht
+(`effe41e`). Die Einschränkung der e/OS-Kamera steht in
+`docs/howto/business-card.adoc`.
+
+=== Gesperrt, was eine Karte gerade tragen sollte
+
+Als der Assistent die Felder meiner Murena-Karte auflistete, fiel auf, dass private
+E-Mail und private Telefonnummer, beide mit Typ `home`, nicht gesperrt waren. Ich
+ließ sie sperren (`b7ee978`). Kurz darauf beschrieb ich zwei Karten, eine
+geschäftliche und eine private, und die private sollte genau meine private E-Mail
+tragen.
+
+Plausibel war die Sperre, weil ADR-013 die persönliche E-Mail-Adresse als nicht
+freigegeben führt. Gemeint ist dort aber Veröffentlichung. Eine Visitenkarte, die
+ich selbst und gezielt weitergebe, veröffentlicht nichts. Seit `86ad23f` nimmt
+nur eine Karte mit `audience: private` einen Wert mit Typ `home` auf, und nur über
+eine Regel, die diesen Typ nennt. Die Freigabetabelle von ADR-013 trennt seitdem
+die Wohnadresse, die keine Karte trägt, von Telefonnummer und E-Mail.
+
+=== Der Bericht nannte, was er gefunden hatte
+
+Das Privacy Gate prüft auch Dateinamen auf private Werte. Den Pfad schrieb es
+aber unverändert in den Bericht, und dieser Bericht landet im CI-Log. Ein
+Dateiname mit meiner Telefonnummer hätte die Veröffentlichung gestoppt und die
+Nummer dabei ausgegeben. Mein Review von PR #175 fand das als P0.
+
+Der Test „The report names file, scope and category but never the value“ war grün.
+Er legte die Werte in den Inhalt der Dateien, nicht in ihre Namen. Plausibel war
+die Lücke, weil ein Pfad wie ein Ort aussieht und nicht wie ein Inhalt. Die Regel
+„nie einen Wert ausgeben“ wurde für den gefundenen Inhalt gedacht, nicht für die
+Angabe, wo er stand.
+
+Die Nacharbeit (`6f7aaff`) schwärzte Pfade. Das zweite Review fand trotzdem drei
+weitere Wege, auf denen ein Name in den Bericht kam: die Endung einer unbekannten
+Datei, das Label eines Aufrufs ohne `--label` und Fehlermeldungen von Ruby, die
+den Pfad nennen. Die Gegenprobe gegen den Stand davor zeigte den ersten Weg, hier
+mit einem erfundenen Wert: „file type .01705550123 cannot be checked“. Seit
+`2e15071` laufen alle drei durch denselben Redactor, oder der Bericht nennt nur
+die Fehlerklasse.
+
+Dasselbe Review fand zwei Lücken im Pre-Push-Check. `git diff-tree` ohne `-m`
+liefert für einen Merge keine geänderten Dateien. Und `--not --remotes` schloss
+bei einem neuen Branch alles aus, was irgendein Remote kannte, auch eines, das
+nicht das Ziel war. Plausibel waren beide, weil jeder Test eine lineare Historie
+mit einem einzigen Remote benutzte.
+
+=== Die Annahme stand nur im Gespräch
+
+Ich habe ADR-013 und QS-007 in der Sitzung angenommen. Der Assistent setzte beide
+auf `accepted` und `reviewed: true` (`a136079`). Das Review fand dafür im Issue
+und im PR keinen Beleg und blockierte. Seitdem hält ein Kommentar an PR #175 die
+Annahme fest.
+
+Im selben Review stand, dass das Environment `production`, in dem
+`PRIVACY_CHECK_VALUES` liegt, keine Branch-Beschränkung hatte. Das erste Review
+hatte nur nach dieser Beschränkung gefragt. Der Assistent prüfte daraufhin per
+API, meldete die fehlende Beschränkung als offen und richtete sie nach meiner
+Freigabe ein. Seitdem lässt das Environment nur `main` zu.
+
+=== Kleinere Stolpersteine
+
+* **Commit-Adresse:** In `profile.allowedCommitEmail` stand `gitdieterbaier.eu`,
+  ohne `@`. Der Hook hätte damit jeden meiner Pushes abgelehnt. Danach lehnte
+  GitHub den ersten Push ab (GH007), weil meine Commit-Adresse im Konto als privat
+  markiert war.
+* **SSH:** Bei der Nacharbeit der Reviews konnte der SSH-Agent nicht mehr
+  signieren. Gepusht wurde über HTTPS mit der Anmeldung von `gh`.
+* **Einrückung in Feature-Dateien:** Beim Einfügen von Szenarien über ein
+  Heredoc ging deren Einrückung verloren, in `business-card.feature` und
+  `privacy-gate.feature`. Alle Tests blieben grün, weil die Brücke zu Minitest
+  nur den Titel eines Szenarios liest.
+* **Merge von #176:** Der erste Versuch scheiterte an einer verkürzten
+  Commit-ID für `--match-head-commit`. Der Befehl danach setzte `issue_172` trotzdem
+  auf `main`, wo #176 noch fehlte, und lief in einen Konflikt in `build.gradle`.
+  Das Rebase wurde abgebrochen, bevor etwas gepusht war.
+* **Gegenproben:** Beide Gegenproben gegen das alte Prüfskript liefen an einer
+  Kopie. `cmp` belegte die Wiederherstellung. Die erste verweigerte `noclobber`,
+  und das wurde erkannt, bevor ein Ergebnis zählte.
+
+Der Tag ist geschlossen.

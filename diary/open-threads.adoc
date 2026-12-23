@@ -310,3 +310,28 @@ Umsetzung eines Issues, und deren Ablauf beschreibt der Toolkit-Skill
 Zwei Wege: ein Verweis aus `AGENTS.md`, das jede Sitzung liest, oder ein
 Vorschlag stromaufwärts an das Toolkit. Der erste wirkt sofort und nur hier, der
 zweite überall und später. Auslöser zu entscheiden ist die nächste Gegenprobe.
+
+=== Der erste Push an ein neues Remote prüft die ganze Historie (2026-12-23)
+
+Seit `6f7aaff` schließt der Pre-Push-Check bei einem neuen Branch nur aus, was
+die Tracking-Refs des Ziel-Remotes kennen. Bei einem Remote ohne Tracking-Refs
+oder einem Push an eine URL ist das nichts, also wird die ganze Historie
+geprüft. Auf `main` stehen ältere Commits mit Autor-Adressen, die
+`allowed-commit-emails` nicht freigibt. Der erste Push an einen Spiegel würde
+deshalb abgelehnt, ohne dass ein neuer Commit etwas falsch macht.
+
+Das ist gewollt konservativ. Es wird aber eine Entscheidung, sobald ein
+Spiegel dazukommt: die alten Adressen pro Clone freigeben, oder den
+Ausgangspunkt der Prüfung angeben. Auslöser wäre das erste zusätzliche Remote.
+
+=== `testPrivateCheckoutContract` scheitert lokal innerhalb von `testAll` (2026-12-23)
+
+Im Container scheiterte der Task am 23. Dezember zweimal innerhalb von
+`./build.sh testAll`, auf `issue_173` und auf `issue_172`. Einzeln lief er
+grün (6 Runs, 0 Fehler). Er startet ein eigenes `./gradlew`, während das
+äußere Gradle noch läuft. In CI war `pr-check` auf allen drei PRs grün. Lokal
+lief die Suite deshalb mit `-x testPrivateCheckoutContract`. Damit fehlt der
+lokalen Prüfung genau dieser Vertrag.
+
+Auslöser wäre der nächste Eingriff in den privaten Checkout oder ein Fehlschlag
+in CI.

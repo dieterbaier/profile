@@ -198,3 +198,14 @@ wird; die Wiederherstellung belegt `cmp`, nicht die Abwesenheit einer
 Fehlermeldung.:: Kosten: Am 18. Dezember zweimal derselbe Fehler wie am
 8. November. Am Abend meldete eine Gegenprobe 17 grüne Läufe gegen den neuen
 Code, weil `noclobber` das Zurücksetzen verweigert hatte (PR #165).
+
+Eine Annahme, die im Gespräch erfolgt, steht am Issue oder PR, bevor ein ADR
+oder Szenario auf `accepted` geht.:: Kosten: Das erste Review von PR #175
+blockierte, weil ADR-013 und QS-007 als angenommen markiert waren und nirgends
+stand, von wem (23. Dezember 2026, `a136079`).
+
+Ein Merge wird bestätigt, bevor der nächste Schritt auf ihm aufbaut; die
+Befehle stehen nicht in einer Kette ohne Prüfung.:: Kosten: Nach dem
+gescheiterten Merge von PR #176 setzte der folgende Befehl `issue_172` auf ein
+`main` ohne #176 und lief in einen Konflikt. Das Rebase wurde abgebrochen,
+bevor etwas gepusht war (23. Dezember 2026).

@@ -263,3 +263,18 @@ Test bestätigte das geschützte Leerzeichen im Quelltext. Das Leerzeichen war e
 eigenes Textstück, Prawn zog es allein in die nächste Zeile, und das Symbol blieb
 stehen. Geprüft war die Hälfte, die nicht scheitern konnte: dass der Text da
 steht, nicht wie er umbricht. Gefangen hat es das gerenderte PDF (`ce443e9`).
+
+=== Nachtrag vom 2026-12-23
+
+Bericht des Privacy Gates (2026-12-23):: Dritte Kategorie. Der Test sicherte
+zu, dass der Bericht nie einen Wert ausgibt, und legte die Werte nur in den
+Inhalt der Dateien. Die Prüfung fand Werte auch im Dateinamen und schrieb
+diesen Namen in den Bericht. Gefangen hätte es: ein Wert im Namen einer Datei,
+deren Inhalt harmlos ist. Gefunden hat es das Review von PR #175 (`6f7aaff`),
+die Endung und das Label erst das zweite (`2e15071`).
+
+Schlüsselbund-Aufruf in `generateBusinessCard` (2026-12-23):: Dritte
+Kategorie. Die Szenarien prüften den Abruf über einen simulierten
+CardDAV-Server und alles danach, den Aufruf von `security` davor nicht. Der
+erste echte Lauf scheiterte genau dort. Gefangen hätte es: ein Test, der den
+gebauten Aufruf ansieht (`d4e3617`).
