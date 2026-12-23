@@ -18,9 +18,14 @@ Feature: Local business card from the own CardDAV contact card
     Then the card holds exactly those, in the order of the allowlist
 
   Scenario: Private properties are never taken over
-    Given an allowlist that names a birthday, a photo, a note or a private address
+    Given an allowlist that names a birthday, a birthplace, a photo, a note, a private address, a private e-mail address or a private phone number
     When the configuration is read
-    Then it is refused, naming the property
+    Then it is refused, naming the property, and a home value matched by a rule without type is left out
+
+  Scenario: An index counts from one
+    Given an allowlist rule with an index of zero, a negative number or text
+    When the configuration is read
+    Then it is refused, naming the field
 
   Scenario: A card without a name is refused
     Given an allowlist without FN or N

@@ -75,9 +75,12 @@ class BusinessCardTest < Minitest::Test
   end
 
   def test_private_properties_are_never_taken_over
-    # Given: an allowlist that names a birthday, a photo, a note or a private address
+    # Given: an allowlist that names a birthday, a birthplace, a photo, a note, a private address, a private e-mail address or a private phone number
     refused = {
       'BDAY' => { 'property' => 'BDAY' },
+      'BIRTHPLACE' => { 'property' => 'birthplace' },
+      'EMAIL' => { 'property' => 'EMAIL', 'type' => %w[internet home] },
+      'TEL' => { 'property' => 'tel', 'type' => 'HOME' },
       'PHOTO' => { 'property' => 'photo' },
       'NOTE' => { 'property' => 'NOTE' },
       'CLOUD' => { 'property' => 'CLOUD' },
@@ -88,10 +91,26 @@ class BusinessCardTest < Minitest::Test
       # When: the configuration is read
       error = assert_raises(BusinessCard::Error) { rules('fields' => [{ 'property' => 'FN' }, field]) }
 
-      # Then: it is refused, naming the property
+      # Then: it is refused, naming the property, and a home value matched by a rule without type is left out
       assert_includes error.message, name
     end
     assert_equal 'ADR', rules('fields' => [{ 'property' => 'ADR', 'type' => 'work' }]).first.property
+    untyped = BusinessCard.compact_card(SOURCE, rules('fields' => %w[FN N EMAIL TEL]))
+    assert_includes untyped, 'erika@beispiel.example'
+    assert_includes untyped, '+49 170 5550123'
+    %w[erika.privat 5550199].each { |absent| refute_includes untyped, absent }
+  end
+
+  def test_an_index_counts_from_one
+    # Given: an allowlist rule with an index of zero, a negative number or text
+    [0, -1, 'first'].each do |index|
+      # When: the configuration is read
+      error = assert_raises(BusinessCard::Error) { rules('fields' => ['FN', 'N', { 'property' => 'URL', 'index' => index }]) }
+
+      # Then: it is refused, naming the field
+      assert_includes error.message, 'field 3'
+      assert_includes error.message, 'counts from 1'
+    end
   end
 
   def test_a_card_without_a_name_is_refused

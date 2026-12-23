@@ -12,9 +12,10 @@
 # artifact or deployment reads.
 #
 # Some properties are never taken over, whatever the allowlist says: photo,
-# birthday, anniversary, notes, geo position, keys, the Federated Cloud ID, and
-# any address not typed as work. An allowlist that names one of them is a
-# configuration error, not a silent omission.
+# birthday, birthplace, anniversary, notes, geo position, keys, the Federated
+# Cloud ID, any address not typed as work, and any e-mail address or phone
+# number typed as home. An allowlist that names one of them is a configuration
+# error; a home value matched by a rule without type is left out.
 #
 #   ruby scripts/generate-business-card.rb --config FILE --output-dir DIR
 #
@@ -43,8 +44,15 @@ module BusinessCard
   OUTPUT_QR = 'business-card-qr.png'
 
   # Never taken over (#172). An address is only allowed with TYPE=work.
-  DENIED = %w[PHOTO LOGO SOUND BDAY ANNIVERSARY NOTE GEO KEY CLOUD X-NEXTCLOUD-CLOUD-ID
+  DENIED = %w[PHOTO LOGO SOUND BDAY BIRTHPLACE ANNIVERSARY NOTE GEO KEY CLOUD X-NEXTCLOUD-CLOUD-ID
               X-ABDATE X-ANNIVERSARY RELATED].freeze
+  # The private e-mail address and phone number (ADR-013): never with TYPE=home.
+  HOME_DENIED = %w[EMAIL TEL].freeze
+
+  def self.private?(property)
+    DENIED.include?(property.name) || (property.name == 'ADR' && !property.types.include?('work')) ||
+      (HOME_DENIED.include?(property.name) && property.types.include?('home'))
+  end
 
   # --- vCard -----------------------------------------------------------------
 
@@ -150,7 +158,16 @@ module BusinessCard
         raise Error, "field #{position + 1} names ADR without type work; a private address is never taken over"
       end
 
-      Rule.new(property, Array(field['type']).map { |type| type.to_s.downcase }, field['index'])
+      types = Array(field['type']).map { |type| type.to_s.downcase }
+      if HOME_DENIED.include?(property) && types.include?('home')
+        raise Error, "field #{position + 1} names #{property} with type home; a private #{property} is never taken over"
+      end
+      index = field['index']
+      unless index.nil? || (index.is_a?(Integer) && index >= 1)
+        raise Error, "field #{position + 1} has index #{index.inspect}; the index counts from 1"
+      end
+
+      Rule.new(property, types, index)
     end
   end
 
@@ -159,13 +176,15 @@ module BusinessCard
   # the matching values (1-based).
   def self.select(properties, rules)
     selected = rules.flat_map do |rule|
-      matches = properties.select { |property| property.name == rule.property && (rule.types - property.types).empty? }
+      matches = properties.select do |property|
+        property.name == rule.property && (rule.types - property.types).empty? && !private?(property)
+      end
       matches = [matches[rule.index - 1]].compact if rule.index
       matches
     end.uniq
 
     selected.each do |property|
-      if DENIED.include?(property.name) || (property.name == 'ADR' && !property.types.include?('work'))
+      if private?(property)
         raise Error, "#{property.name} must not be taken over"
       end
     end
