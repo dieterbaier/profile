@@ -86,6 +86,11 @@ jobs:
       SITE_CITY: ${{ secrets.SITE_CITY }}
       SITE_BASE_URL: ${{ vars.SITE_BASE_URL }}
       REQUIRE_SITE_BASE_URL: 'true'
+      # The private contact values the privacy gate looks for (#174, ADR-013).
+      # Only this job has them: it runs in the production environment and never
+      # for a pull request, so code from a pull request cannot read them.
+      PRIVACY_CHECK_VALUES: ${{ secrets.PRIVACY_CHECK_VALUES }}
+      REQUIRE_PRIVACY_CHECK: 'true'
     outputs:
       isBuilt: ${{ steps.run_build.outputs.IS_BUILT }}
     if: github.event_name != 'pull_request' && (needs.detect-changes.outputs.readme == 'true' || needs.detect-changes.outputs.architecture == 'true' || needs.detect-changes.outputs.site == 'true')
@@ -155,7 +160,15 @@ jobs:
         if: steps.run_build.outputs.IS_BUILT == 'true'
         with:
           name: docs
-          path: build/
+          # The targets the deploy jobs publish, and nothing else from build/:
+          # a local-only output such as build/business-card or the personal CV
+          # must not become a downloadable artifact even if a build wrote it.
+          # Each of them has passed the privacy gate (#174).
+          path: |
+            build/site/
+            build/architecture/
+            build/readme/
+            build/article-comments/
           # The rendered site carries a .htaccess, and this action drops hidden
           # files unless told otherwise. Its caching and compression rules were
           # therefore never on the server: the file was built, excluded here, and

@@ -9,8 +9,9 @@ require 'yaml'
 
 class CredentialCheckTest < Minitest::Test
   ROOT = File.expand_path('..', __dir__)
-  # Plain values: they carry no access and cannot expire.
-  VALUE_SECRETS = /\ASITE_/.freeze
+  # Plain values: they carry no access and cannot expire. The privacy gate's
+  # values are secret because they are private, not because they grant access.
+  VALUE_SECRETS = /\A(?:SITE_|PRIVACY_CHECK_)/.freeze
 
   def read(path)
     File.read(File.join(ROOT, path))

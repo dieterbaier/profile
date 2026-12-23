@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Refuses a push whose commits carry a known private contact value or a commit
+# e-mail address that is not released (issue #174, ADR-013). Installed with
+# ./gradlew installGitHooks; see README.adoc next to this file.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+exec ruby "$root/scripts/check-private-contact-data.rb" --git-pre-push --env-file "$root/.env"

@@ -1,0 +1,17 @@
+# Commit e-mail addresses released for this public repository, one pattern per
+# line (shell glob, case-insensitive). The pre-push hook refuses a commit whose
+# author, committer or Co-authored-by trailer uses any other address.
+#
+# Only addresses that carry no private reachability belong here. Add your own
+# released address locally, not here:
+#
+#   git config --add profile.allowedCommitEmail <address>
+#
+# GitHub's noreply addresses, as the web interface and merges write them.
+*@users.noreply.github.com
+noreply@github.com
+# The CI bot that commits generated files to the target repositories.
+actions@github.com
+# AI assistants are credited only through a Co-authored-by trailer, with their
+# vendor's noreply address.
+noreply@anthropic.com
