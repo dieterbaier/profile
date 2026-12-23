@@ -13,10 +13,10 @@
 #
 # Some properties are never taken over, whatever the allowlist says: photo,
 # birthday, birthplace, anniversary, notes, geo position, keys, the Federated
-# Cloud ID, and any address not typed as work. An e-mail address or phone
-# number typed as home is taken over only by a card marked `audience: private`
-# whose rule names the type home. An allowlist that breaks this is a
-# configuration error; a rule without type never picks a home value.
+# Cloud ID, and any address not typed as work or typed as home. An e-mail
+# address or phone number typed as home is taken over only by a card marked
+# `audience: private` whose rule names the type home. An allowlist that breaks
+# this is a configuration error; a rule without type never picks a home value.
 #
 # One configuration may hold several cards (`cards:`), each written as
 # business-card-<name>.vcf and business-card-<name>-qr.png.
@@ -56,15 +56,18 @@ module BusinessCard
     HOME_TYPED.include?(property.name) && property.types.include?('home')
   end
 
+  # TYPE selects a value; it does not prove what the value is. An address typed
+  # both home and work is still a home address.
   def self.never?(property)
-    DENIED.include?(property.name) || (property.name == 'ADR' && !property.types.include?('work'))
+    DENIED.include?(property.name) ||
+      (property.name == 'ADR' && (!property.types.include?('work') || property.types.include?('home')))
   end
 
   # --- vCard -----------------------------------------------------------------
 
   Property = Struct.new(:group, :name, :params, :value, :raw) do
     def types
-      params.select { |key, _| key == 'TYPE' }.flat_map { |_, value| value.split(',') }.map(&:downcase) +
+      params.select { |key, _| key == 'TYPE' }.flat_map { |_, value| value.delete('"').split(',') }.map(&:downcase) +
         params.select { |key, value| value.nil? && key }.map { |key, _| key.downcase }
     end
   end
@@ -90,7 +93,9 @@ module BusinessCard
       group, name = name.include?('.') ? name.split('.', 2) : [nil, name]
       params = param_parts.map do |part|
         key, param_value = part.split('=', 2)
-        [key.upcase, param_value&.delete('"')]
+        # The value is kept as written, quotes included, so a quoted value
+        # holding : ; or , is written back intact.
+        [key.upcase, param_value]
       end
       Property.new(group, name.upcase, params, value, line)
     end
@@ -166,8 +171,9 @@ module BusinessCard
       if DENIED.include?(property)
         raise Error, "field #{position + 1} names #{property}, which a business card never carries"
       end
-      if property == 'ADR' && !Array(field['type']).map(&:to_s).map(&:downcase).include?('work')
-        raise Error, "field #{position + 1} names ADR without type work; a private address is never taken over"
+      address_types = Array(field['type']).map(&:to_s).map(&:downcase)
+      if property == 'ADR' && (!address_types.include?('work') || address_types.include?('home'))
+        raise Error, "field #{position + 1} names ADR without type work or with type home; a private address is never taken over"
       end
 
       types = Array(field['type']).map { |type| type.to_s.downcase }
@@ -265,7 +271,11 @@ module BusinessCard
         body = format(REPORT_BODY, uid: @config['uid'].to_s.encode(xml: :text))
         response = request('REPORT', https_uri(@config['addressbook']), body)
         check(response, 'searching the address book')
-        card_from_multistatus(response.body)
+        card = card_from_multistatus(response.body)
+        uids = VCard.parse(card).select { |property| property.name == 'UID' }.map(&:value)
+        raise Error, 'the address book returned a card whose UID is not the configured one' unless uids == [@config['uid'].to_s]
+
+        card
       else
         raise Error, 'the configuration names neither carddav.resource nor carddav.addressbook with carddav.uid'
       end
@@ -389,18 +399,24 @@ module BusinessCard
   # Every card of the configuration from one contact card. All cards are reduced
   # before anything is written, earlier outputs are removed first, and a failing
   # card leaves no output behind, so the directory never mixes old and new cards.
-  def self.generate(source_text, config, output_dir, qr_command:)
+  def self.clear_outputs(output_dir)
+    FileUtils.rm_f(Dir.glob(File.join(output_dir, 'business-card*.{vcf,png}')))
+  end
+
+  # The source is the vCard text or a callable that fetches it, so a failing
+  # fetch also leaves no earlier card behind.
+  def self.generate(source, config, output_dir, qr_command:)
+    clear_outputs(output_dir)
+    source_text = source.respond_to?(:call) ? source.call : source
     cards = cards_from(config).to_h do |name, rules|
       [name, compact_card(source_text, rules)]
     rescue Error => e
       raise Error, name ? "card #{name}: #{e.message}" : e.message
     end
-    outputs = -> { Dir.glob(File.join(output_dir, 'business-card*.{vcf,png}')) }
-    FileUtils.rm_f(outputs.call)
     cards.to_h do |name, card|
       [name, { card: card, paths: write(card, output_dir, qr_command: qr_command, name: name) }]
     rescue Error => e
-      FileUtils.rm_f(outputs.call)
+      clear_outputs(output_dir)
       raise Error, name ? "card #{name}: #{e.message}" : e.message
     end
   end
@@ -415,6 +431,9 @@ if $PROGRAM_NAME == __FILE__
 
   begin
     raise BusinessCard::Error, '--config and --output-dir are required' unless options.values_at(:config, :output_dir).all?
+
+    # Whatever fails below, no card of an earlier run is left to be passed on.
+    BusinessCard.clear_outputs(options[:output_dir])
     classpath = ENV['BINARY_ARTIFACT_CLASSPATH'].to_s
     raise BusinessCard::Error, 'BINARY_ARTIFACT_CLASSPATH is not set; run ./gradlew generateBusinessCard' if classpath.empty?
     unless File.file?(options[:config])
@@ -428,7 +447,7 @@ if $PROGRAM_NAME == __FILE__
     end
     BusinessCard.cards_from(config)
     carddav = config['carddav'] or raise BusinessCard::Error, 'the configuration has no carddav section'
-    source = BusinessCard::CardDav.new(carddav, password: BusinessCard.password(carddav, ENV)).fetch
+    source = -> { BusinessCard::CardDav.new(carddav, password: BusinessCard.password(carddav, ENV)).fetch }
     generated = BusinessCard.generate(source, config, options[:output_dir],
                                       qr_command: BusinessCard.qr_command(classpath, ENV['PRIVACY_CHECK_JAVA'] || 'java'))
     generated.each do |name, result|

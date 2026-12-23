@@ -101,6 +101,34 @@ class BusinessCardTest < Minitest::Test
     %w[erika.privat 5550199].each { |absent| refute_includes untyped, absent }
   end
 
+  def test_an_address_typed_home_and_work_is_a_private_address
+    # Given: a contact card with an address typed both home and work
+    source = SOURCE.sub('ADR;TYPE=HOME:', 'ADR;TYPE=HOME,WORK:')
+
+    # When: a rule asks for the work address, or names the type home
+    card = BusinessCard.compact_card(source, rules('fields' => ['FN', 'N', { 'property' => 'ADR', 'type' => 'work' }]))
+    error = assert_raises(BusinessCard::Error) { rules('fields' => ['FN', 'N', { 'property' => 'ADR', 'type' => %w[work home] }]) }
+
+    # Then: the address is not taken over, and the rule naming home is refused
+    refute_includes card, 'Beispielstra'
+    assert_includes error.message, 'with type home'
+  end
+
+  def test_quoted_parameters_are_written_back_as_they_were
+    # Given: a selected property with a quoted parameter that holds a colon, a semicolon and a comma
+    line = 'EMAIL;TYPE=WORK;X-LABEL="Büro: Nord; Etage 2, Raum 3":erika@beispiel.example'
+    source = SOURCE.sub("item1.EMAIL;TYPE=INTERNET,WORK:erika@beispiel.example\r\n", "#{line}\r\n")
+
+    # When: the card is reduced
+    card = BusinessCard.compact_card(source, rules('fields' => ['FN', 'N', { 'property' => 'EMAIL', 'type' => 'work' }]))
+
+    # Then: the line is written back unchanged and parses to the same value
+    assert_includes card.gsub("\r\n ", ''), "#{line}\r\n"
+    email = BusinessCard::VCard.parse(card).find { |property| property.name == 'EMAIL' }
+    assert_equal 'erika@beispiel.example', email.value
+    assert_equal ['work'], email.types
+  end
+
   def test_only_a_private_card_carries_the_private_e_mail_address_and_phone_number
     # Given: a card marked private with rules naming the type home, and one rule without type
     config = { 'audience' => 'private',
@@ -303,6 +331,58 @@ class BusinessCardTest < Minitest::Test
     assert_includes messages[1], '2 cards with the configured UID'
     messages.each do |message|
       %w[erika-account app-secret-123 Mustermann 5550123 synthetic-0001].each { |secret| refute_includes message, secret }
+    end
+  end
+
+  def test_a_uid_search_accepts_only_the_card_with_the_configured_uid
+    # Given: a server that answers a UID search with a single card of another UID
+    other = SOURCE.sub('UID:synthetic-0001', 'UID:synthetic-0002')
+    transport = RecordingTransport.new { |_method, _uri, _body| BusinessCard::CardDav::Response.new('207', multistatus(other)) }
+    config = { 'addressbook' => 'https://dav.example/addressbooks/u/contacts/', 'uid' => 'synthetic-0001', 'username' => 'u' }
+
+    # When: the card is read
+    error = assert_raises(BusinessCard::Error) { BusinessCard::CardDav.new(config, password: 'x', transport: transport).fetch }
+
+    # Then: it is refused without naming either UID
+    assert_includes error.message, 'not the configured one'
+    %w[synthetic-0001 synthetic-0002].each { |uid| refute_includes error.message, uid }
+  end
+
+  def test_a_failed_run_leaves_no_card_behind
+    stale = %w[business-card.vcf business-card-qr.png business-card-private.vcf business-card-private-qr.png]
+    config = { 'cards' => { 'private' => { 'audience' => 'private', 'fields' => %w[FN N] } } }
+
+    Dir.mktmpdir('business-card-failure') do |dir|
+      seed = lambda do
+        stale.each { |file| File.write(File.join(dir, file), 'stale') }
+        File.write(File.join(dir, 'notes.txt'), 'kept')
+      end
+      failing_fetch = -> { raise BusinessCard::Error, 'reading the contact card failed: the server has no such resource' }
+      without_name = { 'cards' => { 'private' => { 'fields' => %w[FN ORG] } } }
+      too_large = { 'cards' => { 'private' => { 'fields' => %w[FN N TITLE] } } }
+      large_source = SOURCE.sub('TITLE:Architektin', "TITLE:#{'Architektur ' * 300}")
+
+      [[failing_fetch, config], [SOURCE, without_name], [large_source, too_large]].each do |source, run_config|
+        # Given: outputs of an earlier run
+        seed.call
+
+        # When: a run fails while reading the contact card, selecting the fields or writing a QR code
+        assert_raises(BusinessCard::Error) { BusinessCard.generate(source, run_config, dir, qr_command: qr_command) }
+
+        # Then: no business card file is left in the output directory, and other files there are kept
+        assert_equal ['notes.txt'], Dir.children(dir)
+      end
+
+      # The command line clears earlier cards before it reads anything.
+      seed.call
+      config_file = File.join(dir, 'config.yaml')
+      File.write(config_file, YAML.dump(config.merge('carddav' => { 'resource' => 'http://dav.example/card.vcf',
+                                                                   'password' => { 'env' => 'SYNTHETIC_CARD_PASSWORD' } })))
+      _out, err, status = Open3.capture3({ 'SYNTHETIC_CARD_PASSWORD' => 'x' }, 'ruby', File.join(ROOT, 'scripts/generate-business-card.rb'),
+                                         '--config', config_file, '--output-dir', dir)
+      refute status.success?
+      assert_includes err, 'HTTPS'
+      assert_equal %w[config.yaml notes.txt], Dir.children(dir).sort
     end
   end
 
