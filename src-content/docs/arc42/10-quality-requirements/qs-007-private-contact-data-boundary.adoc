@@ -1,0 +1,50 @@
+---
+id: QS-007-private-contact-data-boundary
+type: QualityScenario
+title: "Private Contact Data Boundary"
+status: proposed
+owner: "Dieter Baier"
+created: '2026-12-23'
+reviewed: false
+generated: false
+summary: "No published target and no pushed commit carries a known private contact value; a finding or an unreadable artifact stops the publication without printing the value."
+tags:
+- quality
+- scenario
+- publishing
+- security
+- privacy
+relations:
+- type: refines
+  target: QG-004-correctness
+  status: proposed
+  rationale: "Publishing only what is released is part of public artifacts reflecting the intended content."
+  reviewed: false
+metadata_version: '1.0'
+---
+[[qs-007-private-contact-data-boundary]]
+== QS-007: Private Contact Data Boundary
+
+=== Quality Goal
+
+xref:qg-004-correctness[QG-004: Correctness]
+
+=== Scenario
+
+[cols="1,3", options="header"]
+|===
+| Element | Description
+| Source | Site owner, or an AI session working for them
+| Stimulus | a change makes a private contact value reach a page, a PDF, a QR code or a commit
+| Artifact | `build/site`, `build/article-comments`, `build/architecture`, `build/readme`; commits about to be pushed
+| Environment | CI build before deployment; local push with the versioned hooks installed
+| Response | the check fails and names file, scope and category; the deploy jobs do not run and the push is refused
+| Response Measure | no deployed file and no pushed commit contains a configured private value in any of its normalized forms; no check output contains one; a missing configuration in CI fails the build
+|===
+
+=== Assumptions
+
+The check covers the values it is given, in the forms listed in
+xref:adr-013-privacy-gate-for-known-contact-values[ADR-013]. Specified in
+`features/privacy-gate.feature` and bridged to `test/privacy_gate_test.rb`
+(https://github.com/dieterbaier/profile/issues/174[#174]).

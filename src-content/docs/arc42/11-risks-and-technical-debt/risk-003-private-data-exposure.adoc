@@ -7,7 +7,7 @@ owner: "Dieter Baier"
 created: '2026-07-04'
 reviewed: false
 generated: false
-summary: "Because CV builds can inject private contact data, secrets may be exposed if environment handling is wrong."
+summary: "Because CV builds can inject private contact data, and generated output and commits carry content no source review sees, private contact values may be exposed if environment handling or a content boundary is wrong."
 tags:
 - risk
 relations: []
@@ -19,6 +19,8 @@ metadata_version: '1.0'
 === Risk Statement
 
 Because CV builds can inject private contact data, secrets may be exposed if environment handling is wrong.
+Generated output and commits widen the exposure: PDF metadata, link targets and QR codes carry content no
+source review reads, and a commit address or `Co-authored-by` trailer is published with the push.
 
 === Assessment
 
@@ -35,3 +37,8 @@ Because CV builds can inject private contact data, secrets may be exposed if env
 === Mitigation Options
 
 * Keep private data in environment variables and exclude local `.env` files from version control.
+* Check every published target and every push for the known private values, fail closed, and never print a
+  value (xref:adr-013-privacy-gate-for-known-contact-values[ADR-013],
+  https://github.com/dieterbaier/profile/issues/174[#174]).
+* Upload only the published targets as CI artifact, so a local-only output such as the personal CV or a
+  business card cannot become downloadable.
