@@ -50,10 +50,13 @@ The publication targets are defined by accepted xref:adr-008-private-to-public-a
 | Private article notebook | Private repository deployment secrets and `.htpasswd` material outside the public document root | Private repository or local deployment environment | SFTP write access to the configured private site directory
 | Architecture documentation | `SFTP_PASSWORD`, `SFTP_HOST`, `SFTP_PORT`, `SFTP_USER`, `SFTP_REMOTE_BASE` | `SFTP_PASSWORD` as `production` environment secret; `SFTP_*` values as `production` environment variables | SFTP write access to the configured architecture directory
 | Private contact data | `SITE_EMAIL`, `SITE_ADDRESS_NAME`, `SITE_STREET`, `SITE_PLZ`, `SITE_CITY` | `production` environment secrets in `dieterbaier/profile` | Value injection only; no repository or deployment permission
+| Privacy gate values | `PRIVACY_CHECK_VALUES`, with `REQUIRE_PRIVACY_CHECK` set by the workflow | `production` environment secret in `dieterbaier/profile`, read only by `build-docs`, which never runs for a pull request | Value injection only; the build fails without it (xref:adr-013-privacy-gate-for-known-contact-values[ADR-013])
 |===
 
 The GitHub profile README is deployed to a different repository than the workflow source repository. The default `GITHUB_TOKEN` is intentionally not used for this cross-repository push; it is scoped to the workflow repository. `PROFILE_REPO_TOKEN` therefore has to be rotated when it expires or when GitHub reports `Bad credentials` during the `checkout github profile repo` step.
 
 The `Check credentials` workflow proves the credentials above without deploying, see xref:doc-06002-site-operations-runtime[DOC-06002]. How to renew them is described in `docs/howto/rotate-deployment-credentials.adoc`.
+
+Every target the workflow deploys passes the privacy gate in `build-docs` before it is uploaded, and the uploaded artifact holds only those targets (`build/site`, `build/architecture`, `build/readme`, `build/article-comments`). How to set its values is described in `docs/howto/privacy-check.adoc`.
 
 Preview and private deployments are intentionally separated from the public website deployment and require Basic Auth. The public target emits canonical links for published pages from the deployment-specific `SITE_BASE_URL`; preview and private targets must emit `noindex` metadata and omit canonical links.
