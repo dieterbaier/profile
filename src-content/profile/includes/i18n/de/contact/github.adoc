@@ -1,20 +1,20 @@
 ifeval::["{backend}" == "html5"]
 <div class="icon">
-<a href="https://github.com/dieterbaier" target="_blank">
+<a href="{github_url}" target="_blank">
 <img src="{iconsdir}/github.png" alt="GitHub">
 </a>
 </div>
 endif::[]
 ifeval::["{backend}" != "html5"]
 ifeval::["{type}" == "readme"]
-* https://github.com/dieterbaier[GitHub^]
+* {github_url}[GitHub^]
 endif::[]
 ifeval::["{type}" != "readme"]
 ifeval::["{cvcontact}" == "true"]
-icon:github[link=https://github.com/dieterbaier, window=_blank,role='github',title=github]link:https://github.com/dieterbaier[{nbsp}GitHub^]
+icon:github[link={github_url}, window=_blank,role='github',title=github]link:{github_url}[{nbsp}GitHub^]
 endif::[]
 ifeval::["{cvcontact}" != "true"]
-* icon:github[link=https://github.com/dieterbaier, window=_blank,role='github',title=github]
+* icon:github[link={github_url}, window=_blank,role='github',title=github]
 endif::[]
 endif::[]
 endif::[]
