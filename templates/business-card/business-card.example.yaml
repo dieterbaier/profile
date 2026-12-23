@@ -1,0 +1,39 @@
+# Configuration of ./gradlew generateBusinessCard (issue #172).
+#
+# Copy this file to ~/.config/profile-dieterbaier/business-card.yaml, or point
+# BUSINESS_CARD_CONFIG or -PbusinessCardConfig=<file> at your copy. Never commit
+# the copy: it names your account and decides which private values leave the
+# address book. Every value below is a placeholder.
+
+carddav:
+  # HTTPS only. Either the contact card itself, as shown by the "Download" or
+  # "Copy link" action of the address book ...
+  resource: https://carddav.example.org/remote.php/dav/addressbooks/users/USER/contacts/CARD.vcf
+  # ... or the address book and the UID of the card:
+  # addressbook: https://carddav.example.org/remote.php/dav/addressbooks/users/USER/contacts/
+  # uid: 00000000-0000-0000-0000-000000000000
+  username: USER
+  # A separate, revocable app password, never the account password. Read from
+  # the macOS keychain:
+  #   security add-generic-password -s profile-business-card -a USER -w
+  password:
+    keychain_service: profile-business-card
+    keychain_account: USER
+    # or from an environment variable instead:
+    # env: BUSINESS_CARD_PASSWORD
+
+# The allowlist: only these properties are taken over, in this order. A rule
+# with `type` takes the values carrying all of these types, `index` picks one of
+# them (1-based). FN and N are required. PHOTO, BDAY, ANNIVERSARY, NOTE, GEO,
+# KEY, CLOUD, RELATED and any ADR not typed work are refused even if listed.
+fields:
+  - property: FN
+  - property: N
+  - property: ORG
+  - property: TITLE
+  - property: EMAIL
+    type: work
+  - property: TEL
+    type: cell
+  - property: URL
+    index: 1
