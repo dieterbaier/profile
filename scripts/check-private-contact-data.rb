@@ -362,14 +362,21 @@ module PrivateContactData
         if FORBIDDEN_EXTENSIONS.include?(extension)
           @unreadable << "#{display[relative]}: a contact card must not be part of a public target"
         elsif TEXT_EXTENSIONS.include?(extension)
-          check(display[relative], scope_for(extension), path.binread)
+          content = read_bytes(path)
+          content ? check(display[relative], scope_for(extension), content) : @unreadable << "#{display[relative]}: file could not be read"
         elsif PDF_EXTENSIONS.include?(extension)
           pdfs << relative
         elsif RAW_EXTENSIONS.include?(extension)
-          check(display[relative], 'file content', path.binread.force_encoding('BINARY').encode('UTF-8', invalid: :replace, undef: :replace, replace: ' '))
+          content = read_bytes(path)
+          if content
+            check(display[relative], 'file content', content.force_encoding('BINARY').encode('UTF-8', invalid: :replace, undef: :replace, replace: ' '))
+          else
+            @unreadable << "#{display[relative]}: file could not be read"
+          end
           pngs << relative if QR_IMAGE_EXTENSIONS.include?(extension)
         else
-          @unreadable << "#{display[relative]}: file type #{extension.empty? ? '(none)' : extension} cannot be checked"
+          # The extension is part of the name and may hold a value too.
+          @unreadable << "#{display[relative]}: file type #{extension.empty? ? '(none)' : @redactor.call(extension)} cannot be checked"
         end
       end
 
@@ -389,6 +396,14 @@ module PrivateContactData
     end
 
     private
+
+    # The bytes of a file, or nil when it cannot be read. The exception is not
+    # passed on: its message names the path.
+    def read_bytes(path)
+      path.binread
+    rescue SystemCallError, IOError
+      nil
+    end
 
     def extension_of(relative)
       base = File.basename(relative)
@@ -555,7 +570,9 @@ if $PROGRAM_NAME == __FILE__
   environment = PrivateContactData.env_with_file(ENV, options[:env_file])
 
   required = environment['REQUIRE_PRIVACY_CHECK'].to_s.downcase == 'true'
-  label = options[:label] || options[:targets].join(', ')
+  # Until the values are known, a target path cannot be redacted, so it is
+  # not printed.
+  label = 'targets'
 
   begin
     values, missing = PrivateContactData.load_values(environment)
@@ -563,6 +580,8 @@ if $PROGRAM_NAME == __FILE__
     warn "Privacy check (#{label}): #{e.message}"
     exit 1
   end
+  redactor = PrivateContactData::Redactor.new(values)
+  label = redactor.call(options[:label] || options[:targets].join(', '))
 
   unless missing.empty?
     message = "the privacy configuration has no #{missing.join(', ')} value " \
@@ -578,8 +597,16 @@ if $PROGRAM_NAME == __FILE__
   if options[:git]
     root = PrivateContactData::Git.run('rev-parse', '--show-toplevel').strip
     allowed = PrivateContactData::Git.allowed_emails(root)
-    commits = PrivateContactData::Git.commits_to_push($stdin.read.lines, options[:remote])
-    problems = commits.flat_map { |sha| PrivateContactData::Git.check_commit(sha, values, allowed) }
+    begin
+      commits = PrivateContactData::Git.commits_to_push($stdin.read.lines, options[:remote])
+      problems = commits.flat_map { |sha| PrivateContactData::Git.check_commit(sha, values, allowed) }
+    rescue PrivateContactData::ConfigError => e
+      warn "Privacy check (pre-push) fails closed: #{e.message}"
+      exit 1
+    rescue StandardError => e
+      warn "Privacy check (pre-push) fails closed: #{e.class} while reading the commits"
+      exit 1
+    end
     if problems.empty?
       puts "Privacy check (pre-push): #{commits.size} commit(s) checked, nothing found"
       exit 0
@@ -597,13 +624,17 @@ if $PROGRAM_NAME == __FILE__
   begin
     options[:targets].each do |target|
       unless File.directory?(target)
-        warn "Privacy check (#{label}): target #{PrivateContactData::Redactor.new(values).call(target)} does not exist, so it cannot be checked"
+        warn "Privacy check (#{label}): target #{redactor.call(target)} does not exist, so it cannot be checked"
         exit 1
       end
       scanner.scan(target, Pathname.new(target).basename.to_s.then { |base| "build/#{base}" })
     end
   rescue PrivateContactData::ConfigError => e
     warn "Privacy check (#{label}): #{e.message}"
+    exit 1
+  rescue StandardError => e
+    # A message of an unexpected error can name a path; only its class is shown.
+    warn "Privacy check (#{label}) fails closed: #{e.class} while reading the targets"
     exit 1
   end
 
