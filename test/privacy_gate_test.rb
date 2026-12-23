@@ -8,6 +8,7 @@
 # run them through ./gradlew testPrivacyGate.
 
 require 'minitest/autorun'
+require 'fileutils'
 require 'open3'
 require 'pathname'
 require 'tmpdir'
@@ -213,6 +214,35 @@ class PrivacyGateTest < Minitest::Test
     end
   end
 
+  def test_a_file_name_that_holds_a_private_value_is_reported_without_the_name
+    # Given: a target and a commit with a file whose name holds a private value
+    named = "anruf-0170-5550123.html"
+    with_target(named => '<p>public</p>', "#{EMAIL}/index.html" => '<p>public</p>', 'card.vcf' => '') do |root|
+      FileUtils.mv(root + 'card.vcf', root + "#{STREET}.vcf")
+
+      # When: the target and the push are checked from the command line
+      out, err, status = Open3.capture3(clean_env('PRIVACY_CHECK_VALUES' => CONFIG),
+                                        'ruby', SCRIPT, '--target-dir', root.to_s, '--label', 'build/site')
+
+      # Then: the file is reported under a placeholder, and no output contains the value
+      refute status.success?
+      output = out + err
+      assert_match %r{build/site/\[redacted name \d\]: file name contains a private phone}, output
+      assert_match %r{build/site/\[redacted name \d\]/index\.html: file name contains a private email}, output
+      assert_match %r{build/site/\[redacted name \d\]: a contact card must not be part of a public target}, output
+      (RAW_VALUES + ['5550123', 'erika.private', 'Beispielstra']).each { |value| refute_includes output.downcase, value.downcase }
+    end
+
+    with_repository do |dir|
+      sha = commit(dir, named, "public\n", 'Add page')
+      out, err, status = pre_push(dir, sha)
+      refute status.success?
+      output = out + err
+      assert_includes output, "[redacted name 1]: file name contains a private phone"
+      %w[5550123 0170].each { |value| refute_includes output, value }
+    end
+  end
+
   def test_an_artifact_the_check_cannot_read_stops_the_publication
     # Given: a target with a file of an unknown type, an unreadable PDF and a contact card
     files = { 'data.bin' => "\x00\x01", 'broken.pdf' => 'not a pdf', 'card.vcf' => "BEGIN:VCARD\nEND:VCARD\n" }
@@ -287,7 +317,8 @@ class PrivacyGateTest < Minitest::Test
     checks = {
       'buildSite' => 'verifySitePrivacy',
       'buildArchitecture' => 'verifyArchitecturePrivacy',
-      'buildReadme' => 'verifyReadmePrivacy'
+      'buildReadme' => 'verifyReadmePrivacy',
+      'buildSitePreview' => 'verifySitePreviewPrivacy'
     }
 
     # Then: each target is finalized by its privacy check, and the job requires the check and holds the values
@@ -361,9 +392,9 @@ class PrivacyGateTest < Minitest::Test
     git(dir, 'rev-parse', 'HEAD').strip
   end
 
-  def pre_push(dir, sha)
+  def pre_push(dir, sha, remote: 'origin')
     Open3.capture3(clean_env('PRIVACY_CHECK_VALUES' => CONFIG, 'GIT_CONFIG_GLOBAL' => File::NULL),
-                   'ruby', SCRIPT, '--git-pre-push',
+                   'ruby', SCRIPT, '--git-pre-push', '--remote', remote,
                    stdin_data: "refs/heads/main #{sha} refs/heads/main #{'0' * 40}\n", chdir: dir)
   end
 
@@ -399,6 +430,52 @@ class PrivacyGateTest < Minitest::Test
       # Then: the push is accepted
       assert status.success?, out + err
       assert_includes out, '2 commit(s) checked'
+    end
+  end
+
+  def test_content_that_first_appears_in_a_merge_commit_is_checked
+    # Given: a merge commit that adds a private value which neither parent holds
+    with_repository do |dir|
+      commit(dir, 'a.adoc', "base\n", 'Base')
+      git(dir, 'checkout', '-q', '-b', 'side')
+      commit(dir, 'side.adoc', "side\n", 'Side')
+      git(dir, 'checkout', '-q', 'main')
+      commit(dir, 'main.adoc', "main\n", 'Main')
+      git(dir, 'merge', '-q', '--no-ff', '--no-commit', 'side')
+      File.write(File.join(dir, 'resolved.adoc'), "Telefon 0170 5550123\n")
+      git(dir, 'add', 'resolved.adoc')
+      git(dir, 'commit', '-q', '-m', 'Merge side')
+      merge = git(dir, 'rev-parse', 'HEAD').strip
+
+      # When: the pre-push check runs for it
+      out, err, status = pre_push(dir, merge)
+
+      # Then: the push is refused, naming the merge commit
+      refute status.success?
+      assert_includes out + err, "commit #{merge[0, 12]}: resolved.adoc: changed file contains a private phone"
+    end
+  end
+
+  def test_a_new_branch_is_checked_against_the_remote_it_is_pushed_to
+    # Given: a commit with a private value that another remote already holds, but not the target remote
+    with_repository do |dir|
+      public_base = commit(dir, 'a.adoc', "Telefon 0170 5550123\n", 'Old, already public at origin')
+      git(dir, 'update-ref', 'refs/remotes/origin/main', public_base)
+      leaking = commit(dir, 'b.adoc', "Mail: #{EMAIL}\n", 'Known to the mirror only')
+      git(dir, 'update-ref', 'refs/remotes/mirror/main', leaking)
+      head = commit(dir, 'c.adoc', "public\n", 'New')
+
+      # When: a new branch with it is pushed to the target remote
+      out, err, status = pre_push(dir, head, remote: 'origin')
+
+      # Then: the commit is checked and the push is refused, while history the target remote holds is not checked again
+      refute status.success?
+      output = out + err
+      assert_includes output, "commit #{leaking[0, 12]}: b.adoc: changed file contains a private email"
+      refute_includes output, public_base[0, 12]
+      out, err, status = pre_push(dir, head, remote: 'mirror')
+      assert status.success?, out + err
+      assert_includes out, '1 commit(s) checked'
     end
   end
 end
