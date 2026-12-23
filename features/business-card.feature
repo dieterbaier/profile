@@ -42,6 +42,11 @@ Feature: Local business card from the own CardDAV contact card
     When the card is read by its resource path and by its UID
     Then only GET and REPORT are sent, the UID search returns exactly one card, and plain HTTP is refused
 
+  Scenario: The app password is looked up by service and account
+    Given a password source naming a keychain service and an account
+    When the keychain lookup is built
+    Then it asks security for exactly that service and account and prints only the password
+
   Scenario: Errors name no credentials and no contact values
     Given a server that refuses the credentials, and a search that finds two cards
     When the card is read
