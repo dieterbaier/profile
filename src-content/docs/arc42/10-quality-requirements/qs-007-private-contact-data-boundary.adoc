@@ -2,10 +2,10 @@
 id: QS-007-private-contact-data-boundary
 type: QualityScenario
 title: "Private Contact Data Boundary"
-status: proposed
+status: accepted
 owner: "Dieter Baier"
 created: '2026-12-23'
-reviewed: false
+reviewed: true
 generated: false
 summary: "No published target and no pushed commit carries a known private contact value; a finding or an unreadable artifact stops the publication without printing the value."
 tags:
@@ -17,9 +17,9 @@ tags:
 relations:
 - type: refines
   target: QG-004-correctness
-  status: proposed
+  status: accepted
   rationale: "Publishing only what is released is part of public artifacts reflecting the intended content."
-  reviewed: false
+  reviewed: true
 metadata_version: '1.0'
 ---
 [[qs-007-private-contact-data-boundary]]
