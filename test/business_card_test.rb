@@ -197,6 +197,19 @@ class BusinessCardTest < Minitest::Test
     assert_equal 2, transport.requests.size
   end
 
+  def test_the_app_password_is_looked_up_by_service_and_account
+    # Given: a password source naming a keychain service and an account
+    source = { 'keychain_service' => 'profile-business-card', 'keychain_account' => 'erika-account' }
+
+    # When: the keychain lookup is built
+    with_account = BusinessCard.keychain_command(source)
+    without_account = BusinessCard.keychain_command(source.slice('keychain_service'))
+
+    # Then: it asks security for exactly that service and account and prints only the password
+    assert_equal %w[security find-generic-password -s profile-business-card -a erika-account -w], with_account
+    assert_equal %w[security find-generic-password -s profile-business-card -w], without_account
+  end
+
   def test_errors_name_no_credentials_and_no_contact_values
     # Given: a server that refuses the credentials, and a search that finds two cards
     refusing = RecordingTransport.new { |_method, _uri, _body| BusinessCard::CardDav::Response.new('401', 'denied') }

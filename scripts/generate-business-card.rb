@@ -274,14 +274,19 @@ module BusinessCard
     end
   end
 
+  # The lookup of the app password, printed by security to its standard output.
+  def self.keychain_command(source)
+    command = ['security', 'find-generic-password', '-s', source['keychain_service'].to_s]
+    command += ['-a', source['keychain_account'].to_s] if source['keychain_account']
+    command + ['-w']
+  end
+
   def self.password(config, env)
     source = config['password']
     raise Error, 'the configuration names no password source (carddav.password)' unless source.is_a?(Hash)
 
     if source['keychain_service']
-      command = ['security', 'find-generic-password', '-s', source['keychain_service'].to_s, '-w']
-      command.insert(3, '-a', source['keychain_account'].to_s) if source['keychain_account']
-      out, status = Open3.capture2(*command, err: File::NULL)
+      out, status = Open3.capture2(*keychain_command(source), err: File::NULL)
       raise Error, 'the keychain has no password for the configured service' unless status.success? && !out.strip.empty?
 
       out.strip
