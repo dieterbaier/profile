@@ -86,7 +86,16 @@ class ContactPageTest < Minitest::Test
 
       # When: it is searched for contact data
       # Then: it has no e-mail link, no phone link and no contact card, and its source uses no private contact attribute
-      ContactPage::UNRELEASED.each { |what, pattern| refute_match pattern, html, "#{language} page carries #{what}" }
+      assert_empty ContactPage.unreleased(html), "#{language} page"
+      assert_empty ContactPage.unreleased_channels(html, links), "#{language} page"
+      # And: a page with a synthetic e-mail address or phone number in its text, or with another channel in its list, is refused
+      assert_equal ['an e-mail address in its text'], ContactPage.unreleased(html + '<p>erika.muster@example.org</p>')
+      assert_equal ['an e-mail address in its text'], ContactPage.unreleased(html + '<p>erika [at] example.org</p>')
+      assert_equal ['a phone number in its text'], ContactPage.unreleased(html + '<p>Telefon: +49 (0) 170 / 555 0123</p>')
+      assert_equal ['a phone number in its text'], ContactPage.unreleased(html + '<p>0170-5550123</p>')
+      assert_empty ContactPage.unreleased(html + '<p>@erika@hessen.example, Stand 01.02.2026</p>')
+      extra = html.sub('</ul>', '<li><a href="https://wa.example/4917055501">Messenger</a></li></ul>')
+      assert_equal ['lists a channel that is not released'], ContactPage.unreleased_channels(extra, links)
     end
     sources = %w[contactpage.adoc ../site/contact.adoc ../site/en/contact.adoc].map { |file| File.read(File.join(INCLUDES, file)) }
     sources.each { |source| refute_match(/\{(?:contact|site)-[a-z-]+\}|cvprint/, source) }
@@ -176,6 +185,7 @@ class ContactPageTest < Minitest::Test
       page.write(page.read.sub(links.fetch('gitlab_url'), 'https://example.com/elsewhere') +
                  '<a href="mailto:someone@example.org">Mail</a>')
       (root + 'en/index.html').write('<nav></nav>')
+      (root + 'en/contact.html').write((root + 'en/contact.html').read.sub('href="./contact.html"', 'href="../contact.html"'))
       encode_qr('https://example.com/other', root + ContactPage::QR_IMAGE)
       problems = ContactPage.violations(root, links, qr_reader: reader, base_url: 'https://example.net')
 
@@ -183,6 +193,7 @@ class ContactPageTest < Minitest::Test
       assert_includes problems, 'contact.html does not link gitlab_url'
       assert_includes problems, 'contact.html carries an e-mail link'
       assert_includes problems, 'en/index.html has no navigation link to the contact page'
+      assert_includes problems, 'en/contact.html: the navigation link does not lead to en/contact.html'
       assert_includes problems, "#{ContactPage::QR_IMAGE} encodes something other than the stable contact address"
       assert_includes problems, "the stable contact address is not below the site's base URL https://example.net"
       build = File.read(File.join(ROOT, 'build.gradle'))
@@ -207,6 +218,13 @@ class ContactPageTest < Minitest::Test
       assert_equal ['deploy-site'], Array(check.fetch('needs'))
       assert_includes run, 'ruby scripts/verify-contact-page.rb --live --profile-links src-content/profile/includes/profileLinks.adoc'
       assert_includes check.fetch('steps').first.dig('with', 'sparse-checkout'), 'src-content/profile/includes'
+      url = links.fetch('contact_url')
+      page = '<nav data-active="contact"></nav>'
+      assert_nil ContactPage.live_violation(url, URI('https://dieterbaier.eu/contact.html'), 200, page)
+      ['https://elsewhere.example/contact.html', 'https://dieterbaier.eu/old/contact.html', 'http://dieterbaier.eu/contact.html'].each do |final|
+        refute_nil ContactPage.live_violation(url, URI(final), 200, page), final
+      end
+      refute_nil ContactPage.live_violation(url, URI('https://dieterbaier.eu/contact.html'), 404, page)
     end
   end
 end

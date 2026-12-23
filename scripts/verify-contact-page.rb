@@ -16,6 +16,7 @@
 #       the page, so a server that ignores the redirect fails the deploy job
 #       rather than a reader
 
+require 'cgi'
 require 'net/http'
 require 'optparse'
 require 'pathname'
@@ -35,6 +36,14 @@ module ContactPage
     'a phone link' => /href\s*=\s*["']tel:/i,
     'a contact card' => /\.vcf\b|BEGIN:VCARD/i
   }.freeze
+  # The same in the text a reader sees. A Mastodon handle (@name@host) is no
+  # e-mail address; a phone number starts with + or 0, and a date with dots
+  # is no phone number. Known private values are the privacy gate's (#174).
+  UNRELEASED_TEXT = {
+    'an e-mail address in its text' => /(?<![@\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b[\w.+-]+\s*[\[(]\s*at\s*[\])]\s*[\w-]+/i,
+    'a phone number in its text' => %r{(?:\+\d{1,3}|(?<!\d)0)(?:[\s/()-]*\d){7,}}
+  }.freeze
+  CHANNEL_SECTION = %r{<section class="contact-page".*?</section>}m
 
   module_function
 
@@ -46,6 +55,51 @@ module ContactPage
 
   def href?(html, url)
     html.include?(%(href="#{url}"))
+  end
+
+  def visible_text(html)
+    CGI.unescapeHTML(html.gsub(%r{<(script|style)\b.*?</\1>}m, ' ').gsub(/<[^>]+>/, ' '))
+  end
+
+  # Contact data in the markup or the text of a page that is not released.
+  def unreleased(html)
+    text = visible_text(html)
+    UNRELEASED.select { |_what, pattern| html.match?(pattern) }.keys +
+      UNRELEASED_TEXT.select { |_what, pattern| text.match?(pattern) }.keys
+  end
+
+  # A link in the channel list that is not one of the released channels.
+  def unreleased_channels(html, links)
+    section = html[CHANNEL_SECTION]
+    return ['has no channel list'] unless section
+
+    released = CHANNELS.map { |channel| links[channel] }.compact
+    section.scan(/href="([^"]*)"/).flatten.reject { |href| released.include?(href) }
+           .map { |_href| 'lists a channel that is not released' }.uniq
+  end
+
+  # The navigation link of a page, resolved against the page, must be the
+  # contact page of the same language.
+  def navigation_violation(root, page, language)
+    html = (root + page).read(encoding: 'UTF-8')
+    href = html[/data-nav="contact" href="([^"]*)"/, 1]
+    return "#{page} has no navigation link to the contact page" unless href
+
+    target = (Pathname.new(page).dirname + href.sub(/[?#].*\z/, '')).cleanpath.to_s
+    expected = PAGES.fetch(language)
+    return nil if target == expected && (root + expected).file?
+
+    "#{page}: the navigation link does not lead to #{expected}"
+  end
+
+  # The page the stable address ended at after its redirects: the contact
+  # page itself, on the origin of the stable address.
+  def live_violation(url, final, status, body)
+    expected = URI(url)
+    return nil if status == 200 && final.scheme == expected.scheme && final.host == expected.host &&
+                  final.port == expected.port && final.path == '/contact.html' && body.include?('data-active="contact"')
+
+    "#{url} does not lead to the contact page (ended at #{final} with status #{status})"
   end
 
   # Returns a list of problems; empty when the target holds.
@@ -74,16 +128,18 @@ module ContactPage
       end
       problems << "#{page} does not link its own stable address" unless href?(html, contact_url)
       problems << "#{page} does not name the Threema contact" unless html =~ /href="#{Regexp.escape(links['threema_url'].to_s)}"[^>]*>\s*<span[^>]*>Threema</
-      UNRELEASED.each { |what, pattern| problems << "#{page} carries #{what}" if html.match?(pattern) }
+      unreleased(html).each { |what| problems << "#{page} carries #{what}" }
+      unreleased_channels(html, links).each { |what| problems << "#{page} #{what}" }
       problems << "#{page} does not show the QR code" unless html.include?(QR_IMAGE)
       problems << "#{page} is not marked as the active navigation entry" unless html.include?('data-active="contact"')
 
-      home = root + HOME_PAGES.fetch(language)
-      if home.file?
-        problems << "#{HOME_PAGES.fetch(language)} has no navigation link to the contact page" unless
-          home.read(encoding: 'UTF-8') =~ /data-nav="contact" href="[^"]*contact\.html"/
-      else
-        problems << "#{HOME_PAGES.fetch(language)} is missing"
+      [page, HOME_PAGES.fetch(language)].each do |navigating|
+        if (root + navigating).file?
+          problem = navigation_violation(root, navigating, language)
+          problems << problem if problem
+        else
+          problems << "#{navigating} is missing"
+        end
       end
     end
 
@@ -145,11 +201,12 @@ if $PROGRAM_NAME == __FILE__
   if options[:live]
     url = ContactPage.profile_links(options[:links])['contact_url'] or abort('profileLinks.adoc sets no :contact_url:')
     final, status, body = ContactPage.resolve(url)
-    if status == 200 && final.path.end_with?('/contact.html') && body.include?('data-active="contact"')
+    problem = ContactPage.live_violation(url, final, status, body)
+    if problem.nil?
       puts "#{url} leads to #{final}"
       exit 0
     end
-    warn "#{url} does not lead to the contact page (ended at #{final} with status #{status})"
+    warn problem
     exit 1
   end
 
