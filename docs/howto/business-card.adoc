@@ -1,0 +1,53 @@
+= Generate the business card
+
+How to make the local digital business card from your own CardDAV contact
+card (https://github.com/dieterbaier/profile/issues/172[#172]): a vCard and a
+QR code that holds the vCard itself, usable without a network.
+
+== Once: configuration and app password
+
+. Create a separate app password for CardDAV in Murena (Settings → Security →
+  Devices & sessions). It can be revoked without touching the account password.
+. Store it in the macOS keychain:
++
+[source,sh]
+----
+security add-generic-password -s profile-business-card -a <user> -w
+----
+. Copy `templates/business-card/business-card.example.yaml` to
+  `~/.config/profile-dieterbaier/business-card.yaml` and fill in the address of
+  your contact card (or the address book and the card's UID), the user name,
+  and the allowlist of properties. Never commit the copy.
+
+The allowlist decides what leaves the address book. Photo, birthday, notes,
+geo position, keys, the Federated Cloud ID and any address not typed `work` are
+refused even if listed.
+
+== Generate
+
+On the host, not in the container, because the keychain is there:
+
+[source,sh]
+----
+./gradlew generateBusinessCard
+----
+
+It reads the card (GET or a CardDAV REPORT, never a write) and writes
+`build/business-card/business-card.vcf` and `business-card-qr.png`. The QR code
+is decoded again and compared with the vCard before anything is kept. A card
+too large for a QR code fails with a message: select fewer properties.
+
+Another configuration file: `-PbusinessCardConfig=<file>` or
+`BUSINESS_CARD_CONFIG`.
+
+== Check on the device
+
+Scan the QR code with the phone the card is meant for and import it. That
+check is manual; the tests cover the selection and the QR content with
+synthetic contacts only.
+
+== Keep it local
+
+`build/business-card/` is part of no site target and no CI artifact, and the
+privacy gate refuses any `.vcf` in a public target (ADR-013). Pass the card on
+deliberately; do not publish it.
