@@ -20,7 +20,8 @@ Feature: Public contact page with a stable address and a QR code
   Scenario: The contact page carries no unreleased contact data
     Given the contact page as it renders in German and in English
     When it is searched for contact data
-    Then it has no e-mail link, no phone link and no contact card, and its source uses no private contact attribute
+    Then it has no e-mail link, no phone link and no contact card, no e-mail address or phone number in its text, and its source uses no private contact attribute
+    And a page with a synthetic e-mail address or phone number in its text, or with another channel in its list, is refused
 
   Scenario: Public contact links are maintained in one place
     Given the profile sources outside generated output
@@ -39,10 +40,10 @@ Feature: Public contact page with a stable address and a QR code
 
   Scenario: The built site is checked for the contact page
     Given a rendered site with a contact page in each language
-    When a channel, the navigation link or the QR code is wrong, or an e-mail link is added
+    When a channel, the navigation link of a language or the QR code is wrong, or an e-mail link is added
     Then the check names each problem, and the site build runs the check
 
   Scenario: The stable address redirects to the page
     Given the server configuration and the deployment workflow
     When the redirect and the deploy job are read
-    Then /contact redirects to the page in each language, and a job after the site deploy requests the address
+    Then /contact redirects to the page in each language, a job after the site deploy requests the address, and only the contact page on the origin of the address passes
