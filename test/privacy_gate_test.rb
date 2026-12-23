@@ -215,16 +215,16 @@ class PrivacyGateTest < Minitest::Test
   end
 
   def test_a_file_name_that_holds_a_private_value_is_reported_without_the_name
-    # Given: a target and a commit with a file whose name holds a private value
+    # Given: a target and a commit with a file whose name or extension holds a private value, in a target directory whose name holds one
     named = "anruf-0170-5550123.html"
     with_target(named => '<p>public</p>', "#{EMAIL}/index.html" => '<p>public</p>', 'card.vcf' => '') do |root|
       FileUtils.mv(root + 'card.vcf', root + "#{STREET}.vcf")
 
-      # When: the target and the push are checked from the command line
+      # When: the target and the push are checked from the command line, with and without a label, and a file cannot be read
       out, err, status = Open3.capture3(clean_env('PRIVACY_CHECK_VALUES' => CONFIG),
                                         'ruby', SCRIPT, '--target-dir', root.to_s, '--label', 'build/site')
 
-      # Then: the file is reported under a placeholder, and no output contains the value
+      # Then: the file is reported under a placeholder, and no output contains the value or the error message of the failed read
       refute status.success?
       output = out + err
       assert_match %r{build/site/\[redacted name \d\]: file name contains a private phone}, output
@@ -240,6 +240,36 @@ class PrivacyGateTest < Minitest::Test
       output = out + err
       assert_includes output, "[redacted name 1]: file name contains a private phone"
       %w[5550123 0170].each { |value| refute_includes output, value }
+    end
+
+    # An unknown extension that holds the value, and a target directory named after one, without --label.
+    Dir.mktmpdir('privacy-gate-test') do |dir|
+      root = Pathname.new(dir) + EMAIL
+      root.mkpath
+      (root + 'note.01705550123').write('public')
+      out, err, status = Open3.capture3(clean_env('PRIVACY_CHECK_VALUES' => CONFIG), 'ruby', SCRIPT, '--target-dir', root.to_s)
+      refute status.success?
+      output = out + err
+      assert_match(/file type \[redacted name \d\] cannot be checked/, output)
+      (RAW_VALUES + %w[5550123 erika.private]).each { |value| refute_includes output.downcase, value.downcase }
+    end
+
+    # A file that cannot be read is reported, without the message of the failed read, which names the path.
+    refusing_path = Struct.new(:path) do
+      def binread
+        raise Errno::EACCES, path.to_s
+      end
+    end
+    unreadable = Class.new(PrivateContactData::TargetScanner) do
+      define_method(:read_bytes) { |path| super(refusing_path.new(path)) }
+    end
+    with_target("#{STREET}.html" => '<p>public</p>') do |root|
+      scanner = unreadable.new(values, nil)
+      scanner.scan(root.to_s, 'build/site')
+      report = (scanner.findings.map(&:to_s) + scanner.unreadable).join("\n")
+      assert_match %r{build/site/\[redacted name \d\]: file could not be read}, report
+      refute_includes report, 'Beispielstra'
+      refute_includes report, 'Permission denied'
     end
   end
 

@@ -50,7 +50,9 @@ released stays visible, and only what is not released is looked for.
   `Strasse` or `Str.`. It does not block e-mail addresses or dates in general.
 * **The values come from outside.** In CI they are the secret
   `PRIVACY_CHECK_VALUES` of the production environment, available only to the
-  job that builds for deployment, which never runs for a pull request. Locally
+  job that builds for deployment, which never runs for a pull request. The
+  environment admits only the branch `main`, so a workflow started from another
+  branch cannot read them either. Locally
   they are the personal CV attributes in `.env`. The repository holds neither,
   and the tests use synthetic values only.
 * **It fails closed.** A finding, a file it cannot read, and a missing or

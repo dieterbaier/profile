@@ -37,9 +37,9 @@ Feature: Privacy gate for private contact data
     Then it fails, and its output names the files, scopes and categories and contains none of the values
 
   Scenario: A file name that holds a private value is reported without the name
-    Given a target and a commit with a file whose name holds a private value
-    When the target and the push are checked from the command line
-    Then the file is reported under a placeholder, and no output contains the value
+    Given a target and a commit with a file whose name or extension holds a private value, in a target directory whose name holds one
+    When the target and the push are checked from the command line, with and without a label, and a file cannot be read
+    Then the file is reported under a placeholder, and no output contains the value or the error message of the failed read
 
   Scenario: An artifact the check cannot read stops the publication
     Given a target with a file of an unknown type, an unreadable PDF and a contact card
