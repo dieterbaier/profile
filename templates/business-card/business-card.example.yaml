@@ -22,19 +22,39 @@ carddav:
     # or from an environment variable instead:
     # env: BUSINESS_CARD_PASSWORD
 
-# The allowlist: only these properties are taken over, in this order. A rule
-# with `type` takes the values carrying all of these types, `index` picks one of
-# them (1-based). FN and N are required. PHOTO, BDAY, BIRTHPLACE, ANNIVERSARY,
-# NOTE, GEO, KEY, CLOUD, RELATED, any ADR not typed work and any EMAIL or TEL
-# typed home are refused even if listed.
-fields:
-  - property: FN
-  - property: N
-  - property: ORG
-  - property: TITLE
-  - property: EMAIL
-    type: work
-  - property: TEL
-    type: cell
-  - property: URL
-    index: 1
+# One card per entry, written as build/business-card/business-card-<name>.vcf
+# and business-card-<name>-qr.png. A single card may instead list `fields` at
+# the top level; it is written as business-card.vcf.
+#
+# The allowlist of a card: only these properties are taken over, in this
+# order. A rule with `type` takes the values carrying all of these types,
+# `index` picks one of them (counting from 1). FN and N are required. PHOTO,
+# BDAY, BIRTHPLACE, ANNIVERSARY, NOTE, GEO, KEY, CLOUD, RELATED and any ADR not
+# typed work are refused even if listed. An EMAIL or TEL typed home is taken
+# over only by a card with `audience: private` whose rule names `type: home`;
+# a rule without type never picks it.
+cards:
+  business:
+    audience: business
+    fields:
+      - property: FN
+      - property: N
+      - property: ORG
+      - property: TITLE
+      - property: EMAIL
+        type: work
+      - property: TEL
+        type: cell
+      - property: URL
+        index: 1
+  private:
+    audience: private
+    fields:
+      - property: FN
+      - property: N
+      - property: TEL
+        type: cell
+      - property: EMAIL
+        type: home
+      - property: URL
+        index: 2

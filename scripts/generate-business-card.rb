@@ -13,9 +13,13 @@
 #
 # Some properties are never taken over, whatever the allowlist says: photo,
 # birthday, birthplace, anniversary, notes, geo position, keys, the Federated
-# Cloud ID, any address not typed as work, and any e-mail address or phone
-# number typed as home. An allowlist that names one of them is a configuration
-# error; a home value matched by a rule without type is left out.
+# Cloud ID, and any address not typed as work. An e-mail address or phone
+# number typed as home is taken over only by a card marked `audience: private`
+# whose rule names the type home. An allowlist that breaks this is a
+# configuration error; a rule without type never picks a home value.
+#
+# One configuration may hold several cards (`cards:`), each written as
+# business-card-<name>.vcf and business-card-<name>-qr.png.
 #
 #   ruby scripts/generate-business-card.rb --config FILE --output-dir DIR
 #
@@ -40,18 +44,20 @@ require 'yaml'
 module BusinessCard
   class Error < StandardError; end
 
-  OUTPUT_VCARD = 'business-card.vcf'
-  OUTPUT_QR = 'business-card-qr.png'
-
   # Never taken over (#172). An address is only allowed with TYPE=work.
   DENIED = %w[PHOTO LOGO SOUND BDAY BIRTHPLACE ANNIVERSARY NOTE GEO KEY CLOUD X-NEXTCLOUD-CLOUD-ID
               X-ABDATE X-ANNIVERSARY RELATED].freeze
-  # The private e-mail address and phone number (ADR-013): never with TYPE=home.
-  HOME_DENIED = %w[EMAIL TEL].freeze
+  # The private e-mail address and phone number (ADR-013): with TYPE=home only on
+  # a private card, and only through a rule that names the type.
+  HOME_TYPED = %w[EMAIL TEL].freeze
+  CARD_NAME = /\A[a-z0-9][a-z0-9-]*\z/
 
-  def self.private?(property)
-    DENIED.include?(property.name) || (property.name == 'ADR' && !property.types.include?('work')) ||
-      (HOME_DENIED.include?(property.name) && property.types.include?('home'))
+  def self.home?(property)
+    HOME_TYPED.include?(property.name) && property.types.include?('home')
+  end
+
+  def self.never?(property)
+    DENIED.include?(property.name) || (property.name == 'ADR' && !property.types.include?('work'))
   end
 
   # --- vCard -----------------------------------------------------------------
@@ -142,7 +148,13 @@ module BusinessCard
 
   Rule = Struct.new(:property, :types, :index)
 
+  # The rules of one card. Only a card with `audience: private` may name a home
+  # e-mail address or phone number.
   def self.rules_from(config)
+    private_card = config['audience'].to_s == 'private'
+    unless config['audience'].nil? || %w[private business].include?(config['audience'].to_s)
+      raise Error, "audience must be private or business, not #{config['audience'].inspect}"
+    end
     fields = config['fields']
     raise Error, 'the configuration lists no fields' unless fields.is_a?(Array) && !fields.empty?
 
@@ -159,8 +171,8 @@ module BusinessCard
       end
 
       types = Array(field['type']).map { |type| type.to_s.downcase }
-      if HOME_DENIED.include?(property) && types.include?('home')
-        raise Error, "field #{position + 1} names #{property} with type home; a private #{property} is never taken over"
+      if HOME_TYPED.include?(property) && types.include?('home') && !private_card
+        raise Error, "field #{position + 1} names #{property} with type home; only a card with audience: private carries it"
       end
       index = field['index']
       unless index.nil? || (index.is_a?(Integer) && index >= 1)
@@ -171,23 +183,40 @@ module BusinessCard
     end
   end
 
+  # The cards of a configuration, by name: `cards:` with one entry per card, or a
+  # single card from top-level `fields`, written as business-card.vcf.
+  def self.cards_from(config)
+    cards = config['cards']
+    raise Error, 'the configuration has both cards and top-level fields; keep one' if cards && config['fields']
+    return { nil => rules_from(config) } unless cards
+    raise Error, 'cards must map a card name to its fields' unless cards.is_a?(Hash) && !cards.empty?
+
+    cards.to_h do |name, card|
+      raise Error, "card name #{name.inspect} must be lower case letters, digits and hyphens" unless name.to_s.match?(CARD_NAME)
+      raise Error, "card #{name} lists no fields" unless card.is_a?(Hash)
+
+      begin
+        [name.to_s, rules_from(card)]
+      rescue Error => e
+        raise Error, "card #{name}: #{e.message}"
+      end
+    end
+  end
+
   # The properties the allowlist selects, in its order. A rule with types takes
   # every value carrying all of them, a rule with an index only that one of
   # the matching values (1-based).
   def self.select(properties, rules)
     selected = rules.flat_map do |rule|
       matches = properties.select do |property|
-        property.name == rule.property && (rule.types - property.types).empty? && !private?(property)
+        property.name == rule.property && (rule.types - property.types).empty? && !never?(property) &&
+          (!home?(property) || rule.types.include?('home'))
       end
       matches = [matches[rule.index - 1]].compact if rule.index
       matches
     end.uniq
 
-    selected.each do |property|
-      if private?(property)
-        raise Error, "#{property.name} must not be taken over"
-      end
-    end
+    selected.each { |property| raise Error, "#{property.name} must not be taken over" if never?(property) }
     %w[FN N].each do |required|
       raise Error, "the selection has no #{required}, which every vCard needs" unless selected.any? { |property| property.name == required }
     end
@@ -328,11 +357,15 @@ module BusinessCard
   # Writes the vCard and its QR code, then decodes the code and compares it with
   # the card, so an unusable or truncated code is an error here and not a
   # surprise on the other phone.
-  def self.write(card, output_dir, qr_command:)
+  def self.output_paths(output_dir, name = nil)
+    base = name ? "business-card-#{name}" : 'business-card'
+    [File.join(output_dir, "#{base}.vcf"), File.join(output_dir, "#{base}-qr.png")]
+  end
+
+  def self.write(card, output_dir, qr_command:, name: nil)
     FileUtils.mkdir_p(output_dir)
-    [OUTPUT_VCARD, OUTPUT_QR].each { |file| FileUtils.rm_f(File.join(output_dir, file)) }
-    vcard_path = File.join(output_dir, OUTPUT_VCARD)
-    qr_path = File.join(output_dir, OUTPUT_QR)
+    vcard_path, qr_path = output_paths(output_dir, name)
+    [vcard_path, qr_path].each { |file| FileUtils.rm_f(file) }
 
     _out, err, status = Open3.capture3(*qr_command, 'encode-qr', qr_path, stdin_data: card)
     unless status.success?
@@ -351,6 +384,25 @@ module BusinessCard
 
     File.write(vcard_path, card)
     [vcard_path, qr_path]
+  end
+
+  # Every card of the configuration from one contact card. All cards are reduced
+  # before anything is written, earlier outputs are removed first, and a failing
+  # card leaves no output behind, so the directory never mixes old and new cards.
+  def self.generate(source_text, config, output_dir, qr_command:)
+    cards = cards_from(config).to_h do |name, rules|
+      [name, compact_card(source_text, rules)]
+    rescue Error => e
+      raise Error, name ? "card #{name}: #{e.message}" : e.message
+    end
+    outputs = -> { Dir.glob(File.join(output_dir, 'business-card*.{vcf,png}')) }
+    FileUtils.rm_f(outputs.call)
+    cards.to_h do |name, card|
+      [name, { card: card, paths: write(card, output_dir, qr_command: qr_command, name: name) }]
+    rescue Error => e
+      FileUtils.rm_f(outputs.call)
+      raise Error, name ? "card #{name}: #{e.message}" : e.message
+    end
   end
 end
 
@@ -374,15 +426,18 @@ if $PROGRAM_NAME == __FILE__
     rescue Psych::Exception
       raise BusinessCard::Error, 'the configuration is no valid YAML'
     end
-    rules = BusinessCard.rules_from(config)
+    BusinessCard.cards_from(config)
     carddav = config['carddav'] or raise BusinessCard::Error, 'the configuration has no carddav section'
     source = BusinessCard::CardDav.new(carddav, password: BusinessCard.password(carddav, ENV)).fetch
-    card = BusinessCard.compact_card(source, rules)
-    written = BusinessCard.write(card, options[:output_dir], qr_command: BusinessCard.qr_command(classpath, ENV['PRIVACY_CHECK_JAVA'] || 'java'))
-    names = BusinessCard::VCard.parse(card).map(&:name).reject { |name| name == 'VERSION' }
-    puts "Business card with #{names.join(', ')} (#{card.bytesize} bytes):"
-    written.each { |path| puts "  #{path}" }
-    puts '  Local only: pass it on deliberately, never publish it.'
+    generated = BusinessCard.generate(source, config, options[:output_dir],
+                                      qr_command: BusinessCard.qr_command(classpath, ENV['PRIVACY_CHECK_JAVA'] || 'java'))
+    generated.each do |name, result|
+      card = result[:card]
+      names = BusinessCard::VCard.parse(card).map(&:name).reject { |property| property == 'VERSION' }
+      puts "#{name ? "Business card #{name}" : 'Business card'} with #{names.join(', ')} (#{card.bytesize} bytes):"
+      result[:paths].each { |path| puts "  #{path}" }
+    end
+    puts 'Local only: pass them on deliberately, never publish them.'
   rescue BusinessCard::Error => e
     warn "Business card not generated: #{e.message}"
     exit 1
