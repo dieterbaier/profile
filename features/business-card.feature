@@ -1,0 +1,53 @@
+# Living documentation for the local business card generated from CardDAV.
+#
+# Bridged to: test/business_card_test.rb (classic Minitest, no native BDD runner
+# in this repository). Each scenario maps to a test method named after the
+# sanitized scenario title, with Given/When/Then comment anchors inside it.
+#
+# Every contact here is synthetic. Whether the card imports on the target
+# device is checked by hand with a locally generated card. Issue #172.
+
+Feature: Local business card from the own CardDAV contact card
+  As the owner of the profile
+  I want a compact vCard and a QR code holding it, made from my own contact card
+  So that I can pass my contact on deliberately, offline, without maintaining it twice
+
+  Scenario: Only the allowlisted properties are taken over
+    Given a contact card with name, organisation, several e-mail addresses and phone numbers, an address, a photo, a birthday and a note
+    When it is reduced with an allowlist of name, organisation, the work e-mail and the mobile number
+    Then the card holds exactly those, in the order of the allowlist
+
+  Scenario: Private properties are never taken over
+    Given an allowlist that names a birthday, a photo, a note or a private address
+    When the configuration is read
+    Then it is refused, naming the property
+
+  Scenario: A card without a name is refused
+    Given an allowlist without FN or N
+    When the card is reduced
+    Then it fails, naming the missing property
+
+  Scenario: The QR code decodes to the generated vCard
+    Given a compact card
+    When the vCard and the QR code are written
+    Then both are in the output directory and the QR code decodes to exactly the vCard
+
+  Scenario: A card too large for a QR code is refused
+    Given a card larger than a QR code can hold
+    When the QR code is written
+    Then it fails with a message saying to select fewer fields, and no output is left behind
+
+  Scenario: The card is read from CardDAV by resource or by UID, read-only
+    Given a CardDAV server reached through a recording transport
+    When the card is read by its resource path and by its UID
+    Then only GET and REPORT are sent, the UID search returns exactly one card, and plain HTTP is refused
+
+  Scenario: Errors name no credentials and no contact values
+    Given a server that refuses the credentials, and a search that finds two cards
+    When the card is read
+    Then the message says what failed without the user name, the password or a contact value
+
+  Scenario: The business card stays local
+    Given the build, the workflows and the configuration template
+    When they are read
+    Then no other task depends on generateBusinessCard, no workflow runs it, its output is no uploaded path, and the template holds placeholders only

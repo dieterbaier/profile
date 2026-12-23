@@ -2174,6 +2174,48 @@ tasks.register('testContactPage') {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Business card — issue #172
+// ---------------------------------------------------------------------------
+// A vCard and a QR code holding it, read from the owner's own CardDAV card. Run
+// only on request and on the host, where the keychain is: no other task depends
+// on it, CI never runs it, and build/business-card/ is part of no target and no
+// uploaded artifact. Its configuration lives outside the repository.
+tasks.register('generateBusinessCard') {
+    description = 'Generates build/business-card/ (vCard and QR code) from the own CardDAV contact card. Local only.'
+    group = 'documentation'
+    outputs.upToDateWhen { false }
+
+    doLast {
+        def configFile = project.findProperty('businessCardConfig') ?: env('BUSINESS_CARD_CONFIG') ?:
+                "${System.getProperty('user.home')}/.config/profile-dieterbaier/business-card.yaml"
+        execOperations.exec {
+            commandLine 'ruby', 'scripts/generate-business-card.rb',
+                    '--config', configFile,
+                    '--output-dir', layout.buildDirectory.dir('business-card').get().asFile.absolutePath
+            environment BINARY_ARTIFACT_CLASSPATH: configurations.binaryArtifactTools.asPath,
+                    PRIVACY_CHECK_JAVA: javaExecutable
+        }
+    }
+}
+
+tasks.register('testBusinessCard') {
+    description = 'Runs the business card behaviour tests, with synthetic contacts only.'
+    group = 'verification'
+    inputs.files('scripts/generate-business-card.rb', 'scripts/BinaryArtifacts.java', 'test/business_card_test.rb',
+                 'features/business-card.feature', 'templates/business-card/business-card.example.yaml', 'build.gradle')
+    inputs.files(fileTree('.github/workflows'))
+    inputs.files(configurations.binaryArtifactTools)
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', '-Itest', 'test/business_card_test.rb'
+            environment BINARY_ARTIFACT_CLASSPATH: configurations.binaryArtifactTools.asPath,
+                    PRIVACY_CHECK_JAVA: javaExecutable
+        }
+    }
+}
+
 tasks.register('buildAll') {
     dependsOn tasks.named('buildSite')
     dependsOn tasks.named('buildCVPersonal')

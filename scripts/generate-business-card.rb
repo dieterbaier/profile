@@ -1,0 +1,366 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Generates a compact digital business card from the owner's own CardDAV
+# contact card (issue #172): a vCard and a QR code that contains that vCard
+# itself, so the card can be passed on and imported without a network.
+#
+# The contact card stays where it is maintained (Murena Contacts, a Nextcloud
+# CardDAV server). Nothing is written back, and there is no second copy to
+# maintain: the card is read, reduced to an explicit allowlist of properties,
+# and written to build/business-card/, a local output that no site target, CI
+# artifact or deployment reads.
+#
+# Some properties are never taken over, whatever the allowlist says: photo,
+# birthday, anniversary, notes, geo position, keys, the Federated Cloud ID, and
+# any address not typed as work. An allowlist that names one of them is a
+# configuration error, not a silent omission.
+#
+#   ruby scripts/generate-business-card.rb --config FILE --output-dir DIR
+#
+# The QR code is written and read back with scripts/BinaryArtifacts.java, run
+# with BINARY_ARTIFACT_CLASSPATH and PRIVACY_CHECK_JAVA, which Gradle passes.
+#
+# The configuration lives outside the repository (see
+# templates/business-card/business-card.example.yaml). The password is read
+# from the macOS keychain or an environment variable named in it, never from
+# the file and never from an argument. Nothing printed contains a contact
+# value, the user name or the password.
+
+require 'base64'
+require 'fileutils'
+require 'net/http'
+require 'open3'
+require 'optparse'
+require 'rexml/document'
+require 'uri'
+require 'yaml'
+
+module BusinessCard
+  class Error < StandardError; end
+
+  OUTPUT_VCARD = 'business-card.vcf'
+  OUTPUT_QR = 'business-card-qr.png'
+
+  # Never taken over (#172). An address is only allowed with TYPE=work.
+  DENIED = %w[PHOTO LOGO SOUND BDAY ANNIVERSARY NOTE GEO KEY CLOUD X-NEXTCLOUD-CLOUD-ID
+              X-ABDATE X-ANNIVERSARY RELATED].freeze
+
+  # --- vCard -----------------------------------------------------------------
+
+  Property = Struct.new(:group, :name, :params, :value, :raw) do
+    def types
+      params.select { |key, _| key == 'TYPE' }.flat_map { |_, value| value.split(',') }.map(&:downcase) +
+        params.select { |key, value| value.nil? && key }.map { |key, _| key.downcase }
+    end
+  end
+
+  module VCard
+    module_function
+
+    # Unfolds and splits a vCard into properties. Only the first card counts;
+    # a resource holding more than one is refused by the caller.
+    def parse(text)
+      lines = text.to_s.gsub("\r\n", "\n").gsub(/\n[ \t]/, '').split("\n").reject(&:empty?)
+      raise Error, 'the contact card is no vCard' unless lines.first&.casecmp?('BEGIN:VCARD') && lines.last&.casecmp?('END:VCARD')
+      raise Error, 'the resource holds more than one vCard' if lines.count { |line| line.casecmp?('BEGIN:VCARD') } > 1
+
+      lines[1..-2].map { |line| parse_line(line) }
+    end
+
+    def parse_line(line)
+      head, value = split_unquoted(line, ':')
+      raise Error, 'the contact card has a line without a value' if value.nil?
+
+      name, *param_parts = split_params(head)
+      group, name = name.include?('.') ? name.split('.', 2) : [nil, name]
+      params = param_parts.map do |part|
+        key, param_value = part.split('=', 2)
+        [key.upcase, param_value&.delete('"')]
+      end
+      Property.new(group, name.upcase, params, value, line)
+    end
+
+    def split_unquoted(line, separator)
+      quoted = false
+      line.each_char.with_index do |char, index|
+        quoted = !quoted if char == '"'
+        return [line[0...index], line[(index + 1)..]] if char == separator && !quoted
+      end
+      [line, nil]
+    end
+
+    def split_params(head)
+      parts = []
+      rest = head
+      loop do
+        part, rest = split_unquoted(rest, ';')
+        parts << part
+        break if rest.nil?
+      end
+      parts
+    end
+
+    # Writes a card in the source's version, with CRLF and lines folded at 75
+    # octets as RFC 6350 and RFC 2426 require.
+    def render(version, properties)
+      lines = ['BEGIN:VCARD', "VERSION:#{version}"] + properties.map { |property| line_for(property) } + ['END:VCARD']
+      lines.map { |line| fold(line) }.join("\r\n") + "\r\n"
+    end
+
+    def line_for(property)
+      params = property.params.map { |key, value| value.nil? ? key : "#{key}=#{value}" }
+      [property.name, *params].join(';') + ":#{property.value}"
+    end
+
+    def fold(line)
+      return line if line.bytesize <= 75
+
+      chunks = []
+      current = +''
+      line.each_char do |char|
+        if current.bytesize + char.bytesize > (chunks.empty? ? 75 : 74)
+          chunks << current
+          current = +''
+        end
+        current << char
+      end
+      chunks << current
+      chunks.join("\r\n ")
+    end
+  end
+
+  # --- selection -------------------------------------------------------------
+
+  Rule = Struct.new(:property, :types, :index)
+
+  def self.rules_from(config)
+    fields = config['fields']
+    raise Error, 'the configuration lists no fields' unless fields.is_a?(Array) && !fields.empty?
+
+    fields.each_with_index.map do |field, position|
+      field = { 'property' => field } if field.is_a?(String)
+      raise Error, "field #{position + 1} of the configuration names no property" unless field.is_a?(Hash) && field['property']
+
+      property = field['property'].to_s.upcase
+      if DENIED.include?(property)
+        raise Error, "field #{position + 1} names #{property}, which a business card never carries"
+      end
+      if property == 'ADR' && !Array(field['type']).map(&:to_s).map(&:downcase).include?('work')
+        raise Error, "field #{position + 1} names ADR without type work; a private address is never taken over"
+      end
+
+      Rule.new(property, Array(field['type']).map { |type| type.to_s.downcase }, field['index'])
+    end
+  end
+
+  # The properties the allowlist selects, in its order. A rule with types takes
+  # every value carrying all of them, a rule with an index only that one of
+  # the matching values (1-based).
+  def self.select(properties, rules)
+    selected = rules.flat_map do |rule|
+      matches = properties.select { |property| property.name == rule.property && (rule.types - property.types).empty? }
+      matches = [matches[rule.index - 1]].compact if rule.index
+      matches
+    end.uniq
+
+    selected.each do |property|
+      if DENIED.include?(property.name) || (property.name == 'ADR' && !property.types.include?('work'))
+        raise Error, "#{property.name} must not be taken over"
+      end
+    end
+    %w[FN N].each do |required|
+      raise Error, "the selection has no #{required}, which every vCard needs" unless selected.any? { |property| property.name == required }
+    end
+    # The group prefix (item1.EMAIL) is dropped: it ties a property to labels
+    # such as item1.X-ABLabel, which the allowlist does not carry along.
+    selected.map { |property| Property.new(nil, property.name, property.params, property.value, nil) }
+  end
+
+  def self.compact_card(source_text, rules)
+    properties = VCard.parse(source_text)
+    version = properties.find { |property| property.name == 'VERSION' }&.value || '3.0'
+    VCard.render(version, select(properties.reject { |property| property.name == 'VERSION' }, rules))
+  end
+
+  # --- CardDAV ---------------------------------------------------------------
+
+  # Reads the configured card. The transport is injectable for tests; the real
+  # one is Net::HTTP over HTTPS with basic authentication.
+  class CardDav
+    REPORT_BODY = <<~XML
+      <?xml version="1.0" encoding="utf-8"?>
+      <card:addressbook-query xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav">
+        <d:prop><card:address-data/></d:prop>
+        <card:filter>
+          <card:prop-filter name="UID">
+            <card:text-match collation="i;octet" match-type="equals">%<uid>s</card:text-match>
+          </card:prop-filter>
+        </card:filter>
+      </card:addressbook-query>
+    XML
+
+    Response = Struct.new(:code, :body)
+
+    def initialize(config, password:, transport: nil)
+      @config = config
+      @password = password
+      @transport = transport || method(:http)
+    end
+
+    def fetch
+      if @config['resource']
+        response = request('GET', https_uri(@config['resource']))
+        check(response, 'reading the contact card')
+        response.body
+      elsif @config['addressbook'] && @config['uid']
+        body = format(REPORT_BODY, uid: @config['uid'].to_s.encode(xml: :text))
+        response = request('REPORT', https_uri(@config['addressbook']), body)
+        check(response, 'searching the address book')
+        card_from_multistatus(response.body)
+      else
+        raise Error, 'the configuration names neither carddav.resource nor carddav.addressbook with carddav.uid'
+      end
+    end
+
+    private
+
+    def https_uri(url)
+      uri = URI(url.to_s)
+      raise Error, 'the CardDAV address must use HTTPS' unless uri.is_a?(URI::HTTPS)
+
+      uri
+    rescue URI::InvalidURIError
+      raise Error, 'the CardDAV address is no valid URL'
+    end
+
+    def request(method, uri, body = nil)
+      @transport.call(method, uri, body, @config['username'].to_s, @password)
+    end
+
+    def check(response, what)
+      return if response.code.to_i.between?(200, 299)
+
+      reason = case response.code.to_i
+               when 401, 403 then 'the server refused the credentials (check the app password)'
+               when 404 then 'the server has no such resource'
+               else "the server answered #{response.code}"
+               end
+      raise Error, "#{what} failed: #{reason}"
+    end
+
+    def card_from_multistatus(xml)
+      document = REXML::Document.new(xml)
+      cards = REXML::XPath.match(document, '//*[local-name()="address-data"]').map(&:text).compact
+      raise Error, 'the address book has no card with the configured UID' if cards.empty?
+      raise Error, "the address book has #{cards.size} cards with the configured UID" if cards.size > 1
+
+      cards.first
+    rescue REXML::ParseException
+      raise Error, 'the address book answered with something that is no CardDAV response'
+    end
+
+    def http(method, uri, body, username, password)
+      request = Net::HTTPGenericRequest.new(method, !body.nil?, true, uri.request_uri,
+                                            body ? { 'Content-Type' => 'application/xml; charset=utf-8', 'Depth' => '1' } : {})
+      request.body = body if body
+      request.basic_auth(username, password)
+      response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 15, read_timeout: 30) do |connection|
+        connection.request(request)
+      end
+      Response.new(response.code, response.body.to_s.dup.force_encoding('UTF-8'))
+    rescue SocketError, SystemCallError, Net::OpenTimeout, Net::ReadTimeout, OpenSSL::SSL::SSLError => e
+      raise Error, "the CardDAV server could not be reached (#{e.class.name.split('::').last})"
+    end
+  end
+
+  def self.password(config, env)
+    source = config['password']
+    raise Error, 'the configuration names no password source (carddav.password)' unless source.is_a?(Hash)
+
+    if source['keychain_service']
+      command = ['security', 'find-generic-password', '-s', source['keychain_service'].to_s, '-w']
+      command.insert(3, '-a', source['keychain_account'].to_s) if source['keychain_account']
+      out, status = Open3.capture2(*command, err: File::NULL)
+      raise Error, 'the keychain has no password for the configured service' unless status.success? && !out.strip.empty?
+
+      out.strip
+    elsif source['env']
+      value = env[source['env'].to_s].to_s
+      raise Error, "the environment variable #{source['env']} is not set" if value.empty?
+
+      value
+    else
+      raise Error, 'carddav.password names neither keychain_service nor env'
+    end
+  end
+
+  # --- output ----------------------------------------------------------------
+
+  def self.qr_command(classpath, java)
+    [java, '-Djava.awt.headless=true', '-cp', classpath, File.expand_path('BinaryArtifacts.java', __dir__)]
+  end
+
+  # Writes the vCard and its QR code, then decodes the code and compares it with
+  # the card, so an unusable or truncated code is an error here and not a
+  # surprise on the other phone.
+  def self.write(card, output_dir, qr_command:)
+    FileUtils.mkdir_p(output_dir)
+    [OUTPUT_VCARD, OUTPUT_QR].each { |file| FileUtils.rm_f(File.join(output_dir, file)) }
+    vcard_path = File.join(output_dir, OUTPUT_VCARD)
+    qr_path = File.join(output_dir, OUTPUT_QR)
+
+    _out, err, status = Open3.capture3(*qr_command, 'encode-qr', qr_path, stdin_data: card)
+    unless status.success?
+      FileUtils.rm_f(qr_path)
+      message = err.lines.find { |line| line.start_with?('encode-qr:') }&.sub('encode-qr: ', '')&.strip
+      raise Error, "the QR code could not be written: #{message || "exit #{status.exitstatus}"}. " \
+                   'Select fewer fields in the configuration.'
+    end
+
+    out, status = Open3.capture2(*qr_command, 'decode-qr', qr_path, err: File::NULL)
+    decoded = out.lines.map { |line| line.chomp.split("\t", 3) }.find { |_index, scope, _content| scope == 'qr' }
+    unless status.success? && decoded && Base64.decode64(decoded[2].to_s).force_encoding('UTF-8') == card
+      FileUtils.rm_f(qr_path)
+      raise Error, 'the QR code does not decode to the vCard it was written from'
+    end
+
+    File.write(vcard_path, card)
+    [vcard_path, qr_path]
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  options = {}
+  OptionParser.new do |opts|
+    opts.on('--config FILE') { |value| options[:config] = value }
+    opts.on('--output-dir DIR') { |value| options[:output_dir] = value }
+  end.parse!
+
+  begin
+    raise BusinessCard::Error, '--config and --output-dir are required' unless options.values_at(:config, :output_dir).all?
+    classpath = ENV['BINARY_ARTIFACT_CLASSPATH'].to_s
+    raise BusinessCard::Error, 'BINARY_ARTIFACT_CLASSPATH is not set; run ./gradlew generateBusinessCard' if classpath.empty?
+    unless File.file?(options[:config])
+      raise BusinessCard::Error, "no configuration at #{options[:config]}; start from templates/business-card/business-card.example.yaml"
+    end
+
+    config = begin
+      YAML.safe_load(File.read(options[:config])) || {}
+    rescue Psych::Exception
+      raise BusinessCard::Error, 'the configuration is no valid YAML'
+    end
+    rules = BusinessCard.rules_from(config)
+    carddav = config['carddav'] or raise BusinessCard::Error, 'the configuration has no carddav section'
+    source = BusinessCard::CardDav.new(carddav, password: BusinessCard.password(carddav, ENV)).fetch
+    card = BusinessCard.compact_card(source, rules)
+    written = BusinessCard.write(card, options[:output_dir], qr_command: BusinessCard.qr_command(classpath, ENV['PRIVACY_CHECK_JAVA'] || 'java'))
+    names = BusinessCard::VCard.parse(card).map(&:name).reject { |name| name == 'VERSION' }
+    puts "Business card with #{names.join(', ')} (#{card.bytesize} bytes):"
+    written.each { |path| puts "  #{path}" }
+    puts '  Local only: pass it on deliberately, never publish it.'
+  rescue BusinessCard::Error => e
+    warn "Business card not generated: #{e.message}"
+    exit 1
+  end
+end
