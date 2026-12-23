@@ -69,3 +69,17 @@
     Header set Cache-Control "public, max-age=3600"
   </FilesMatch>
 </IfModule>
+
+# ----------------------------------------
+# Stable contact address (#173)
+# ----------------------------------------
+#
+# https://dieterbaier.eu/contact is printed in e-mail signatures and encoded in
+# a QR code, so it must keep working whatever the page file is called. A
+# redirect rather than an internal rewrite: the page addresses its stylesheets
+# relative to its own location, and /contact/ would resolve them one directory
+# too deep. The deploy job requests the address after every upload.
+<IfModule mod_alias.c>
+  RedirectMatch 301 ^/contact/?$ /contact.html
+  RedirectMatch 301 ^/en/contact/?$ /en/contact.html
+</IfModule>

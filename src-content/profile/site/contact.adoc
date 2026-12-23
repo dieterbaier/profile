@@ -1,0 +1,13 @@
+= Dieter Baier
+include::{includesdir}/../../revinfo.adoc[]
+:revdate!:
+:revnumber!:
+:revremark: Kontakt
+ifdef::buildsite[]
+:basedir: .
+endif::[]
+:norevinfo:
+:active: contact
+include::{includesdir}/docheader.adoc[]
+
+include::{includesdir}/contactpage.adoc[]

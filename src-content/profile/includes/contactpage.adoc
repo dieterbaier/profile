@@ -1,0 +1,28 @@
+// Body of the contact page (#173), shared by every language: the page sources
+// set the title and the chrome, the wording comes from the interface terms, and
+// every address from profileLinks.adoc. Only released channels are listed
+// (ADR-013): no e-mail address, phone number, postal address or contact card.
+// Every link names its channel in text, so an icon is decoration (alt="").
+{ui_contact_intro}
+
+[subs=attributes]
+++++
+<section class="contact-page" aria-labelledby="contact-channels">
+<h2 id="contact-channels">{ui_contact_channels}</h2>
+<ul class="contact-channels">
+<li><a href="{linkedin_url}" target="_blank" rel="noopener"><img src="{iconsdir}/linkedin-in.png" alt=""><span class="contact-channel-name">LinkedIn</span></a><span class="contact-channel-note">{ui_contact_linkedin}</span></li>
+<li><a href="{mastodon_url}" target="_blank" rel="me noopener"><img src="{iconsdir}/mastodon.png" alt=""><span class="contact-channel-name">Mastodon</span></a><span class="contact-channel-note">{ui_contact_mastodon}</span></li>
+<li><a href="{threema_url}" target="_blank" rel="noopener"><span class="contact-channel-name">{ui_contact_threema_label}</span></a><span class="contact-channel-note">{ui_contact_threema}</span></li>
+<li><a href="{github_url}" target="_blank" rel="noopener"><img src="{iconsdir}/github.png" alt=""><span class="contact-channel-name">GitHub</span></a><span class="contact-channel-note">{ui_contact_github}</span></li>
+<li><a href="{gitlab_url}" target="_blank" rel="noopener"><img src="{iconsdir}/gitlab.png" alt=""><span class="contact-channel-name">GitLab</span></a><span class="contact-channel-note">{ui_contact_gitlab}</span></li>
+<li><a href="{sessionize_url}" target="_blank" rel="noopener"><img src="{iconsdir}/microphone.png" alt=""><span class="contact-channel-name">Sessionize</span></a><span class="contact-channel-note">{ui_contact_sessionize}</span></li>
+</ul>
+</section>
+<section class="contact-qr" aria-labelledby="contact-qr">
+<h2 id="contact-qr">{ui_contact_qr_title}</h2>
+<p>{ui_contact_qr_text}</p>
+<img src="{basedir}/assets/contact/dieterbaier-contact-qr.png" alt="{ui_contact_qr_alt}" width="185" height="185">
+<p><a href="{basedir}/assets/contact/dieterbaier-contact-qr.png" download="dieterbaier-contact-qr.png">{ui_contact_qr_download}</a></p>
+<p>{ui_contact_url_label} <a href="{contact_url}">{contact_url}</a></p>
+</section>
+++++

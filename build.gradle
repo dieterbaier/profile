@@ -2085,6 +2085,95 @@ tasks.named('generateProfileArtifacts') {
     dependsOn tasks.named('validateProfileMetamodel')
 }
 
+// ---------------------------------------------------------------------------
+// Contact page — issue #173
+// ---------------------------------------------------------------------------
+// The QR code encodes the stable address of the contact page and nothing else,
+// read from profileLinks.adoc, where the page's own text link takes it from too.
+// Written by the build rather than committed, so a changed address cannot leave
+// a code behind that still points at the old one. No external service is asked.
+def contactUrl = { ->
+    def line = file('src-content/profile/includes/profileLinks.adoc').readLines().find { it.startsWith(':contact_url:') }
+    if (line == null || line.substring(':contact_url:'.length()).trim().isEmpty()) {
+        throw new GradleException('src-content/profile/includes/profileLinks.adoc sets no :contact_url:')
+    }
+    line.substring(':contact_url:'.length()).trim()
+}
+
+tasks.register('generateContactQrCode') {
+    description = 'Generates the PNG QR code of the stable contact page address.'
+    group = 'documentation'
+    inputs.files('src-content/profile/includes/profileLinks.adoc', 'scripts/BinaryArtifacts.java')
+    inputs.files(configurations.binaryArtifactTools)
+    def output = layout.buildDirectory.file('contact-qr/dieterbaier-contact-qr.png')
+    outputs.file(output)
+
+    doLast {
+        execOperations.exec {
+            commandLine javaExecutable, '-Djava.awt.headless=true', '-cp', configurations.binaryArtifactTools.asPath,
+                    'scripts/BinaryArtifacts.java', 'encode-qr', output.get().asFile.absolutePath
+            standardInput = new ByteArrayInputStream(contactUrl().getBytes('UTF-8'))
+        }
+    }
+}
+
+// Every target that renders the contact page carries its QR code.
+['buildSiteCopyAssets', 'buildSitePreviewCopyAssets'].each { name ->
+    tasks.named(name) {
+        from(tasks.named('generateContactQrCode')) {
+            into 'assets/contact'
+        }
+    }
+}
+
+// Asked of the rendered site: the page a printed address and a QR code lead to
+// must list the released channels and nothing else.
+tasks.register('verifySiteContactPage') {
+    description = 'Fails when the contact page in build/site is unreachable, lists a channel wrongly, or its QR code does not encode the stable address.'
+    group = 'verification'
+    inputs.files('scripts/verify-contact-page.rb', 'scripts/check-private-contact-data.rb')
+    ['buildSite', 'buildSiteCopyAssets', 'buildCVSiteCopyAssets'].each { mustRunAfter tasks.named(it) }
+
+    doLast {
+        def arguments = ['ruby', 'scripts/verify-contact-page.rb',
+                         '--site-dir', file('build/site').absolutePath,
+                         '--profile-links', file('src-content/profile/includes/profileLinks.adoc').absolutePath]
+        if (env('SITE_BASE_URL')) {
+            arguments += ['--base-url', env('SITE_BASE_URL')]
+        }
+        execOperations.exec {
+            commandLine arguments
+            environment BINARY_ARTIFACT_CLASSPATH: configurations.binaryArtifactTools.asPath,
+                    PRIVACY_CHECK_JAVA: javaExecutable
+        }
+    }
+}
+
+tasks.named('buildSite') {
+    finalizedBy tasks.named('verifySiteContactPage')
+}
+
+tasks.register('testContactPage') {
+    description = 'Runs the contact page behaviour tests.'
+    group = 'verification'
+    inputs.files('scripts/verify-contact-page.rb', 'scripts/BinaryArtifacts.java', 'test/contact_page_test.rb',
+                 'features/contact-page.feature', 'src-content/theme/.htaccess', '.github/workflows/update-profile.yml',
+                 'build.gradle')
+    inputs.files(fileTree('src-content/profile') {
+        include '**/*.adoc'
+        exclude '**/generated/**'
+    })
+    inputs.files(configurations.binaryArtifactTools)
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', '-Itest', 'test/contact_page_test.rb'
+            environment BINARY_ARTIFACT_CLASSPATH: configurations.binaryArtifactTools.asPath,
+                    PRIVACY_CHECK_JAVA: javaExecutable
+        }
+    }
+}
+
 tasks.register('buildAll') {
     dependsOn tasks.named('buildSite')
     dependsOn tasks.named('buildCVPersonal')

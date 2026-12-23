@@ -1009,6 +1009,50 @@ footer p {
     word-break: break-word;
 }
 
+/* Contact page (#173): one channel per line, its name as the link text and a
+   short note on what it is for. Margins rather than gap, which the browser
+   baseline does not have for flex containers. */
+.contact-channels {
+    list-style-type: none;
+    margin-left: 0;
+    padding-left: 0;
+}
+
+.contact-channels li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 0.75rem;
+}
+
+.contact-channels a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 9rem;
+    margin-right: 1rem;
+}
+
+.contact-channels img {
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-right: 0.5rem;
+}
+
+.contact-channel-name {
+    font-weight: bold;
+}
+
+/* The note takes the rest of the line and wraps there, or moves below its
+   channel as a whole on a narrow screen. */
+.contact-channel-note {
+    flex: 1 1 14rem;
+}
+
+.contact-qr img {
+    display: block;
+    margin: 0.5rem 0;
+}
+
 .languages ul {
     margin-bottom: unset;
     margin-left: unset;
