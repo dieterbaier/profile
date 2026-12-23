@@ -184,6 +184,88 @@ verifyNoBuildState('verifySiteHasNoBuildState', 'build/site', 'build/site',
 verifyNoBuildState('verifyPrivateSiteHasNoBuildState', 'build/site-private', 'build/site-private',
         ['buildSitePrivate', 'buildSitePrivateCopyAssets'])
 
+// Privacy gate for known private contact values: issue #174, ADR-013.
+//
+// The libraries that read a PDF and a QR code for the check, and write the QR
+// codes of the contact page and the business card. They run through
+// scripts/BinaryArtifacts.java as a single source file, so the build needs no
+// Java project of its own.
+configurations {
+    binaryArtifactTools
+}
+
+dependencies {
+    binaryArtifactTools 'org.apache.pdfbox:pdfbox:3.0.8'
+    binaryArtifactTools 'com.google.zxing:core:3.5.3'
+}
+
+// The Java that runs Gradle, so the tool needs no second installation.
+def javaExecutable = new File(System.getProperty('java.home'), 'bin/java').absolutePath
+
+// What the check is handed: the private values, the released values of the
+// legal notice they must not overlap, and whether a missing configuration fails.
+// Passed through the environment of the one process that needs them, never as
+// arguments, which the process list shows. The names only are task inputs.
+def privacyCheckVariables = ['PRIVACY_CHECK_VALUES', 'REQUIRE_PRIVACY_CHECK',
+                             'CONTACT_EMAIL', 'CONTACT_TEL', 'CONTACT_TEL_PRINT', 'CONTACT_STREET',
+                             'SITE_EMAIL', 'SITE_STREET', 'SITE_PLZ', 'SITE_CITY']
+def privacyCheckEnvironment = { ->
+    def variables = [BINARY_ARTIFACT_CLASSPATH: configurations.binaryArtifactTools.asPath,
+                     PRIVACY_CHECK_JAVA       : javaExecutable]
+    privacyCheckVariables.each { name ->
+        def value = env(name)
+        if (value) { variables[name] = value }
+    }
+    variables
+}
+
+// Asked of a finished target, like the checks above: the boundary between the
+// personal CV and the public pages is an attribute, and a mistake there renders
+// without an error. Every target a deploy job publishes is checked, so the
+// article-comments allowlist goes with the site, whose deploy job sends it.
+def verifyPrivacy = { taskName, List<String> targetDirs, label, List<String> afterTasks ->
+    tasks.register(taskName) {
+        description = "Fails when ${label} contains a known private contact value or a file the check cannot read."
+        group = 'verification'
+        inputs.files('scripts/check-private-contact-data.rb', 'scripts/BinaryArtifacts.java')
+        afterTasks.each { mustRunAfter tasks.named(it) }
+        outputs.upToDateWhen { false }
+
+        doLast {
+            def arguments = ['ruby', 'scripts/check-private-contact-data.rb', '--label', label]
+            targetDirs.findAll { it == targetDirs.first() || file(it).isDirectory() }
+                    .each { arguments += ['--target-dir', file(it).absolutePath] }
+            def variables = privacyCheckEnvironment()
+            execOperations.exec {
+                commandLine arguments
+                environment variables
+            }
+        }
+    }
+}
+
+verifyPrivacy('verifySitePrivacy', ['build/site', 'build/article-comments'], 'build/site',
+        ['buildSite', 'buildSiteCopyAssets', 'buildCVSite', 'buildCVSiteCopyAssets', 'buildCVDownload', 'generateProfileArtifacts'])
+verifyPrivacy('verifyArchitecturePrivacy', ['build/architecture'], 'build/architecture',
+        ['buildArchitecture', 'buildArchitectureCopyAssets'])
+verifyPrivacy('verifyReadmePrivacy', ['build/readme'], 'build/readme',
+        ['buildReadme', 'buildReadmeCopyAssets', 'convertDocBookToMarkdown'])
+
+// Points this clone at the versioned hooks, so a push is checked before it
+// reaches the public repository (scripts/git-hooks/README.adoc). A check in CI
+// runs after the push and cannot undo it.
+tasks.register('installGitHooks') {
+    description = 'Uses scripts/git-hooks for this clone: the pre-push privacy check.'
+    group = 'build setup'
+
+    doLast {
+        execOperations.exec {
+            commandLine 'git', 'config', 'core.hooksPath', 'scripts/git-hooks'
+        }
+        println 'core.hooksPath = scripts/git-hooks'
+    }
+}
+
 // Asked of a rendered target for the same reason as the asset references above:
 // the mistake is not in producing the file but in how a page addresses it. A
 // stylesheet whose URL never changes is served from the reader's cache against
@@ -884,6 +966,9 @@ tasks.register('convertDocBookToMarkdown', PandocTask) {
     setOutputFile(file("build/readme/README.md"))
 }
 asciidoctorBase('buildReadme','convertDocBookToMarkdown','src-content/profile/readme', 'build/readme', [],false)
+tasks.named('buildReadme') {
+    finalizedBy tasks.named('verifyReadmePrivacy')
+}
 
 // Checks the rendered result rather than the selection that produced it. The
 // source filter and this task fail independently: the filter decides what is
@@ -1082,6 +1167,7 @@ tasks.named('buildSite') {
     finalizedBy tasks.named('verifySiteThemeVersions')
     finalizedBy tasks.named('verifySiteHasNoBuildState')
     finalizedBy tasks.named('verifySiteAiAssistanceBadges')
+    finalizedBy tasks.named('verifySitePrivacy')
 }
 
 // ---------------------------------------------------------------------------
@@ -1885,6 +1971,23 @@ tasks.register('testReadmeBadges') {
     }
 }
 
+tasks.register('testPrivacyGate') {
+    description = 'Runs the privacy gate behaviour tests, with synthetic contact values only.'
+    group = 'verification'
+    inputs.files('scripts/check-private-contact-data.rb', 'scripts/BinaryArtifacts.java',
+                 'test/privacy_gate_test.rb', 'features/privacy-gate.feature',
+                 '.github/workflows/update-profile.yml', 'build.sh', 'build.gradle')
+    inputs.files(configurations.binaryArtifactTools)
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', '-Itest', 'test/privacy_gate_test.rb'
+            environment BINARY_ARTIFACT_CLASSPATH: configurations.binaryArtifactTools.asPath,
+                    PRIVACY_CHECK_JAVA: javaExecutable
+        }
+    }
+}
+
 tasks.register('testSiteMetadata') {
     description = 'Runs the site metadata behaviour tests: canonical links on the public site, noindex on the preview target.'
     group = 'verification'
@@ -1903,6 +2006,7 @@ asciidoctorBase('buildArchitecture','','src-content/docs/arc42', 'build/architec
 tasks.named('buildArchitecture') {
     dependsOn tasks.named('generateArchitectureArtifacts')
     finalizedBy tasks.named('verifyArchitectureThemeVersions')
+    finalizedBy tasks.named('verifyArchitecturePrivacy')
 }
 
 tasks.named('buildReadmeDocbook') {

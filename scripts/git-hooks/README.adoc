@@ -1,0 +1,60 @@
+= Git hooks
+
+Versioned hooks for this public repository. They run on the machine that
+pushes, because a check in CI runs after the push, and by then the commit is
+public (https://github.com/dieterbaier/profile/issues/174[#174],
+ADR-013).
+
+== Install
+
+[source,sh]
+----
+./gradlew installGitHooks
+----
+
+This sets `core.hooksPath` to `scripts/git-hooks` for this clone. A clone made
+in a cloud or mobile session has no hooks unless the session runs the same
+task; see "What it does not cover".
+
+== pre-push
+
+Runs `scripts/check-private-contact-data.rb --git-pre-push` for the commits the
+push would add to the remote and refuses the push when:
+
+* a commit's author, committer or `Co-authored-by` trailer uses an e-mail
+  address that is not released for commits;
+* commit metadata (names, addresses, message) or a file the commit adds or
+  changes contains a known private contact value;
+* the private values are not configured.
+
+The output names the commit, the file and the category of a value, never the
+value itself.
+
+=== Released commit addresses
+
+`allowed-commit-emails` lists the generic ones: GitHub's noreply addresses, the
+CI bot, and the noreply address AI assistants are credited with. Your own
+released address is added per clone, so this repository does not have to
+decide whether it is one:
+
+[source,sh]
+----
+git config --add profile.allowedCommitEmail <address>
+----
+
+=== Private values
+
+The hook reads the same configuration as the publication check, from the
+environment or from the local `.env`: `PRIVACY_CHECK_VALUES` with lines of
+`email: …`, `phone: …` and `address: …`, or, without it, the personal CV
+attributes `CONTACT_EMAIL`, `CONTACT_TEL`, `CONTACT_TEL_PRINT` and
+`CONTACT_STREET`. `.env` is ignored by Git.
+
+== What it does not cover
+
+* A push with `--no-verify`, or from a clone without the hooks, is not checked.
+  Cloud and mobile sessions commit in a clone of their own.
+* A value the configuration does not name is not found. The check is a safety
+  net for known values, not a guarantee.
+* History that is already public is not rewritten; a finding there is assessed
+  on its own.
