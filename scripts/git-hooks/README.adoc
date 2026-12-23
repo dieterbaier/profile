@@ -18,17 +18,22 @@ task; see "What it does not cover".
 
 == pre-push
 
-Runs `scripts/check-private-contact-data.rb --git-pre-push` for the commits the
-push would add to the remote and refuses the push when:
+Runs `scripts/check-private-contact-data.rb --git-pre-push --remote <name>` for
+the commits the push would add to the remote and refuses the push when:
 
 * a commit's author, committer or `Co-authored-by` trailer uses an e-mail
   address that is not released for commits;
 * commit metadata (names, addresses, message) or a file the commit adds or
-  changes contains a known private contact value;
+  changes contains a known private contact value; a merge commit is compared
+  with each parent, so content that first appears in the merge is checked too;
 * the private values are not configured.
 
+For a new branch, only the history that the tracking refs of the target
+remote already hold is left out. A commit known from another remote is checked
+again, and a push to a URL instead of a remote name checks the whole history.
+
 The output names the commit, the file and the category of a value, never the
-value itself.
+value itself. A file name that holds a value is shown as `[redacted name <n>]`.
 
 === Released commit addresses
 

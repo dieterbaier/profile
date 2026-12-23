@@ -296,6 +296,36 @@ module PrivateContactData
   # A contact card is never part of a public target, whatever it contains.
   FORBIDDEN_EXTENSIONS = %w[.vcf .vcard].freeze
 
+  # A path as a report may print it. A file or directory name that contains a
+  # private value would otherwise carry the value into the log, so such a name
+  # is replaced by a numbered placeholder, the same one for the same path.
+  class Redactor
+    def initialize(values)
+      @values = values
+      @names = {}
+    end
+
+    def call(path)
+      path = path.to_s
+      return path unless private?(path)
+
+      parts = path.split('/').map { |part| private?(part) ? placeholder(part) : part }
+      redacted = parts.join('/')
+      private?(redacted) ? placeholder(path) : redacted
+    end
+
+    private
+
+    def private?(text)
+      haystack = Haystack.new(text)
+      @values.any? { |value| value.found_in?(haystack) }
+    end
+
+    def placeholder(name)
+      @names[name] ||= "[redacted name #{@names.size + 1}]"
+    end
+  end
+
   Finding = Struct.new(:path, :scope, :label) do
     def to_s
       "#{path}: #{scope} contains a private #{label}"
@@ -306,9 +336,10 @@ module PrivateContactData
   class TargetScanner
     attr_reader :findings, :unreadable
 
-    def initialize(values, binary_reader)
+    def initialize(values, binary_reader, redactor: Redactor.new(values))
       @values = values
       @binary_reader = binary_reader
+      @redactor = redactor
       @findings = []
       @unreadable = []
     end
@@ -319,7 +350,7 @@ module PrivateContactData
                  .reject { |relative| File.basename(relative) == '.' || File.basename(relative) == '..' }
                  .select { |relative| (root + relative).file? }
                  .sort
-      display = ->(relative) { "#{label}/#{relative}" }
+      display = ->(relative) { @redactor.call("#{label}/#{relative}") }
 
       pdfs = []
       pngs = []
@@ -344,6 +375,10 @@ module PrivateContactData
 
       read_binary('inspect-pdf', root, pdfs, display, 'PDF')
       read_binary('decode-qr', root, pngs, display, 'image')
+    end
+
+    def redact(path)
+      @redactor.call(path)
     end
 
     def check(path, scope, text)
@@ -417,13 +452,18 @@ module PrivateContactData
     end
 
     # The commits a push would add to the remote, from the lines git hands a
-    # pre-push hook: `<local ref> <local sha> <remote ref> <remote sha>`.
-    def commits_to_push(lines)
+    # pre-push hook: `<local ref> <local sha> <remote ref> <remote sha>`. A new
+    # branch excludes only what the tracking refs of the target remote already
+    # hold; history known from another remote is not public at this one. Without
+    # a remote name, as for a push to a URL, nothing is excluded.
+    def commits_to_push(lines, remote = nil)
+      known = remote.to_s.match?(%r{\A[\w.-]+\z}) ? ["--remotes=#{remote}"] : []
       lines.flat_map do |line|
         _local_ref, local_sha, _remote_ref, remote_sha = line.split
         next [] if local_sha.nil? || local_sha.match?(ZERO_SHA) # a deletion pushes nothing
 
-        range = remote_sha.nil? || remote_sha.match?(ZERO_SHA) ? [local_sha, '--not', '--remotes'] : ["#{remote_sha}..#{local_sha}"]
+        new_branch = remote_sha.nil? || remote_sha.match?(ZERO_SHA)
+        range = new_branch ? [local_sha, *(known.empty? ? [] : ['--not', *known])] : ["#{remote_sha}..#{local_sha}"]
         run('rev-list', *range).split
       end.uniq
     end
@@ -460,13 +500,17 @@ module PrivateContactData
 
       scanner = TargetScanner.new(values, nil)
       scanner.check("commit #{short}", 'commit metadata', [author, committer, message].join("\n"))
-      changed = run('diff-tree', '-r', '--root', '--no-commit-id', '--name-only', '--diff-filter=AMR', '-z', sha).split("\0")
+      # -m compares a merge with each of its parents, so content that first
+      # appears in the merge, such as a conflict resolution, is checked too.
+      changed = run('diff-tree', '-r', '--root', '-m', '--no-commit-id', '--name-only', '--diff-filter=AMR', '-z', sha)
+                .split("\0").reject(&:empty?).uniq
       changed.each do |path|
-        scanner.check("commit #{short}: #{path}", 'file name', path)
+        shown = scanner.redact("commit #{short}: #{path}")
+        scanner.check(shown, 'file name', path)
         content, status = Open3.capture2('git', 'cat-file', 'blob', "#{sha}:#{path}", err: File::NULL, binmode: true)
         next unless status.success?
 
-        scanner.check("commit #{short}: #{path}", 'changed file',
+        scanner.check(shown, 'changed file',
                       content.force_encoding('BINARY').encode('UTF-8', invalid: :replace, undef: :replace, replace: ' '))
       end
       problems + scanner.findings.map(&:to_s)
@@ -504,6 +548,7 @@ if $PROGRAM_NAME == __FILE__
     opts.on('--target-dir DIR') { |value| options[:targets] << value }
     opts.on('--label LABEL') { |value| options[:label] = value }
     opts.on('--git-pre-push') { options[:git] = true }
+    opts.on('--remote NAME') { |value| options[:remote] = value }
     opts.on('--env-file FILE') { |value| options[:env_file] = value }
   end.parse!
 
@@ -533,7 +578,7 @@ if $PROGRAM_NAME == __FILE__
   if options[:git]
     root = PrivateContactData::Git.run('rev-parse', '--show-toplevel').strip
     allowed = PrivateContactData::Git.allowed_emails(root)
-    commits = PrivateContactData::Git.commits_to_push($stdin.read.lines)
+    commits = PrivateContactData::Git.commits_to_push($stdin.read.lines, options[:remote])
     problems = commits.flat_map { |sha| PrivateContactData::Git.check_commit(sha, values, allowed) }
     if problems.empty?
       puts "Privacy check (pre-push): #{commits.size} commit(s) checked, nothing found"
@@ -552,7 +597,7 @@ if $PROGRAM_NAME == __FILE__
   begin
     options[:targets].each do |target|
       unless File.directory?(target)
-        warn "Privacy check (#{label}): target #{target} does not exist, so it cannot be checked"
+        warn "Privacy check (#{label}): target #{PrivateContactData::Redactor.new(values).call(target)} does not exist, so it cannot be checked"
         exit 1
       end
       scanner.scan(target, Pathname.new(target).basename.to_s.then { |base| "build/#{base}" })

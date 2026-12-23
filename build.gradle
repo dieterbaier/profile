@@ -1322,12 +1322,16 @@ tasks.named('buildSitePreview') {
     finalizedBy tasks.named('verifyPreviewSiteAssetReferences')
     finalizedBy tasks.named('verifyPreviewSiteThemeVersions')
     finalizedBy tasks.named('verifyPreviewSiteHasNoBuildState')
+    finalizedBy tasks.named('verifySitePreviewPrivacy')
 }
 
 def previewWriters = ['buildSitePreview', 'buildSitePreviewCopyAssets', 'buildSitePreviewCVCopyAssets']
 verifyAssetReferences('verifyPreviewSiteAssetReferences', 'build/site-preview', 'build/site-preview', previewWriters)
 verifyNoBuildState('verifyPreviewSiteHasNoBuildState', 'build/site-preview', 'build/site-preview', previewWriters)
 verifyThemeVersions('verifyPreviewSiteThemeVersions', 'build/site-preview', 'build/site-preview', previewWriters)
+// Not deployed yet (#79), but checked like the site, so its deployment starts
+// from a checked target.
+verifyPrivacy('verifySitePreviewPrivacy', ['build/site-preview'], 'build/site-preview', previewWriters)
 
 // Checked as a result in both directions. Nothing that the status set rules out
 // is in the target, and everything it selects is: the second half is what

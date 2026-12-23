@@ -46,8 +46,8 @@ git config --add profile.allowedCommitEmail <your released commit address>
 
 [source,sh]
 ----
-./gradlew verifySitePrivacy verifyArchitecturePrivacy verifyReadmePrivacy
+./gradlew verifySitePrivacy verifySitePreviewPrivacy verifyArchitecturePrivacy verifyReadmePrivacy
 ----
 
-The tasks also run after `buildSite`, `buildArchitecture` and `buildReadme`.
+The tasks also run after `buildSite`, `buildSitePreview`, `buildArchitecture` and `buildReadme`.
 A report names file, scope and category, never the value.

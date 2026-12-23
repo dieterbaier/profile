@@ -36,6 +36,11 @@ Feature: Privacy gate for private contact data
     When the check runs from the command line
     Then it fails, and its output names the files, scopes and categories and contains none of the values
 
+  Scenario: A file name that holds a private value is reported without the name
+    Given a target and a commit with a file whose name holds a private value
+    When the target and the push are checked from the command line
+    Then the file is reported under a placeholder, and no output contains the value
+
   Scenario: An artifact the check cannot read stops the publication
     Given a target with a file of an unknown type, an unreadable PDF and a contact card
     When the target is checked
@@ -75,3 +80,13 @@ Feature: Privacy gate for private contact data
     Given a repository whose commits use released addresses only
     When the pre-push check runs for them
     Then the push is accepted
+
+  Scenario: Content that first appears in a merge commit is checked
+    Given a merge commit that adds a private value which neither parent holds
+    When the pre-push check runs for it
+    Then the push is refused, naming the merge commit
+
+  Scenario: A new branch is checked against the remote it is pushed to
+    Given a commit with a private value that another remote already holds, but not the target remote
+    When a new branch with it is pushed to the target remote
+    Then the commit is checked and the push is refused, while history the target remote holds is not checked again

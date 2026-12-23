@@ -4,4 +4,5 @@
 # ./gradlew installGitHooks; see README.adoc next to this file.
 set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
-exec ruby "$root/scripts/check-private-contact-data.rb" --git-pre-push --env-file "$root/.env"
+# git passes the remote name as $1; the check excludes only what that remote holds.
+exec ruby "$root/scripts/check-private-contact-data.rb" --git-pre-push --remote "${1:-}" --env-file "$root/.env"

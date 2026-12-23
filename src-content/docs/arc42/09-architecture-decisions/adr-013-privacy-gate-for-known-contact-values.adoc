@@ -58,11 +58,14 @@ released stays visible, and only what is not released is looked for.
   matches a released value of the legal notice is a contradiction, because the
   check would either be weakened or fail on the legal notice.
 * **It never prints a value.** A report names the file, the part of it, and the
-  category and number of the value, because the report ends up in a CI log.
+  category and number of the value, because the report ends up in a CI log. A
+  file or directory name that holds a value is replaced by a numbered
+  placeholder.
 * **The push is checked where it starts.** A versioned pre-push hook checks the
   commits about to be pushed: commit metadata, `Co-authored-by` trailers and
-  changed files, and that every commit address is released. A check in CI runs
-  after the push and cannot undo it.
+  changed files, a merge against each of its parents, and that every commit
+  address is released. For a new branch only what the target remote already
+  holds is left out. A check in CI runs after the push and cannot undo it.
 
 === What Is Released
 
@@ -86,9 +89,13 @@ released stays visible, and only what is not released is looked for.
 | yes
 | legal notice; the contact page does not repeat them
 
-| Private home address, private phone number, personal e-mail address
+| Private home address
 | no
-| only the personal CV PDF and a local business card (https://github.com/dieterbaier/profile/issues/172[#172]), both passed on deliberately and never deployed
+| only the personal CV PDF, passed on deliberately and never deployed; no business card carries it
+
+| Private phone number, personal e-mail address
+| no
+| only the personal CV PDF and a local business card marked private (https://github.com/dieterbaier/profile/issues/172[#172]), both passed on deliberately and never deployed
 |===
 
 === Context
@@ -140,7 +147,9 @@ Implemented with #174:
 
 * `scripts/check-private-contact-data.rb`, run by `verifySitePrivacy`,
   `verifyArchitecturePrivacy` and `verifyReadmePrivacy`, which finalize the
-  tasks that render those targets; CI sets `REQUIRE_PRIVACY_CHECK`;
+  tasks that render those targets; CI sets `REQUIRE_PRIVACY_CHECK`. The preview
+  target, not deployed yet (#79), is checked the same way by
+  `verifySitePreviewPrivacy`;
 * `scripts/git-hooks/pre-push`, installed by `./gradlew installGitHooks`, with
   the released commit addresses in `scripts/git-hooks/allowed-commit-emails`
   and, per clone, in `git config profile.allowedCommitEmail`;
