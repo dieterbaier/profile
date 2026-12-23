@@ -46,6 +46,26 @@ Scan the QR code with the phone the card is meant for and import it. That
 check is manual; the tests cover the selection and the QR content with
 synthetic contacts only.
 
+What a phone takes over depends on its scanner, not only on the card. Checked
+on 2026-12-23 with the card of the default allowlist (FN, N, ORG, work e-mail,
+URL):
+
+[cols="2,3",options="header"]
+|===
+| Scanner | Result
+
+| QR & Barcode Scanner (com.gamma.scan), Android
+| Name, organisation, e-mail and URL are shown.
+
+| Camera app of e/OS (Fairphone 6)
+| "New contact" opens with the e-mail only; name, organisation and URL stay
+  empty. The same happens for a MECARD and for vCards without type
+  parameters or without the UTF-8 marker, so the card format is not the cause.
+|===
+
+If a recipient's camera maps the card poorly, let them use another scanner
+or send them `business-card.vcf` to import.
+
 == Keep it local
 
 `build/business-card/` is part of no site target and no CI artifact, and the
