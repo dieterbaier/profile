@@ -2,10 +2,10 @@
 id: ADR-013-privacy-gate-for-known-contact-values
 type: ADR
 title: "Privacy Gate for Known Private Contact Values"
-status: proposed
+status: accepted
 owner: "Dieter Baier"
 created: '2026-12-23'
-reviewed: false
+reviewed: true
 generated: false
 summary: "Check every published target, and every push, for the concrete private contact values handed in from outside, in the forms a page writes them in, and fail closed without printing a value."
 tags:
@@ -17,14 +17,14 @@ tags:
 relations:
 - type: mitigates
   target: RISK-003-private-data-exposure
-  status: proposed
+  status: accepted
   rationale: "The check asks the finished artifacts and the commits for the private values, instead of relying on the attribute that keeps them out."
-  reviewed: false
+  reviewed: true
 - type: addresses
   target: QS-007-private-contact-data-boundary
-  status: proposed
+  status: accepted
   rationale: "The gate is the response the scenario measures."
-  reviewed: false
+  reviewed: true
 metadata_version: '1.0'
 ---
 [[adr-013-privacy-gate-for-known-contact-values]]
@@ -32,7 +32,8 @@ metadata_version: '1.0'
 
 === Status
 
-Proposed with https://github.com/dieterbaier/profile/issues/174[issue #174].
+Accepted by the site owner on 2026-12-23 with
+https://github.com/dieterbaier/profile/issues/174[issue #174].
 
 === Decision
 
