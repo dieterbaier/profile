@@ -1,0 +1,147 @@
+---
+id: ADR-013-privacy-gate-for-known-contact-values
+type: ADR
+title: "Privacy Gate for Known Private Contact Values"
+status: proposed
+owner: "Dieter Baier"
+created: '2026-12-23'
+reviewed: false
+generated: false
+summary: "Check every published target, and every push, for the concrete private contact values handed in from outside, in the forms a page writes them in, and fail closed without printing a value."
+tags:
+- adr
+- decision
+- publishing
+- security
+- privacy
+relations:
+- type: mitigates
+  target: RISK-003-private-data-exposure
+  status: proposed
+  rationale: "The check asks the finished artifacts and the commits for the private values, instead of relying on the attribute that keeps them out."
+  reviewed: false
+- type: addresses
+  target: QS-007-private-contact-data-boundary
+  status: proposed
+  rationale: "The gate is the response the scenario measures."
+  reviewed: false
+metadata_version: '1.0'
+---
+[[adr-013-privacy-gate-for-known-contact-values]]
+== ADR-013: Privacy Gate for Known Private Contact Values
+
+=== Status
+
+Proposed with https://github.com/dieterbaier/profile/issues/174[issue #174].
+
+=== Decision
+
+Every target a deploy job publishes is checked for the concrete private contact
+values before it leaves the build, and every push is checked for them before it
+reaches the public repository. The goal is privacy, not anonymity: what is
+released stays visible, and only what is not released is looked for.
+
+* **Known values, not patterns.** The check knows the private home address, the
+  private phone number and the personal e-mail address, and searches for each
+  in the forms a page can write it in: e-mail in another case, as entities,
+  percent-encoded or as `name [at] domain`; a phone number with any separators,
+  with or without the country code and trunk prefix; a street with `Straße`,
+  `Strasse` or `Str.`. It does not block e-mail addresses or dates in general.
+* **The values come from outside.** In CI they are the secret
+  `PRIVACY_CHECK_VALUES` of the production environment, available only to the
+  job that builds for deployment, which never runs for a pull request. Locally
+  they are the personal CV attributes in `.env`. The repository holds neither,
+  and the tests use synthetic values only.
+* **It fails closed.** A finding, a file it cannot read, and a missing or
+  contradictory configuration all stop the publication. A private value that
+  matches a released value of the legal notice is a contradiction, because the
+  check would either be weakened or fail on the legal notice.
+* **It never prints a value.** A report names the file, the part of it, and the
+  category and number of the value, because the report ends up in a CI log.
+* **The push is checked where it starts.** A versioned pre-push hook checks the
+  commits about to be pushed: commit metadata, `Co-authored-by` trailers and
+  changed files, and that every commit address is released. A check in CI runs
+  after the push and cannot undo it.
+
+=== What Is Released
+
+[cols="2,1,3", options="header"]
+|===
+| Data | Released | Where
+
+| Name, professional profile, projects, articles
+| yes
+| everywhere
+
+| Birth date
+| yes
+| the CV, deliberately
+
+| Public network profiles (LinkedIn, Mastodon, GitHub, GitLab, Sessionize) and the Threema ID
+| yes
+| site, CV, README, contact page (https://github.com/dieterbaier/profile/issues/173[#173])
+
+| Address and e-mail of the legal notice
+| yes
+| legal notice; the contact page does not repeat them
+
+| Private home address, private phone number, personal e-mail address
+| no
+| only the personal CV PDF and a local business card (https://github.com/dieterbaier/profile/issues/172[#172]), both passed on deliberately and never deployed
+|===
+
+=== Context
+
+The personal CV PDF and the public CV are rendered from one source and differ
+by an attribute (`cvprint`) and the contact values the build injects. A mistake
+in that boundary renders without an error: the page looks right either way, and
+`verifyCvVariants` compares the two variants with each other, not with what is
+private. Generated output adds paths no source review sees: PDF metadata,
+link targets, a QR code's content. Commits add another: an AI session that sets
+a private address as author or co-author publishes it with the push.
+
+=== Options
+
+[.pugh-matrix]
+[cols="3,1,1,1", options="header"]
+|===
+| Criterion | Known values, checked on the output | Pattern rules (every e-mail, every phone number) | Review only
+| Finds a value however the page got it | +1 | +1 | -1
+| Leaves released data alone (legal notice, birth date) | +1 | -1 | +1
+| Needs no private value in the repository | +1 | +1 | +1
+| Reads PDF metadata, links and QR codes | +1 | +1 | -1
+| Cost for a small static site | 0 | 0 | +1
+s| Sum s| +4 s| +2 s| +1
+|===
+
+Pattern rules would block the legal notice, which must carry an address and an
+e-mail address, and the CV, which carries dates. Review alone does not read what
+a renderer wrote into a PDF.
+
+=== Consequences
+
+* PDFs and QR codes are read with PDFBox and ZXing through
+  `scripts/BinaryArtifacts.java`, resolved by Gradle. QR codes of the site are
+  published as PNG only, because a QR code drawn as SVG cannot be decoded by
+  the check.
+* A file type the check does not know fails the publication until it is taught
+  how to read it. A contact card (`.vcf`) never passes.
+* The CI artifact holds only the published targets, so a local-only output in
+  `build/` cannot become downloadable.
+* A value the configuration does not name is not found, a push without the hook
+  is not checked, and history that is already public is not rewritten. A
+  finding there is assessed on its own. The gate is a safety net for known
+  values, not a guarantee.
+
+=== Implementation Status
+
+Implemented with #174:
+
+* `scripts/check-private-contact-data.rb`, run by `verifySitePrivacy`,
+  `verifyArchitecturePrivacy` and `verifyReadmePrivacy`, which finalize the
+  tasks that render those targets; CI sets `REQUIRE_PRIVACY_CHECK`;
+* `scripts/git-hooks/pre-push`, installed by `./gradlew installGitHooks`, with
+  the released commit addresses in `scripts/git-hooks/allowed-commit-emails`
+  and, per clone, in `git config profile.allowedCommitEmail`;
+* specified in `features/privacy-gate.feature`, bridged to
+  `test/privacy_gate_test.rb` (`testPrivacyGate`).

@@ -53,6 +53,13 @@ Locate the toolkit in this order:
 - These four skills are local for now. They are expected to move into the architecture-knowledge-toolkit; until then do not reference a toolkit equivalent.
 - Run `./gradlew validateProfileMetamodel` or `./gradlew generateProfileArtifacts` after changing profile metadata.
 
+## Privacy
+
+- The private home address, private phone number and personal e-mail address are never written to this repository, to a public target, to a test, or to a commit. What is released is listed in ADR-013 (`src-content/docs/arc42/09-architecture-decisions/adr-013-privacy-gate-for-known-contact-values.adoc`).
+- Tests use synthetic contact values only. A check's output names file, scope and category, never a value.
+- Commits use released e-mail addresses only: the human author's released address, and for an AI assistant only a `Co-authored-by` trailer with its vendor's noreply address. Do not set `user.email` for a commit.
+- Install the pre-push privacy check once per clone with `./gradlew installGitHooks` (`scripts/git-hooks/README.adoc`). A clone without it, such as a cloud or mobile session, is not checked before the push; say so when pushing from one.
+
 ## AI Contracts
 
 - AI-assisted repeatable work must have an explicit contract under `ai-contracts/`.

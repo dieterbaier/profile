@@ -1,0 +1,53 @@
+= Configure the privacy check
+
+How to hand the privacy gate its values, locally and in CI. Why the check
+exists and what is released is explained in ADR-013; this page only covers the
+steps.
+
+== Format
+
+One value per line, `<category>: <value>`. Categories are `email`, `phone`
+and `address`; each needs at least one value, and a category may have several.
+`#` starts a comment.
+
+[source]
+----
+email: <personal e-mail address>
+phone: <private phone number, any format>
+address: <private street and house number>
+----
+
+Write a value once, in any format: the check derives the other forms itself
+(case, entities, separators, country code, `Straße`/`Str.`). A value that is
+also released in the legal notice (`SITE_*`) is refused.
+
+== CI
+
+Store the lines as the secret `PRIVACY_CHECK_VALUES` of the `production`
+environment of `dieterbaier/profile`. Only the `build-docs` job reads it, and
+that job never runs for a pull request. Without it the job fails, because it
+sets `REQUIRE_PRIVACY_CHECK`.
+
+== Locally
+
+Without `PRIVACY_CHECK_VALUES`, the check uses the personal CV attributes from
+`.env`: `CONTACT_EMAIL`, `CONTACT_TEL`, `CONTACT_TEL_PRINT` and
+`CONTACT_STREET`. A local build without them reports the check as skipped
+instead of failing. The pre-push hook does fail without them; install it once
+per clone:
+
+[source,sh]
+----
+./gradlew installGitHooks
+git config --add profile.allowedCommitEmail <your released commit address>
+----
+
+== Run
+
+[source,sh]
+----
+./gradlew verifySitePrivacy verifyArchitecturePrivacy verifyReadmePrivacy
+----
+
+The tasks also run after `buildSite`, `buildArchitecture` and `buildReadme`.
+A report names file, scope and category, never the value.
