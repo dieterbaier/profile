@@ -20,3 +20,18 @@
 // The same account as a fediverse handle: fediverse:creator in every page's
 // head credits it as the author when a page is shared on Mastodon.
 :mastodon_creator: @brdietdidi@hessen.social
+//
+// Code hosting profiles, written once here rather than in their fragments
+// (#173), so the contact page and the contact block cannot disagree.
+:github_url: https://github.com/dieterbaier
+:gitlab_url: https://gitlab.com/brdietdidi
+//
+// Instant messaging (#173), released explicitly: a Threema ID reaches the owner
+// without anyone knowing a phone number. Shown on the contact page only.
+:threema_url: https://threema.id/T7NKBU29
+//
+// The stable address of the contact page (#173). The server redirects it to the
+// page (src-content/theme/.htaccess), the deploy job checks that, and the QR code
+// of the contact page encodes exactly this value: generateContactQrCode reads it
+// from here.
+:contact_url: https://dieterbaier.eu/contact
