@@ -64,12 +64,18 @@ check is manual; the tests cover the selection and the QR content with
 synthetic contacts only.
 
 What a phone takes over depends on its scanner, not only on the card. Checked
-on 2026-12-23 with the card of the default allowlist (FN, N, ORG, work e-mail,
-URL):
+on 2026-12-23 with a business card (FN, N, ORG, mobile, URL, work e-mail) and a
+private card (FN, N, mobile, two URLs, home e-mail):
 
 [cols="2,3",options="header"]
 |===
 | Scanner | Result
+
+| Camera of iOS
+| Both cards are taken over as intended.
+
+| Camera of Android
+| Both cards are taken over as intended.
 
 | QR & Barcode Scanner (com.gamma.scan), Android
 | Name, organisation, e-mail and URL are shown.
@@ -81,7 +87,7 @@ URL):
 |===
 
 If a recipient's camera maps the card poorly, let them use another scanner
-or send them `business-card.vcf` to import.
+or send them the card's `.vcf` file to import.
 
 == Keep it local
 
