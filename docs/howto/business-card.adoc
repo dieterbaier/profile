@@ -32,10 +32,27 @@ On the host, not in the container, because the keychain is there:
 ./gradlew generateBusinessCard
 ----
 
-It reads the card (GET or a CardDAV REPORT, never a write) and writes
-`build/business-card/business-card.vcf` and `business-card-qr.png`. The QR code
-is decoded again and compared with the vCard before anything is kept. A card
-too large for a QR code fails with a message: select fewer properties.
+It reads the contact card once (GET or a CardDAV REPORT, never a write) and
+writes one vCard and one QR code per card of the configuration:
+`build/business-card/business-card-<name>.vcf` and
+`business-card-<name>-qr.png`, or `business-card.vcf` and
+`business-card-qr.png` for a configuration with top-level `fields`. Outputs of
+an earlier run are removed first. Each QR code is decoded again and compared
+with its vCard before anything is kept. A card too large for a QR code fails
+with a message naming the card: select fewer properties.
+
+== Several cards
+
+`cards:` holds one allowlist per card, for example a business card and a
+private card from the same contact card. The private e-mail address and phone
+number (type `home`) reach only a card with `audience: private`, and only
+through a rule that names `type: home`; a rule without type never picks them,
+and any other card refuses such a rule. The private address stays refused on
+every card.
+
+`index` counts among the values that match the rule, from 1, in the order of
+the contact card. Changing the contact in the address book can change that
+order; the summary printed after the run names the properties of each card.
 
 Another configuration file: `-PbusinessCardConfig=<file>` or
 `BUSINESS_CARD_CONFIG`.

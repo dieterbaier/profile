@@ -18,9 +18,19 @@ Feature: Local business card from the own CardDAV contact card
     Then the card holds exactly those, in the order of the allowlist
 
   Scenario: Private properties are never taken over
-    Given an allowlist that names a birthday, a birthplace, a photo, a note, a private address, a private e-mail address or a private phone number
+    Given the allowlist of a card not marked private that names a birthday, a birthplace, a photo, a note, a private address, a private e-mail address or a private phone number
     When the configuration is read
     Then it is refused, naming the property, and a home value matched by a rule without type is left out
+
+Scenario: Only a private card carries the private e-mail address and phone number
+  Given a card marked private with rules naming the type home, and one rule without type
+  When the card is reduced
+  Then it carries the home values its rules name, the rule without type picks no home value, and a private address stays refused
+
+Scenario: Several cards are written from one contact card
+  Given a configuration with a business card and a private card, and outputs of an earlier run
+  When the cards are generated
+  Then each card has its own vCard and QR code, earlier outputs are gone, and a failing card names itself and leaves no output behind
 
   Scenario: An index counts from one
     Given an allowlist rule with an index of zero, a negative number or text

@@ -75,7 +75,7 @@ class BusinessCardTest < Minitest::Test
   end
 
   def test_private_properties_are_never_taken_over
-    # Given: an allowlist that names a birthday, a birthplace, a photo, a note, a private address, a private e-mail address or a private phone number
+    # Given: the allowlist of a card not marked private that names a birthday, a birthplace, a photo, a note, a private address, a private e-mail address or a private phone number
     refused = {
       'BDAY' => { 'property' => 'BDAY' },
       'BIRTHPLACE' => { 'property' => 'birthplace' },
@@ -99,6 +99,59 @@ class BusinessCardTest < Minitest::Test
     assert_includes untyped, 'erika@beispiel.example'
     assert_includes untyped, '+49 170 5550123'
     %w[erika.privat 5550199].each { |absent| refute_includes untyped, absent }
+  end
+
+  def test_only_a_private_card_carries_the_private_e_mail_address_and_phone_number
+    # Given: a card marked private with rules naming the type home, and one rule without type
+    config = { 'audience' => 'private',
+               'fields' => ['FN', 'N', { 'property' => 'EMAIL', 'type' => 'home' }, { 'property' => 'TEL', 'type' => 'home' }, 'EMAIL'] }
+
+    # When: the card is reduced
+    card = BusinessCard.compact_card(SOURCE, rules(config))
+
+    # Then: it carries the home values its rules name, the rule without type picks no home value, and a private address stays refused
+    emails = card.lines.grep(/\AEMAIL/)
+    assert_equal ["EMAIL;TYPE=INTERNET,HOME:erika.privat@example.org\r\n", "EMAIL;TYPE=INTERNET,WORK:erika@beispiel.example\r\n"], emails
+    assert_includes card, 'TEL;TYPE=HOME,VOICE:+49 69 5550199'
+    error = assert_raises(BusinessCard::Error) { rules(config.merge('fields' => ['FN', { 'property' => 'ADR', 'type' => 'home' }])) }
+    assert_includes error.message, 'ADR'
+    error = assert_raises(BusinessCard::Error) { rules(config.merge('audience' => 'privat')) }
+    assert_includes error.message, 'audience must be private or business'
+  end
+
+  def test_several_cards_are_written_from_one_contact_card
+    # Given: a configuration with a business card and a private card, and outputs of an earlier run
+    config = { 'cards' => {
+      'business' => { 'fields' => ['FN', 'N', 'ORG', { 'property' => 'EMAIL', 'type' => 'work' }] },
+      'private' => { 'audience' => 'private', 'fields' => ['FN', 'N', { 'property' => 'EMAIL', 'type' => 'home' }] }
+    } }
+
+    Dir.mktmpdir('business-cards') do |dir|
+      %w[business-card.vcf business-card-qr.png business-card-old.vcf].each { |file| File.write(File.join(dir, file), 'stale') }
+
+      # When: the cards are generated
+      generated = BusinessCard.generate(SOURCE, config, dir, qr_command: qr_command)
+
+      # Then: each card has its own vCard and QR code, earlier outputs are gone, and a failing card names itself and leaves no output behind
+      assert_equal %w[business-card-business-qr.png business-card-business.vcf business-card-private-qr.png business-card-private.vcf],
+                   Dir.children(dir).sort
+      assert_includes File.read(File.join(dir, 'business-card-business.vcf')), 'Beispiel GmbH'
+      refute_includes File.read(File.join(dir, 'business-card-business.vcf')), 'erika.privat'
+      assert_includes File.read(File.join(dir, 'business-card-private.vcf')), 'erika.privat@example.org'
+      generated.each_value { |result| assert_equal result[:card], decoded(result[:paths].last) }
+
+      large = config.merge('cards' => config['cards'].merge('private' => { 'fields' => ['FN', 'N', 'TITLE'] }))
+      error = assert_raises(BusinessCard::Error) do
+        BusinessCard.generate(SOURCE.sub('TITLE:Architektin', "TITLE:#{'Architektur ' * 300}"), large, dir, qr_command: qr_command)
+      end
+      assert_match(/\Acard private: .*does not fit into a QR code/, error.message)
+      assert_empty Dir.children(dir)
+    end
+    error = assert_raises(BusinessCard::Error) do
+      BusinessCard.cards_from('cards' => { 'business' => { 'fields' => ['FN', 'N', { 'property' => 'TEL', 'type' => 'home' }] } })
+    end
+    assert_match(/\Acard business: .*only a card with audience: private/, error.message)
+    assert_raises(BusinessCard::Error) { BusinessCard.cards_from('cards' => { 'Privat Karte' => { 'fields' => %w[FN N] } }) }
   end
 
   def test_an_index_counts_from_one
@@ -278,7 +331,10 @@ class BusinessCardTest < Minitest::Test
     assert_match(%r{\Ahttps://carddav\.example\.org/}, carddav.fetch('resource'))
     assert_equal 'USER', carddav.fetch('username')
     refute carddav.fetch('password').key?('value'), 'the template must not hold a password'
-    assert_equal %w[FN N], template.fetch('fields').first(2).map { |field| field.fetch('property') }
-    BusinessCard.rules_from(template)
+    cards = template.fetch('cards')
+    assert_equal %w[business private], cards.keys
+    cards.each_value { |card| assert_equal %w[FN N], card.fetch('fields').first(2).map { |field| field.fetch('property') } }
+    assert_equal 'private', cards.dig('private', 'audience')
+    assert_equal %w[business private], BusinessCard.cards_from(template).keys
   end
 end
