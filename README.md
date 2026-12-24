@@ -46,6 +46,7 @@ publishing workflow.
 * 🎯 Deterministic builds (no “works on my machine”)
 * 🧭 architecture-knowledge-toolkit style architecture metadata, ADRs, quality scenarios, risks, validation, and generated traceability
 * 🪪 Profile artifact metadata for articles, shorts, CV, README, profile pages, and project entries
+* 📇 Contact page at a stable address with a QR code, and a local vCard business card with its own QR code
 
 ---
 
@@ -282,6 +283,8 @@ Available tasks:
 | Profile artifact index     | `src-content/profile/generated/profile-artifact-index.adoc` |
 | Architecture traceability  | `src-content/docs/arc42/generated/traceability-matrix.adoc` |
 | Social network profile texts | `build/socialnetwork/` (not deployed) |
+| Contact page QR code       | `build/contact-qr/dieterbaier-contact-qr.png`, deployed as `build/site/assets/contact/` |
+| Business card (vCard, QR code) | `build/business-card/` (local only, not deployed) |
 
 Additional needed artifacts are copied during the build process to the according directories.
 
@@ -334,6 +337,42 @@ configured in `src-content/socialnetwork/targets.yaml`. LinkedIn and
 Sessionize document no limit for these fields, so none is set there; check that
 the editor accepts each text when copying it. The Mastodon biography is checked
 against its 500 characters, and a longer slogan fails the build.
+
+### Contact page and QR codes
+
+There are two QR codes, and they hold different things.
+
+**The contact page QR code** encodes the stable address
+`https://dieterbaier.eu/contact` (`:contact_url:` in
+`src-content/profile/includes/profileLinks.adoc`), which is printed in e-mail
+signatures and on slides. The server redirects it to the contact page of each
+language (`src-content/theme/.htaccess`). The page lists the released channels
+(LinkedIn, Mastodon, Threema, GitHub, GitLab, Sessionize) and shows the QR code.
+
+```bash
+./gradlew generateContactQrCode   # build/contact-qr/dieterbaier-contact-qr.png
+./gradlew buildSite               # copies it to build/site/assets/contact/, then runs verifySiteContactPage
+./gradlew testContactPage         # behaviour tests (features/contact-page.feature)
+```
+
+`verifySiteContactPage` runs after every `buildSite`. It fails when a language
+page is missing, a released channel is not linked, unreleased contact data
+appears, or the QR code does not decode to the stable address. After every site
+upload, the CI job `verify-contact-address` requests the live address and passes
+only when it ends at `/contact.html` on the same origin (#173).
+
+**The business card QR code** holds a whole vCard, so it works without a
+network. It is read from the own CardDAV contact card through an allowlist kept
+outside the repository, generated only on request on the host, and never
+deployed or uploaded (#172):
+
+```bash
+./gradlew generateBusinessCard    # build/business-card/*.vcf and *-qr.png, local only
+./gradlew testBusinessCard        # behaviour tests with synthetic contacts only
+```
+
+Setup, several cards and the device check are described in
+[Generate the business card](docs/howto/business-card.adoc).
 
 ---
 
@@ -455,7 +494,7 @@ Each deployment target has its own GitHub Actions job. This allows a failed targ
     update-profile.yml  # The CI/CD github action description
     check-credentials.yml # Proves the deployment credentials without deploying
 docs/
-  howto/                # Operating instructions, e.g. rotating deployment credentials
+  howto/                # Operating instructions, e.g. rotating deployment credentials, generating the business card
 src-content/
   docs/ 
     arc42/              # Toolkit-style arc42 architecture documentation
