@@ -278,3 +278,11 @@ Kategorie. Die Szenarien prüften den Abruf über einen simulierten
 CardDAV-Server und alles danach, den Aufruf von `security` davor nicht. Der
 erste echte Lauf scheiterte genau dort. Gefangen hätte es: ein Test, der den
 gebauten Aufruf ansieht (`d4e3617`).
+
+=== Nachtrag vom 2026-12-24
+
+Threema-Prüfung der Kontaktseite (2026-12-24):: Erste Kategorie. Die Prüfung
+verlangte das `<span>` mit dem Namen direkt hinter dem `<a>`, weil Threema der
+einzige Kanal ohne Icon war. Mit dem ersten Icon schlug sie fehl, obwohl der
+Link weiter benannt war. Gefangen hätte es: ein zweites Markup für denselben
+Kanal (`3c4f952`).

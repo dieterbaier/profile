@@ -1,0 +1,47 @@
+== Day 23 — 24 December 2026: Was die Suche nicht fand
+
+Ein kleiner Tag ohne Issue. PR #178 kam per Rebase auf `main` (`3c4f952`,
+`f9b3140`). Er brachte ein Threema-Icon auf der Kontaktseite und einen
+README-Abschnitt zu den beiden QR-Codes. Der Lauf `51647492666` auf `f9b3140`
+war grün. Außerdem entstand #179: Die persönlichen Kontaktdaten der lokalen Builds
+sollen aus der CardDAV-Kontaktkarte kommen statt aus `.env`.
+
+=== Die Prüfung kannte nur die Form ohne Icon
+
+Ich hatte `Threema_Private_App_Icon.png` in `src-content/theme/icons/` gelegt und
+in `contactpage.adoc` vor den Namen gesetzt. `buildSite` schlug danach fehl, und
+zwar nicht beim Rendern, sondern in `verifySiteContactPage`: „contact.html does not
+name the Threema contact“, ebenso für `en/contact.html`.
+
+Die Prüfung in `scripts/verify-contact-page.rb` verlangte, dass das `<span>` mit
+dem Namen direkt auf das öffnende `<a>` folgt. Gemeint war: Der Threema-Link ist
+im Text benannt. Plausibel war die Form, weil Threema seit #173 der einzige Kanal
+ohne Icon war. Die Prüfung bildete das eine Markup ab, das es gab. Seit
+`3c4f952` darf ein `<img>` davor stehen, und die Datei heißt wie die übrigen
+Icons `threema.png`.
+
+=== Was die Suche nach dem Namen nicht fand
+
+Bei der Prüfung der Doku meldete der Assistent, dass `testContactPage` und
+`testBusinessCard` weder in der CI noch als Abhängigkeit eines anderen Tasks
+laufen. Ich bat um ein Issue dafür. Vor dem Anlegen sah der Assistent noch
+einmal nach und fand `testAll` (`build.gradle`). Es hängt von jedem Task ab,
+dessen Name mit `test` beginnt, und `pr-check` ruft es auf. Ein Issue entstand
+nicht.
+
+Plausibel war der Befund, weil die Suche nach beiden Namen außerhalb ihrer
+Registrierung nichts fand. Eine leere Suche nach einem Namen belegt aber nur,
+dass niemand ihn ausschreibt. Der Kommentar über `testAll` sagt genau das: Die
+Zuordnung über den Namen ist gewollt, damit ein neuer Test-Task nicht zweimal
+eingetragen werden muss.
+
+=== Die Doku stand neben dem README
+
+Mein Eindruck war, dass die QR-Codes nicht dokumentiert sind, weil das README sie
+nicht nennt. Beschrieben waren sie aber: in `docs/howto/business-card.adoc`, in der
+Verteilungssicht von arc42 und in beiden Feature-Dateien. Es fehlte nur der
+Einstieg. Das README beschreibt seit `f9b3140` beide Codes getrennt, weil sie
+Verschiedenes enthalten: Der Code der Kontaktseite enthält eine Adresse, der Code
+der Visitenkarte die ganze vCard.
+
+Der Tag ist geschlossen.

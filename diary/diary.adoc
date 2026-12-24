@@ -67,6 +67,8 @@ include::2026-12-20-richtig-an-der-alten-stelle.adoc[]
 
 include::2026-12-23-was-der-bericht-verriet.adoc[]
 
+include::2026-12-24-was-die-suche-nicht-fand.adoc[]
+
 include::toolkit-validation.adoc[]
 
 include::working-agreements.adoc[]
