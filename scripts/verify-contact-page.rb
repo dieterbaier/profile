@@ -127,7 +127,7 @@ module ContactPage
         problems << "#{page} does not link #{channel}" unless url.to_s.empty? || href?(html, url)
       end
       problems << "#{page} does not link its own stable address" unless href?(html, contact_url)
-      problems << "#{page} does not name the Threema contact" unless html =~ /href="#{Regexp.escape(links['threema_url'].to_s)}"[^>]*>\s*<span[^>]*>Threema</
+      problems << "#{page} does not name the Threema contact" unless html =~ /href="#{Regexp.escape(links['threema_url'].to_s)}"[^>]*>\s*(?:<img[^>]*>\s*)?<span[^>]*>Threema</
       unreleased(html).each { |what| problems << "#{page} carries #{what}" }
       unreleased_channels(html, links).each { |what| problems << "#{page} #{what}" }
       problems << "#{page} does not show the QR code" unless html.include?(QR_IMAGE)

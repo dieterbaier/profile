@@ -12,7 +12,7 @@
 <ul class="contact-channels">
 <li><a href="{linkedin_url}" target="_blank" rel="noopener"><img src="{iconsdir}/linkedin-in.png" alt=""><span class="contact-channel-name">LinkedIn</span></a><span class="contact-channel-note">{ui_contact_linkedin}</span></li>
 <li><a href="{mastodon_url}" target="_blank" rel="me noopener"><img src="{iconsdir}/mastodon.png" alt=""><span class="contact-channel-name">Mastodon</span></a><span class="contact-channel-note">{ui_contact_mastodon}</span></li>
-<li><a href="{threema_url}" target="_blank" rel="noopener"><span class="contact-channel-name">{ui_contact_threema_label}</span></a><span class="contact-channel-note">{ui_contact_threema}</span></li>
+<li><a href="{threema_url}" target="_blank" rel="noopener"><img src="{iconsdir}/threema.png" alt=""><span class="contact-channel-name">{ui_contact_threema_label}</span></a><span class="contact-channel-note">{ui_contact_threema}</span></li>
 <li><a href="{github_url}" target="_blank" rel="noopener"><img src="{iconsdir}/github.png" alt=""><span class="contact-channel-name">GitHub</span></a><span class="contact-channel-note">{ui_contact_github}</span></li>
 <li><a href="{gitlab_url}" target="_blank" rel="noopener"><img src="{iconsdir}/gitlab.png" alt=""><span class="contact-channel-name">GitLab</span></a><span class="contact-channel-note">{ui_contact_gitlab}</span></li>
 <li><a href="{sessionize_url}" target="_blank" rel="noopener"><img src="{iconsdir}/microphone.png" alt=""><span class="contact-channel-name">Sessionize</span></a><span class="contact-channel-note">{ui_contact_sessionize}</span></li>
