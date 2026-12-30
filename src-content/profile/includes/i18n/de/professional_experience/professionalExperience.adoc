@@ -20,3 +20,5 @@ endif::[]
 --
 // Reset, so the next station does not inherit the link.
 :pe-company-url!:
+// A station without a description file has no description (#192).
+:pe-description-file!:
