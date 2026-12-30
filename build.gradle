@@ -747,6 +747,28 @@ tasks.register('confirmSocialNetworkProfiles') {
     }
 }
 
+// Read-only reconciliation of the vutuv.de profile with the public profile
+// sources (#183, ADR-014). Run by hand, never by CI: it reads a live profile with
+// the owner's token. The token and the privacy values reach the one process
+// that needs them through its environment, never as arguments; the build
+// passes their names only.
+tasks.register('checkVutuvProfile') {
+    description = 'Compares the vutuv.de profile with the public profile sources and writes build/vutuv/report.md; reads only.'
+    group = 'documentation'
+    outputs.upToDateWhen { false }
+
+    doLast {
+        def variables = privacyCheckEnvironment()
+        def token = env('VUTUV_TOKEN')
+        if (token) { variables['VUTUV_TOKEN'] = token }
+        execOperations.exec {
+            commandLine 'ruby', 'scripts/vutuv-profile.rb', 'check',
+                    '--report', layout.buildDirectory.file('vutuv/report.md').get().asFile.absolutePath
+            environment variables
+        }
+    }
+}
+
 def agentAdapterInputs = {
     inputs.files(fileTree('skills') { include '**/SKILL.md' })
     inputs.files('scripts/build-agent-adapters.js', 'scripts/check-agent-adapters.js')
@@ -1785,6 +1807,23 @@ tasks.register('testSocialNetworkProfiles') {
     doLast {
         execOperations.exec {
             commandLine 'ruby', '-Itest', 'test/social_network_profiles_test.rb'
+        }
+    }
+}
+
+tasks.register('testVutuvProfile') {
+    description = 'Runs the vutuv profile reconciliation behaviour tests against a stub.'
+    group = 'verification'
+    inputs.files('scripts/vutuv-profile.rb', 'scripts/check-private-contact-data.rb', 'scripts/validate-profile-metamodel.rb',
+                 'test/vutuv_profile_test.rb', 'features/vutuv-profile.feature', 'src-content/socialnetwork/vutuv.yaml',
+                 'src-content/profile/includes/profileLinks.adoc')
+    inputs.files(fileTree('src-content/profile/includes/i18n/de') {
+        include 'profile/**', 'professional_experience/**', 'skills/**'
+    })
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', '-Itest', 'test/vutuv_profile_test.rb'
         }
     }
 }
