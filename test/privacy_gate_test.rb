@@ -120,6 +120,10 @@ class PrivacyGateTest < Minitest::Test
       'spelled.html' => '<p>Erika.Private [at] example [dot] org</p>',
       'separators.html' => '<p>Telefon: 0170 / 555-01 23</p>',
       'country.html' => '<a href="tel:+491705550123">Anrufen</a>',
+      'tab.html' => "<p>Telefon: +49 170\t5550123</p>",
+      'narrow.html' => "<p>Telefon: +49\u202F170\u202F555\u200901\u202F23</p>",
+      'dash.html' => "<p>Telefon: 0170\u2013555\u20110123</p>",
+      'wrapped.html' => "<p>Telefon: 0170\n5550123</p>",
       'street.html' => '<p>Beispielstr. 17 a<br>12345 Irgendwo</p>',
       'split.html' => '<p>Beispiel<span>strasse</span> 17a</p>'
     }
@@ -135,6 +139,8 @@ class PrivacyGateTest < Minitest::Test
       assert_equal 'email', found['spelled.html']
       assert_equal 'phone', found['separators.html']
       assert_equal 'phone', found['country.html']
+      # And: a tab, a narrow no-break space, a thin space, a dash or a line break hides no number (#190)
+      %w[tab.html narrow.html dash.html wrapped.html].each { |page| assert_equal 'phone', found[page], page }
       assert_equal 'address', found['street.html']
       assert_equal 'address', found['split.html']
       assert_empty scanner.unreadable
