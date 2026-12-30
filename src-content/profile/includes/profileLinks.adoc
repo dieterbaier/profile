@@ -16,8 +16,8 @@
 // Fediverse profile (#170, #180), listed next to LinkedIn. The account lives on
 // vutuv.de; the channel is named after the network, not the server, so a move
 // changes these two values only. Its links carry rel="me", in the contact block
-// and in every page's head, so the server can verify dieterbaier.eu as the
-// owner's site.
+// and in every page's head, and so offer the server a verification link for
+// dieterbaier.eu; whether the server recognises it is checked on the platform.
 :fediverse_url: https://vutuv.de/brdietdidi
 // The same account as a fediverse handle: fediverse:creator in every page's
 // head credits it as the author when a page is shared in the fediverse.
