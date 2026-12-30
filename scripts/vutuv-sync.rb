@@ -292,7 +292,20 @@ module VutuvProfile
         raise Error, "Plan: #{op.method} #{op.path} ohne Pflichtfeld #{missing.join(', ')}; nichts geschrieben." unless missing.empty?
 
         op.body.each { |field, value| check_value!(op, field, value, allowed[2].fetch(field)) }
+        check_period!(op) if op.section == :work_experiences && op.method != 'DELETE'
       end
+    end
+
+    # vutuv refuses a station that ends before it starts
+    # (Vutuv.ChangesetHelpers.validate_dates, e85a67d). A PATCH carries only
+    # the years that change, so the period checked is the one the entry has
+    # once the patch is applied. An open end is a period.
+    def check_period!(op)
+      start_year = op.body.key?('start_year') ? op.body['start_year'] : op.remote&.fetch(:start_year, nil)
+      end_year = op.body.key?('end_year') ? op.body['end_year'] : op.remote&.fetch(:end_year, nil)
+      return if start_year.nil? || end_year.nil? || start_year <= end_year
+
+      raise Error, "Plan: #{op.method} #{op.path}: der Zeitraum endet vor seinem Beginn; nichts geschrieben."
     end
 
     def check_value!(op, field, value, (kind, max))
@@ -380,13 +393,8 @@ module VutuvProfile
     return plan unless apply
 
     plan.ops.each_with_index do |op, index|
-      client.write(op.method, op.path, op.body)
-    rescue WriteError => e
-      stop_after_failure(e, index, plan.ops.size, account, plan_path, replan)
-    rescue StandardError => e
-      # Whatever else went wrong, the request may have reached vutuv.
-      uncertain = WriteError.new("#{op.method} #{op.path}: Ausgang unbekannt (#{e.class})", unknown: true)
-      stop_after_failure(uncertain, index, plan.ops.size, account, plan_path, replan)
+      confirm_release!(op, index, plan.ops.size, account, plan_path, replan) if op.method == 'DELETE'
+      write_one(client, op, index, plan.ops.size, account, plan_path, replan)
     end
 
     after = plan.no_requests? ? plan : replan.call
@@ -399,6 +407,30 @@ module VutuvProfile
     end
 
     after
+  end
+
+  def self.write_one(client, op, index, total, account, plan_path, replan)
+    client.write(op.method, op.path, op.body)
+  rescue WriteError => e
+    stop_after_failure(e, index, total, account, plan_path, replan)
+  rescue StandardError => e
+    # Whatever else went wrong, the request may have reached vutuv.
+    uncertain = WriteError.new("#{op.method} #{op.path}: Ausgang unbekannt (#{e.class})", unknown: true)
+    stop_after_failure(uncertain, index, total, account, plan_path, replan)
+  end
+
+  # A DELETE cannot be undone, and the writes before it take time. So right
+  # before each one the profile is read and planned again; only when that
+  # fresh plan still deletes the entry, its release confirmed by title and
+  # organization, is it sent. Otherwise the run stops and nothing more is
+  # deleted. What is left is the moment between that read and the DELETE.
+  def self.confirm_release!(op, index, total, account, plan_path, replan)
+    fresh = replan.call
+    return if fresh.ops.any? { |other| other.method == 'DELETE' && other.path == op.path }
+
+    write_plan(plan_path, Sync.render(account, fresh, heading: 'Rest-Plan vor dem Löschen'))
+    raise Error, "#{op.path}: die Freigabe ist vor dem Löschen nicht mehr bestätigt; nach #{index} von #{total} " \
+                 "Request(s) abgebrochen, nichts gelöscht. Neu berechneter Rest-Plan in #{plan_path}."
   end
 
   # A failed or uncertain write ends the run. The profile is read again and

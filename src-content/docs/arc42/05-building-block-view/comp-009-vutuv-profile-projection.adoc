@@ -68,6 +68,9 @@ It owns:
   what changed, what is only on vutuv, what is ambiguous, and what is only a
   candidate: a likeness that is not a proven identity is never reported as a
   match or a change, unless the owner assigned the entry by its `vutuv_id`;
+  a station without one is proven only when the entry already is it in every
+  compared field, because organization and start year are what the sources
+  correct; any other entry of the same organization is a candidate;
 * planning the writes of the headline, the links, the network accounts, the
   messengers and the stations from a fresh read (`PATCH /me`, `POST`/`PATCH`
   of `/me/links`, `/me/social_media_accounts`, `/me/messengers` and
@@ -76,12 +79,14 @@ It owns:
   years, a month on vutuv is set to null (owner decision, #185), its kind
   stays vutuv's default and no follower is told; with only the
   allowlisted fields (a POST with every field of its endpoint) and within
-  vutuv's limits; sending the plan only with `-Papply`, one request at a time,
+  vutuv's limits, a station's period included (no end before the start, as
+  the entry has it once patched); sending the plan only with `-Papply`, one request at a time,
   never repeating one, and reading again afterwards; a run that leaves an entry
   to clarify does not end as a success;
 * deleting an imported station only when the owner released its id with its
   title and organization in `vutuv.yaml` (`delete_work_experiences`), a fresh
-  read shows it so, and no station claims it, after every other request;
+  read shows it so, and no station claims it, after every other request and
+  only when a read right before the DELETE still plans it;
 * sending the token to `https://vutuv.de/api/2.0` only; any other configured
   address is refused before the token is looked up;
 * passing the report, the whole rendered plan and every value as it is sent

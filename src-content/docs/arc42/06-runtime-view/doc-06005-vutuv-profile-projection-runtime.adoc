@@ -63,12 +63,13 @@ Owner -> Report : reads differences
 @enduml
 ----
 
-A remote entry is matched with a source entry by a proven identity: the same
-organization name and start year, the same address up to the case of scheme and
+A remote entry is matched with a source entry by a proven identity: for a
+station without an assignment, an entry that already is it in every compared
+field; the same address up to the case of scheme and
 host, a default port and an empty path (userinfo, path, query and fragment stay
 exact), the same provider with the same handle or contact, the same tag name
-up to case. A likeness, such as one organization name inside the other, no
-start year on vutuv, http against https, a trailing slash below the root, or
+up to case. A likeness, such as a station entry of the same organization or
+one organization name inside the other, whatever role and years, http against https, a trailing slash below the root, or
 the same provider with another handle or contact, makes the entry a candidate
 to clarify, never a match. A proven entry outranks the ones that only resemble
 it; those stay untouched. Several proven entries make the entry ambiguous; none
@@ -110,6 +111,9 @@ Owner -> Plan : reads requests, entries to clarify
 Owner -> Sync : run -Papply (write token)
 Sync -> Vutuv : read again, plan again, gate again
 loop each planned request, released deletions last
+  opt DELETE
+    Sync -> Vutuv : read again, plan again: still released?
+  end
   Sync -> Vutuv : POST / PATCH / DELETE
 end
 Sync -> Vutuv : read again
@@ -130,7 +134,11 @@ when the source corrects its organization or start year; a month vutuv holds
 is set to null, because the sources state years only and none is invented. A
 station only on vutuv is deleted only when the owner released its id with the
 title and organization it has in the fresh read; one that changed since is to
-clarify, and one vutuv no longer has needs nothing.
+clarify, and one vutuv no longer has needs nothing. Right before each DELETE the
+profile is read and planned again; when that plan no longer deletes the entry,
+the run stops and nothing more is deleted. A station that would end before it
+starts, as vutuv would have it once patched, stops the plan before the first
+write.
 
 === Scenario 4: A Write Fails
 
@@ -148,7 +156,8 @@ success in either case.
 The report is the state at the time of the run. Whether vutuv recognises the
 website through `rel="me"` is checked on the platform, not here; changing the
 address of a verified link drops vutuv's mark, and the plan says so. A
-deleted station cannot be restored by the projection; its release in
+deleted station cannot be restored by the projection, and an edit made on
+vutuv between the last read and a DELETE is not seen; its release in
 `vutuv.yaml` is the owner's decision. The tags and publications are written by
 https://github.com/dieterbaier/profile/issues/186[#186] and
 https://github.com/dieterbaier/profile/issues/187[#187].

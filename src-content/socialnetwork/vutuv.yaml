@@ -73,8 +73,9 @@ messengers:
 # LinkedIn import with roles, organizations and years that are not
 # necessarily right; the sources lead and the assigned entry is brought in
 # line with them, months removed (owner decisions of 2026-12-30, #185). A
-# station without an assignment is matched only by the same organization and
-# start year, otherwise created.
+# station without an assignment is matched only by an entry that already is it
+# in every field; an entry of the same organization is to clarify, and a
+# station with none is created.
 work_experiences:
   - station: Commerzbank
     vutuv_id: 01a2c1a3-895f-716c-99f0-0b01979af8f6
