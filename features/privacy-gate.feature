@@ -15,6 +15,7 @@ Feature: Privacy gate for private contact data
     Given private values for e-mail, phone and address
     When pages carry them as entities, percent-encoded, in another case, with other separators, with the country code or with a shortened street
     Then each of them is reported with its category
+    And a tab, a narrow no-break space, a thin space, a dash or a line break hides no number
 
   Scenario: Released data is not a finding
     Given private values for e-mail, phone and address

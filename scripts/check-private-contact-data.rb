@@ -213,8 +213,11 @@ module PrivateContactData
 
     # Runs of digits and the separators a phone number is written with, reduced
     # to their digits. A `tel:` link and a written number are both such a run.
+    # Any white space separates, a tab, a line break and the Unicode spaces such
+    # as the narrow no-break space included, and so does any dash (#190): the
+    # gate fails closed, so a separator it does not know must not hide a number.
     def phone_runs(text)
-      text.scan(/\d[\d  \-\/().]*\d/).map { |run| run.gsub(/\D/, '') }
+      text.scan(/\d[\d\s\p{Zs}\p{Pd}\/().]*\d/).map { |run| run.gsub(/\D/, '') }
     end
 
     def address(text)
