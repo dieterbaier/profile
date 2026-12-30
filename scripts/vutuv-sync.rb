@@ -1,8 +1,9 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Writes the headline, the links and the network accounts of the vutuv.de
-# profile from the public profile sources (#181, slice #184, ADR-014).
+# Writes the headline, the links, the network accounts and the messengers of
+# the vutuv.de profile from the public profile sources (#181, slice #184,
+# ADR-014).
 #
 # Every run reads the profile fresh, compares it with the sources the way
 # checkVutuvProfile does (scripts/vutuv-profile.rb) and derives a plan from that
@@ -78,23 +79,28 @@ module VutuvProfile
   end
 
   module Sync
-    SECTIONS = %i[headline links social_media_accounts].freeze
+    SECTIONS = %i[headline links social_media_accounts messengers].freeze
 
     # Every request a plan may hold, with exactly the fields it may carry
-    # (vutuv.de/developers/reference). Anything else, such as
+    # (vutuv.de/developers/reference; messengers from the vutuv source,
+    # e85a67d, Vutuv.Profiles.Messenger). Anything else, such as
     # announce_to_followers?, stops the run.
     ALLOWED = [
       ['PATCH', %r{\A/me\z}, %w[headline]],
       ['POST', %r{\A/me/links\z}, %w[value description]],
       ['PATCH', %r{\A/me/links/[A-Za-z0-9-]+\z}, %w[value description]],
       ['POST', %r{\A/me/social_media_accounts\z}, %w[provider value]],
-      ['PATCH', %r{\A/me/social_media_accounts/[A-Za-z0-9-]+\z}, %w[provider value]]
+      ['PATCH', %r{\A/me/social_media_accounts/[A-Za-z0-9-]+\z}, %w[provider value]],
+      ['POST', %r{\A/me/messengers\z}, %w[provider value]],
+      ['PATCH', %r{\A/me/messengers/[A-Za-z0-9-]+\z}, %w[provider value]]
     ].freeze
 
     # The lengths vutuv accepts (Vutuv.Accounts.User, Vutuv.Profiles.Url,
-    # Vutuv.Profiles.SocialMediaAccount, vutuv e85a67d). Checked here, so a
+    # Vutuv.Profiles.SocialMediaAccount, Vutuv.Profiles.Messenger, vutuv e85a67d). Checked here, so a
     # plan that would be refused halfway is refused before the first write.
-    LIMITS = { 'headline' => 255, 'value' => 255, 'description' => 45 }.freeze
+    # A provider is a string column (varchar 255) checked against vutuv's own
+    # list on write; every allowlisted field has a limit here.
+    LIMITS = { 'headline' => 255, 'value' => 255, 'description' => 45, 'provider' => 255 }.freeze
 
     Op = Struct.new(:method, :path, :body, :section, :local, :remote, :note, keyword_init: true)
     Plan = Struct.new(:ops, :open, :untouched, keyword_init: true) do
@@ -143,6 +149,9 @@ module VutuvProfile
       when :social_media_accounts
         body = { 'provider' => row.local[:provider], 'value' => row.local[:handle] }
         entry(section, '/me/social_media_accounts', row, body, url_field: 'value')
+      when :messengers
+        body = { 'provider' => row.local[:provider], 'value' => row.local[:contact] }
+        entry(section, '/me/messengers', row, body, url_field: 'value')
       end
     end
 
@@ -160,8 +169,9 @@ module VutuvProfile
     end
 
     def same_value?(section, row)
-      if section == :social_media_accounts
-        row.local[:handle] == row.remote[:handle]
+      case section
+      when :social_media_accounts then row.local[:handle] == row.remote[:handle]
+      when :messengers then row.local[:contact] == row.remote[:contact]
       else
         Compare.url_key(row.local[:url]) == Compare.url_key(row.remote[:url])
       end
@@ -191,12 +201,12 @@ module VutuvProfile
       end
     end
 
-    TITLES = { headline: 'Headline', links: 'Links', social_media_accounts: 'Netzwerkprofile' }.freeze
+    TITLES = { headline: 'Headline', links: 'Links', social_media_accounts: 'Netzwerkprofile', messengers: 'Messenger' }.freeze
 
     def render(account, plan, heading: 'Plan')
       lines = ["# vutuv-#{heading}: #{account}", '',
                'Erzeugt von `./gradlew syncVutuvProfile`. Ohne `-Papply` wird nichts geschrieben.',
-               'Verwaltet werden Headline, Links und Netzwerkprofile (`src-content/socialnetwork/vutuv.yaml`).', '',
+               'Verwaltet werden Headline, Links, Netzwerkprofile und Messenger (`src-content/socialnetwork/vutuv.yaml`).', '',
                "## Requests: #{plan.ops.empty? ? 'keine, das Profil entspricht den Quellen' : plan.ops.size}"]
       lines += list(plan.ops) { |op| "`#{op.method} #{op.path}` #{JSON.generate(op.body)}#{op.note ? " · #{op.note}" : ''}" }
       lines += ['', "## Zu klären, kein Request: #{plan.open.size}"]

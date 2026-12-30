@@ -52,6 +52,7 @@ class VutuvProfileTest < Minitest::Test
       work_experiences: [{ title: 'Architektin', organization: 'Beispiel GmbH', start_year: 2015, end_year: nil }],
       links: [{ url: 'https://erika.example/kontakt', description: 'Kontakt' }],
       social_media_accounts: [{ provider: 'GitHub', url: 'https://github.example/erika' }],
+      messengers: [{ provider: 'Threema', contact: 'ERIKA123' }],
       tags: [{ name: 'Domain Driven Design' }],
       publications: [{ title: 'Ein Artikel', url: 'https://erika.example/a.html', published_year: 2026 }]
     }
@@ -66,6 +67,7 @@ class VutuvProfileTest < Minitest::Test
       'work_experiences' => [{ 'id' => 'w1', 'title' => 'Architektin', 'organization' => 'Beispiel', 'start' => '2015-03', 'end' => nil }],
       'links' => [{ 'id' => 'l1', 'url' => 'https://erika.example/kontakt', 'description' => 'Kontakt' }],
       'social_media_accounts' => [{ 'id' => 's1', 'provider' => 'GitHub', 'url' => 'https://github.example/erika' }],
+      'messengers' => [{ 'id' => 'm1', 'provider' => 'Threema', 'contact' => 'ERIKA123' }],
       'tags' => [{ 'id' => 't1', 'name' => 'Domain Driven Design', 'endorsements' => 2 }],
       'publications' => [{ 'id' => 'p1', 'title' => 'Ein Artikel', 'url' => 'https://erika.example/a.html', 'published' => '2026-02' }]
     }.merge(overrides)
@@ -464,8 +466,11 @@ class VutuvProfileTest < Minitest::Test
       refute station.key?(:start_month), 'a month would be invented'
     end
     assert_equal [{ title: 'Ein Artikel', url: 'https://dieterbaier.eu/articles/a.html', published_year: 2026 }], local[:publications]
-    assert_equal %w[LinkedIn GitHub], local[:social_media_accounts].map { |account| account[:provider] }
-    assert_equal %w[Kontakt GitLab Sessionize], local[:links].map { |link| link[:description] }
+    # And: LinkedIn is the one network account, code forges are website links, Threema is a messenger (owner decision, #184)
+    assert_equal %w[LinkedIn], local[:social_media_accounts].map { |account| account[:provider] }
+    assert_equal %w[Kontakt GitLab Sessionize GitHub], local[:links].map { |link| link[:description] }
+    assert_equal %w[Threema], local[:messengers].map { |messenger| messenger[:provider] }
+    refute_empty local[:messengers].first[:contact]
 
     # And: a timeframe that holds no years fails rather than being guessed
     sources = VutuvProfile::Sources.new(root: ROOT, config: config, publications: cv)

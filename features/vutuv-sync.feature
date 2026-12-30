@@ -1,5 +1,6 @@
-# Living documentation for writing the headline, the links and the network
-# accounts of the vutuv.de profile from the public profile sources.
+# Living documentation for writing the headline, the links, the network
+# accounts and the messengers of the vutuv.de profile from the public profile
+# sources.
 #
 # Bridged to: test/vutuv_sync_test.rb (classic Minitest, no native BDD runner
 # in this repository). Each scenario maps to a test method named after the
@@ -11,9 +12,9 @@
 # only -Papply writes. Issue #184, parent #181, quality scenarios QS-007 and
 # QS-008. The tests run against a stub, never against vutuv.
 
-Feature: The vutuv headline, links and network accounts follow the profile sources
+Feature: The vutuv headline, links, network accounts and messengers follow the profile sources
   As the owner of the profile
-  I want to bring the headline, the links and the network accounts on vutuv in line with my sources
+  I want to bring the headline, the links, the network accounts and the messengers on vutuv in line with my sources
   So that the smallest writing step runs with every safeguard before structured sections follow
 
   Scenario: A plan without apply writes nothing
@@ -28,6 +29,12 @@ Feature: The vutuv headline, links and network accounts follow the profile sourc
     Then exactly the planned requests are sent, each with only its allowed fields
     And the network account is written as provider and handle
     And a second run with unchanged data sends no request
+
+  Scenario: A messenger is written as provider and contact
+    Given a profile without a messenger, and one whose Threema id differs from the source
+    When the profile is planned with apply
+    Then the missing messenger is created and the differing one is patched, each with provider and contact only
+    And a Threema address that is no contact id stops the run
 
   Scenario: Entries only on vutuv and entries to clarify get no request
     Given a link and a network account only on vutuv, and a link that is only a candidate
@@ -50,6 +57,7 @@ Feature: The vutuv headline, links and network accounts follow the profile sourc
     Given a request with a field the allowlist does not name, and a description longer than vutuv accepts
     When the plan is validated
     Then both stop the run naming request and field
+    And every field the allowlist names has a limit
 
   Scenario: A refused write stops the run and plans the rest again
     Given a vutuv stub that refuses the second write

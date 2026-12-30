@@ -365,8 +365,9 @@ macOS keychain, never from an argument; see
 privacy gate (ADR-013) before it is written. The task runs by hand only, never
 in CI.
 
-The headline, the links and the network accounts are written from the sources
-(#184). Every run reads the profile fresh and plans from that read:
+The headline, the links, the network account (LinkedIn) and the messenger
+(Threema) are written from the sources (#184); GitHub, GitLab, Sessionize and
+the contact page are website links. Every run reads the profile fresh and plans from that read:
 
 ```bash
 ./gradlew syncVutuvProfile           # build/vutuv/plan.md, sends nothing

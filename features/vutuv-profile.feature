@@ -104,6 +104,7 @@ Feature: The vutuv profile is reconciled with the profile sources without writin
     Given the public German profile sources
     When they are read for vutuv
     Then the headline is the profile slogan, every station has years only, and a publication keeps title, address and year
+    And LinkedIn is the one network account, code forges are website links, Threema is a messenger
     And a timeframe that holds no years fails rather than being guessed
 
   Scenario: The industries of the skills matrix are no tags
