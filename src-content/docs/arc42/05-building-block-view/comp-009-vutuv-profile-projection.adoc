@@ -7,7 +7,7 @@ owner: "Dieter Baier"
 created: '2026-12-30'
 reviewed: false
 generated: false
-summary: "Reads the vutuv.de profile through its API, reports how the managed fields differ from the public profile sources, and writes the headline, the links, the network accounts and the messengers from them on request."
+summary: "Reads the vutuv.de profile through its API, reports how the managed fields differ from the public profile sources, and writes the headline, the links, the network accounts, the messengers and the stations from them on request."
 tags:
 - component
 - profile
@@ -40,7 +40,8 @@ public profile sources (xref:adr-014-one-way-projection-to-vutuv[ADR-014]),
 tracked as https://github.com/dieterbaier/profile/issues/181[#181]. The first
 slice, https://github.com/dieterbaier/profile/issues/183[#183], reads and
 reports; the second, https://github.com/dieterbaier/profile/issues/184[#184],
-writes the headline, the links, the network accounts and the messengers.
+writes the headline, the links, the network accounts and the messengers; the
+third, https://github.com/dieterbaier/profile/issues/185[#185], the stations.
 
 It owns:
 
@@ -48,7 +49,10 @@ It owns:
   the owner's token, after checking that the token belongs to the configured
   account, and keeping only the managed fields of each response;
 * mapping the public German sources onto those fields: the profile slogan as
-  headline; the stations of the CV by their `pe-*` attributes, with years only;
+  headline; the stations of the CV by their `pe-*` attributes and their
+  description file (a Markdown list), with years only, each identified by its
+  directory and assigned to the imported vutuv entry by `vutuv_id`, so a
+  corrected organization or start year patches that entry;
   the released contact channels from `profileLinks.adoc`: LinkedIn as the one
   network account, because a network account is a social profile and a code
   forge is not (owner decision, #184), identified by provider and handle
@@ -64,14 +68,20 @@ It owns:
   what changed, what is only on vutuv, what is ambiguous, and what is only a
   candidate: a likeness that is not a proven identity is never reported as a
   match or a change, unless the owner assigned the entry by its `vutuv_id`;
-* planning the writes of the headline, the links, the network accounts and the
-  messengers from a fresh read (`PATCH /me`, `POST`/`PATCH` of `/me/links`,
-  `/me/social_media_accounts` and `/me/messengers`; the last is not in the API
-  reference and was checked in the vutuv source, e85a67d), with only the
+* planning the writes of the headline, the links, the network accounts, the
+  messengers and the stations from a fresh read (`PATCH /me`, `POST`/`PATCH`
+  of `/me/links`, `/me/social_media_accounts`, `/me/messengers` and
+  `/me/work_experiences`; messengers and stations were checked in the vutuv
+  source, e85a67d): a station carries role, organization, description and
+  years, a month on vutuv is set to null (owner decision, #185), its kind
+  stays vutuv's default and no follower is told; with only the
   allowlisted fields (a POST with every field of its endpoint) and within
   vutuv's limits; sending the plan only with `-Papply`, one request at a time,
   never repeating one, and reading again afterwards; a run that leaves an entry
   to clarify does not end as a success;
+* deleting an imported station only when the owner released its id with its
+  title and organization in `vutuv.yaml` (`delete_work_experiences`), a fresh
+  read shows it so, and no station claims it, after every other request;
 * sending the token to `https://vutuv.de/api/2.0` only; any other configured
   address is refused before the token is looked up;
 * passing the report, the whole rendered plan and every value as it is sent
@@ -87,17 +97,18 @@ It owns:
   privacy finding. Ids from vutuv go into paths and messages only in the form
   vutuv uses, and an error names only the fields the request carried.
 
-The read slice compares stations by role, organization and years, without the
-description (#185), and publications by title, address and year (#187).
+The read slice compares stations by role, organization, years, months and
+description, and publications by title, address and year (#187).
 
 It does not own:
 
-* writing the stations, the tags and the publications, which follow in
-  https://github.com/dieterbaier/profile/issues/185[#185],
+* writing the tags and the publications, which follow in
   https://github.com/dieterbaier/profile/issues/186[#186] and
   https://github.com/dieterbaier/profile/issues/187[#187]; the read-only check
   keeps a client with a GET method only;
-* deleting an entry; nothing in the projection sends a DELETE;
+* deleting any other entry: a DELETE goes only to a released station, never
+  to a link, an account, a messenger or an entry only on vutuv such as
+  „Lass uns lesen“;
 * the biographies and the pinned post, which stay manual targets of
   xref:comp-008-social-network-profile-generator[COMP-008];
 * languages and qualifications, which have no source the API accepts yet;
@@ -108,13 +119,13 @@ It does not own:
 [cols="1,3", options="header"]
 |===
 | Kind | Description
-| Input | `src-content/socialnetwork/vutuv.yaml`: account, API base, language, keychain service, managed links, network accounts and messengers, assignments by `vutuv_id`
-| Input | `profile_headline.adoc`, `professional_experience/*/master.adoc` and `skills/skills_matrix.adoc` under `src-content/profile/includes/i18n/de/`; `profileLinks.adoc`; `src-content/profile/cv/publications.yaml` with the article metadata
+| Input | `src-content/socialnetwork/vutuv.yaml`: account, API base, language, keychain service, managed links, network accounts and messengers, assignments by `vutuv_id` (also of the stations), stations released for deletion
+| Input | `profile_headline.adoc`, `professional_experience/*/master.adoc` with their `description.adoc` and `skills/skills_matrix.adoc` under `src-content/profile/includes/i18n/de/`; `profileLinks.adoc`; `src-content/profile/cv/publications.yaml` with the article metadata
 | Input | the read token from `VUTUV_TOKEN` (environment or `.env`) or the macOS keychain item `vutuv-profile`; for `-Papply` only, the write token from `VUTUV_WRITE_TOKEN` or `vutuv-profile-write`; never an argument. Set-up: `docs/howto/vutuv-token.adoc`
 | Input | the privacy values of ADR-013 from the environment or `.env`
 | Input | the vutuv API
 | Output | `build/vutuv/report.md` and `build/vutuv/plan.md`, not deployed
-| Output | with `-Papply`: the headline, links, network accounts and messengers on vutuv
+| Output | with `-Papply`: the headline, links, network accounts, messengers and stations on vutuv; released stations deleted
 |===
 
 === Implementation
@@ -151,7 +162,7 @@ ContainerDb(report, "build/vutuv/report.md, plan.md", "Markdown", "differences a
 Rel(owner, projection, "runs checkVutuvProfile, syncVutuvProfile")
 Rel(projection, config, "reads managed fields")
 Rel(projection, sources, "maps onto the managed fields")
-Rel(projection, vutuv, "GET; POST/PATCH of the plan with -Papply")
+Rel(projection, vutuv, "GET; POST/PATCH and released DELETE of the plan with -Papply")
 Rel(projection, gate, "checks report and plan")
 Rel(projection, report, "writes when every check passed")
 @enduml

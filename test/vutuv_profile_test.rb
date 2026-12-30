@@ -49,7 +49,7 @@ class VutuvProfileTest < Minitest::Test
     @config = { 'account' => ACCOUNT, 'api_base' => 'https://vutuv.example/api/2.0', 'language' => 'de' }
     @local = {
       headline: 'Architektin & Beraterin',
-      work_experiences: [{ title: 'Architektin', organization: 'Beispiel GmbH', start_year: 2015, end_year: nil }],
+      work_experiences: [{ title: 'Architektin', organization: 'Beispiel GmbH', start_year: 2015, end_year: nil, start_month: nil, end_month: nil, description: '- Beispielprojekt' }],
       links: [{ url: 'https://erika.example/kontakt', description: 'Kontakt' }],
       social_media_accounts: [{ provider: 'GitHub', url: 'https://github.example/erika' }],
       messengers: [{ provider: 'Threema', contact: 'ERIKA123' }],
@@ -64,7 +64,7 @@ class VutuvProfileTest < Minitest::Test
 
   def remote_sections(overrides = {})
     {
-      'work_experiences' => [{ 'id' => 'w1', 'title' => 'Architektin', 'organization' => 'Beispiel', 'start' => '2015-03', 'end' => nil }],
+      'work_experiences' => [{ 'id' => 'w1', 'title' => 'Architektin', 'organization' => 'Beispiel', 'start' => '2015-03', 'end' => nil, 'description' => '- Beispielprojekt' }],
       'links' => [{ 'id' => 'l1', 'url' => 'https://erika.example/kontakt', 'description' => 'Kontakt' }],
       'social_media_accounts' => [{ 'id' => 's1', 'provider' => 'GitHub', 'url' => 'https://github.example/erika' }],
       'messengers' => [{ 'id' => 'm1', 'provider' => 'Threema', 'contact' => 'ERIKA123' }],
@@ -142,8 +142,8 @@ class VutuvProfileTest < Minitest::Test
   def test_an_entry_several_remote_entries_could_be_is_reported_as_ambiguous
     # Given: a station that two remote entries of the same organization could be
     sections = remote_sections('work_experiences' => [
-                                 { 'id' => 'w1', 'title' => 'Beraterin - APM', 'organization' => 'Beispiel', 'start' => nil, 'end' => nil },
-                                 { 'id' => 'w2', 'title' => 'Beraterin - EDA', 'organization' => 'Beispiel GmbH', 'start' => nil, 'end' => nil }
+                                 { 'id' => 'w1', 'title' => 'Beraterin - APM', 'organization' => 'Beispiel', 'start' => nil, 'end' => nil, 'description' => '- Beispielprojekt' },
+                                 { 'id' => 'w2', 'title' => 'Beraterin - EDA', 'organization' => 'Beispiel GmbH', 'start' => nil, 'end' => nil, 'description' => '- Beispielprojekt' }
                                ])
 
     # When: the profile is checked
@@ -228,7 +228,7 @@ class VutuvProfileTest < Minitest::Test
     # Given: a remote station of an organization whose name only contains the source's, and a link that differs in the case of its path
     @local[:work_experiences] = [{ title: 'Architektin', organization: 'Beispiel', start_year: 2015, end_year: nil }]
     sections = remote_sections(
-      'work_experiences' => [{ 'id' => 'w7', 'title' => 'Architektin', 'organization' => 'Beispiel Solutions', 'start' => '2015-01', 'end' => nil }],
+      'work_experiences' => [{ 'id' => 'w7', 'title' => 'Architektin', 'organization' => 'Beispiel Solutions', 'start' => '2015-01', 'end' => nil, 'description' => '- Beispielprojekt' }],
       'links' => [{ 'id' => 'l1', 'url' => 'https://ERIKA.example/Kontakt', 'description' => 'Kontakt' }]
     )
 
@@ -236,7 +236,7 @@ class VutuvProfileTest < Minitest::Test
     report = check(StubClient.new(me: me, sections: sections))
 
     # Then: the station is a candidate to clarify, not a match or a change
-    assert_match(/^- Kandidat, Zuordnung zu klären: Quelle `Architektin \| Beispiel \| 2015` · vutuv `Architektin \| Beispiel Solutions \| 2015 \[w7\]`/, report)
+    assert_match(/^- Kandidat, Zuordnung zu klären: Quelle `Architektin \| Beispiel \| 2015` · vutuv `Architektin \| Beispiel Solutions \| 2015-01 \[w7\]`/, report)
     refute_match(/^- (übereinstimmend|geändert): Quelle `Architektin \|/, report)
 
     # And: the link with another path case is a different link, the host case is not a difference
@@ -463,8 +463,13 @@ class VutuvProfileTest < Minitest::Test
     local[:work_experiences].each do |station|
       assert_kind_of Integer, station[:start_year]
       assert(station[:end_year].nil? || station[:end_year].is_a?(Integer))
-      refute station.key?(:start_month), 'a month would be invented'
+      assert_nil station[:start_month], 'a month would be invented'
+      assert_nil station[:end_month], 'a month would be invented'
+      assert station[:description].start_with?('- '), "#{station[:station]}: the description is the station's Markdown list"
     end
+    # And: every station is identified by its directory and assigned to the vutuv entry the owner confirmed (#185)
+    assert_equal %w[Commerzbank Novatec Uniquare e3AG envite], local[:work_experiences].map { |station| station[:station] }
+    assert(local[:work_experiences].all? { |station| station[:vutuv_id] }, 'every station is assigned by vutuv_id')
     assert_equal [{ title: 'Ein Artikel', url: 'https://dieterbaier.eu/articles/a.html', published_year: 2026 }], local[:publications]
     # And: LinkedIn is the one network account, code forges are website links, Threema is a messenger (owner decision, #184)
     assert_equal %w[LinkedIn], local[:social_media_accounts].map { |account| account[:provider] }

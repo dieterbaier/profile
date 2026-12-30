@@ -117,6 +117,16 @@ Writing (`syncVutuvProfile -Papply`):
   projection must not send; nothing was sent.
 * `ohne Pflichtfeld …` – a POST lacks a field its endpoint needs; nothing was
   sent.
+* `kein Jahr zwischen 1920 und …`, `darf nur entfernt werden` – a station's
+  year is outside what vutuv accepts, or a month would be set instead of
+  removed; nothing was sent.
+* `vutuv.yaml ordnet unbekannte Station(en) zu`, `gibt … zum Löschen frei, aber
+  eine Station ist diesem Eintrag zugeordnet` – an assignment names no station
+  directory, or a release for deletion names an entry a station is; fix
+  `vutuv.yaml`.
+* `Freigabe zum Löschen zu klären` (in the plan) – a released station has
+  another title or organization on vutuv than when it was released; check it
+  and update or drop the release.
 * `keine absolute http(s)-Adresse`, `Threema-Adresse lässt sich nicht als
   Kontakt abbilden` – a source value vutuv would refuse; fix the attribute in
   `profileLinks.adoc`. A Threema ID has 8 characters of A-Z and 0-9.

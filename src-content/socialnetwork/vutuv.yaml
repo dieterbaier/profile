@@ -67,3 +67,44 @@ social_media_accounts:
 messengers:
   - attribute: threema_url
     provider: Threema
+
+# The stations of the CV, by the directory under professional_experience/,
+# each assigned to the vutuv entry it is. The entries came over from the
+# LinkedIn import with roles, organizations and years that are not
+# necessarily right; the sources lead and the assigned entry is brought in
+# line with them, months removed (owner decisions of 2026-12-30, #185). A
+# station without an assignment is matched only by the same organization and
+# start year, otherwise created.
+work_experiences:
+  - station: Commerzbank
+    vutuv_id: 01a2c1a3-895f-716c-99f0-0b01979af8f6
+  - station: Novatec
+    vutuv_id: 01a2c1a3-895a-73fb-967b-d684c4753a93
+  - station: Uniquare
+    vutuv_id: 01a2c1a3-8969-7e3d-8d7d-c3e645aa2dc9
+  - station: e3AG
+    vutuv_id: 01a2c1a3-895c-792b-927f-5481b29c8589
+  - station: envite
+    vutuv_id: 01a2c1a3-8953-7c72-be53-afe6003c6def
+
+# Imported stations without a counterpart that the owner released for
+# deletion (#185). A DELETE is planned only while a fresh read shows the id
+# with exactly this title and organization and no station claims it; any
+# other entry only on vutuv, such as "Lass uns lesen", is left alone. An id
+# vutuv no longer has is a no-op and may be removed from this list.
+delete_work_experiences:
+  - vutuv_id: 01a2c1a3-896b-7a20-8ac2-8cba7f675c15
+    title: Green-IT Consultant - APM
+    organization: envite consulting
+  - vutuv_id: 01a2c1a3-896d-7c3d-bc78-21a6b50fd99c
+    title: GreenIT Consultant - Event Driven Architecture
+    organization: envite consulting
+  - vutuv_id: 01a2c1a3-8964-70d0-95fb-9ac7649c951e
+    title: Software-Entwickler
+    organization: UNiQUARE Software Development GmbH
+  - vutuv_id: 01a2c1a3-8966-76a3-8ee4-1df9dae7a05d
+    title: Software-Entwickler
+    organization: Bank and Finance Technology
+  - vutuv_id: 01a2c1a3-8961-7bba-a419-33c052babab0
+    title: IT-Berater
+    organization: TRIA IT-Consulting
