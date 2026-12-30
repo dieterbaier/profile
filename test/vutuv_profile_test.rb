@@ -468,7 +468,7 @@ class VutuvProfileTest < Minitest::Test
     assert_equal [{ title: 'Ein Artikel', url: 'https://dieterbaier.eu/articles/a.html', published_year: 2026 }], local[:publications]
     # And: LinkedIn is the one network account, code forges are website links, Threema is a messenger (owner decision, #184)
     assert_equal %w[LinkedIn], local[:social_media_accounts].map { |account| account[:provider] }
-    assert_equal %w[Kontakt GitLab Sessionize GitHub], local[:links].map { |link| link[:description] }
+    assert_equal %w[Kontakt GitLab Sessionize GitHub Arbeitgeber], local[:links].map { |link| link[:description] }
     assert_equal %w[Threema], local[:messengers].map { |messenger| messenger[:provider] }
     refute_empty local[:messengers].first[:contact]
 
