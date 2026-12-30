@@ -53,6 +53,8 @@ The scenario is specified in `features/vutuv-profile.feature` and bridged to
 (https://github.com/dieterbaier/profile/issues/183[#183]). A run against the
 real profile is the owner's.
 
-Once a slice writes (https://github.com/dieterbaier/profile/issues/184[#184]),
-the measure extends to repeatability: a second run with unchanged data makes no
-change.
+Since https://github.com/dieterbaier/profile/issues/184[#184] writes, the
+measure extends to repeatability: a second run of `syncVutuvProfile -Papply`
+with unchanged data sends no request, and no entry that is only likely or
+ambiguous is written. Specified in `features/vutuv-sync.feature`, bridged to
+`test/vutuv_sync_test.rb`.

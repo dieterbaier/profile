@@ -35,11 +35,11 @@ xref:qg-004-correctness[QG-004: Correctness]
 |===
 | Element | Description
 | Source | Site owner, or an AI session working for them
-| Stimulus | a change makes a private contact value reach a page, a PDF, a QR code or a commit
-| Artifact | `build/site`, `build/article-comments`, `build/architecture`, `build/readme`; commits about to be pushed
-| Environment | CI build before deployment; local push with the versioned hooks installed
-| Response | the check fails and names file, scope and category; the deploy jobs do not run and the push is refused
-| Response Measure | no deployed file and no pushed commit contains a configured private value in any of its normalized forms; no check output contains one; a missing configuration in CI fails the build
+| Stimulus | a change makes a private contact value reach a page, a PDF, a QR code, a commit or a request to vutuv
+| Artifact | `build/site`, `build/article-comments`, `build/architecture`, `build/readme`; commits about to be pushed; the plan of `syncVutuvProfile` with every request body
+| Environment | CI build before deployment; local push with the versioned hooks installed; a local run of `syncVutuvProfile` by the owner
+| Response | the check fails and names file, scope and category; the deploy jobs do not run, the push is refused, and no request is sent
+| Response Measure | no deployed file, no pushed commit and no request sent to vutuv contains a configured private value in any of its normalized forms; no check output contains one; a missing configuration in CI or in a run that writes fails it
 |===
 
 === Assumptions
@@ -47,4 +47,6 @@ xref:qg-004-correctness[QG-004: Correctness]
 The check covers the values it is given, in the forms listed in
 xref:adr-013-privacy-gate-for-known-contact-values[ADR-013]. Specified in
 `features/privacy-gate.feature` and bridged to `test/privacy_gate_test.rb`
-(https://github.com/dieterbaier/profile/issues/174[#174]).
+(https://github.com/dieterbaier/profile/issues/174[#174]). The vutuv payload is
+specified in `features/vutuv-sync.feature` and bridged to
+`test/vutuv_sync_test.rb` (https://github.com/dieterbaier/profile/issues/184[#184]).

@@ -284,6 +284,7 @@ Available tasks:
 | Architecture traceability  | `src-content/docs/arc42/generated/traceability-matrix.adoc` |
 | Social network profile texts | `build/socialnetwork/` (not deployed) |
 | vutuv reconciliation report | `build/vutuv/report.md` (not deployed) |
+| vutuv write plan           | `build/vutuv/plan.md` (not deployed) |
 | Contact page QR code       | `build/contact-qr/dieterbaier-contact-qr.png`, deployed as `build/site/assets/contact/` |
 | Business card (vCard, QR code) | `build/business-card/` (local only, not deployed) |
 
@@ -363,6 +364,23 @@ macOS keychain, never from an argument; see
 [Set up the vutuv token](docs/howto/vutuv-token.adoc). The report passes the
 privacy gate (ADR-013) before it is written. The task runs by hand only, never
 in CI.
+
+The headline, the links and the network accounts are written from the sources
+(#184). Every run reads the profile fresh and plans from that read:
+
+```bash
+./gradlew syncVutuvProfile           # build/vutuv/plan.md, sends nothing
+./gradlew syncVutuvProfile -Papply   # sends the plan with the write token
+```
+
+Only proven identities are written; a candidate or an ambiguous entry is
+listed to clarify, and an entry only on vutuv is left alone. A source entry
+that only resembles a vutuv entry is assigned by `vutuv_id` in `vutuv.yaml`.
+The whole plan passes the privacy gate before the first write. A write that
+fails or whose outcome is unknown stops the run without repeating anything;
+the plan is computed again from a fresh read. The write token (`profile:write`)
+is a token of its own, `VUTUV_WRITE_TOKEN` or the keychain item
+`vutuv-profile-write`, and only `-Papply` asks for it.
 
 ### Contact page and QR codes
 

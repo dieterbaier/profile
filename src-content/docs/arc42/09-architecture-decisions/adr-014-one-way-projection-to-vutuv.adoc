@@ -32,7 +32,9 @@ metadata_version: '1.0'
 === Status
 
 Proposed with https://github.com/dieterbaier/profile/issues/181[issue #181]
-and its first slice https://github.com/dieterbaier/profile/issues/183[#183].
+and its first slices https://github.com/dieterbaier/profile/issues/183[#183]
+(reading) and https://github.com/dieterbaier/profile/issues/184[#184]
+(headline, links and network accounts).
 
 === Context
 
@@ -58,16 +60,23 @@ written through its API.
   merge and no CI job reads or writes the profile; the token never reaches CI.
 * **Read before write.** Every run reads the profile first, with the token of
   the configured account, and stops when the token belongs to another account or
-  a read is incomplete. The first slice only reads.
+  a read is incomplete. A write is planned from that fresh read, never from an
+  earlier report, and sent only with `-Papply`.
+* **Proven identity only.** A source entry is written onto the vutuv entry it
+  provably is, or onto the one the owner assigned by its id. A likeness is
+  listed to clarify and gets no request.
+* **Nothing is repeated blindly.** A write that fails or whose outcome is
+  unknown stops the run; the profile is read again and the remaining plan is
+  computed for the owner's next run.
 * **Managed fields only.** `src-content/socialnetwork/vutuv.yaml` names what is
   projected. An entry only on vutuv is reported and left alone; deleting one
   needs a separate, explicit approval of the named entries.
 * **No guessing.** An entry that several remote entries could be is reported as
   ambiguous. Months that the sources do not state are not invented.
 * **Privacy first.** Only public sources are projected, never the personal CV.
-  The report, and every payload that a later slice sends, passes the privacy
-  gate (xref:adr-013-privacy-gate-for-known-contact-values[ADR-013]) before it
-  leaves the process. Neither the token nor a response body is printed.
+  The report, and the whole plan of a run with every payload, passes the
+  privacy gate (xref:adr-013-privacy-gate-for-known-contact-values[ADR-013])
+  before anything leaves the process. Only allowlisted fields are sent. Neither the token nor a response body is printed.
 * **German only.** vutuv holds every field once, with no language
   (https://github.com/dieterbaier/profile/issues/180[#180]).
 
@@ -77,9 +86,9 @@ projection does not confirm them.
 === Consequences
 
 * The CV is maintained once and vutuv follows it on request.
-* A new component, xref:comp-009-vutuv-profile-projection[COMP-009], holds a
-  token of the owner. It is scoped to `profile:read`, and `profile:write` once a
-  slice writes; no other scope.
+* A new component, xref:comp-009-vutuv-profile-projection[COMP-009], holds
+  two tokens of the owner: one scoped to `profile:read` for checks and plans,
+  and one scoped to `profile:write` that only `-Papply` reads; no other scope.
 * The API is an external dependency. vutuv makes only additive changes within
   `/api/2.0` and breaking ones under a new prefix, so a change shows as a failed
   read, not as a wrong write.

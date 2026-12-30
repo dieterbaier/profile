@@ -1,34 +1,42 @@
-= Set up the vutuv token
+= Set up the vutuv tokens
 
-How to give `checkVutuvProfile` access to the vutuv.de profile. Why the profile
-is a one-way projection of the sources is explained in ADR-014, what the
-component does in COMP-009; this page only covers the steps.
+How to give `checkVutuvProfile` and `syncVutuvProfile` access to the vutuv.de
+profile. Why the profile is a one-way projection of the sources is explained in
+ADR-014, what the component does in COMP-009; this page only covers the steps.
+
+There are two tokens. The read token (`profile:read`) serves
+`checkVutuvProfile` and the plan of `syncVutuvProfile`. The write token
+(`profile:write`, which includes reading) is used only by
+`syncVutuvProfile -Papply`, so a plan can never write, and a write token that
+expires or is revoked leaves the checks working.
 
 == Create the token
 
 . Sign in at https://vutuv.de/login (a PIN by e-mail, no password).
 . Open https://vutuv.de/access_tokens and create a personal access token.
-. Give it the scope `profile:read` only. Writing (`profile:write`) is needed
-  once a slice writes (#184); no other scope is ever needed.
+. Give the read token the scope `profile:read` only, the write token
+  `profile:write` only. No other scope is ever needed.
 . Choose the expiry: 30, 90 (default) or 365 days.
 . Copy the token. It starts with `vutuv_pat_` and is shown exactly once.
 
 == Store it
 
-Either in the macOS keychain, which the task reads when `VUTUV_TOKEN` is not
+Either in the macOS keychain, which the tasks read when the variable is not
 set (`-w` without a value prompts for it, so it does not land in the shell
 history):
 
 [source,sh]
 ----
-security add-generic-password -s vutuv-profile -a brdietdidi -w
+security add-generic-password -s vutuv-profile -a brdietdidi -w        # read token
+security add-generic-password -s vutuv-profile-write -a brdietdidi -w  # write token
 ----
 
-or as a line in the local `.env`, which is not versioned:
+or as lines in the local `.env`, which is not versioned:
 
 [source]
 ----
 VUTUV_TOKEN=vutuv_pat_...
+VUTUV_WRITE_TOKEN=vutuv_pat_...
 ----
 
 A variable set in the environment wins over both. Never pass the token as a
@@ -43,10 +51,16 @@ build and no CI job reads the vutuv profile.
 
 [source,sh]
 ----
-./gradlew checkVutuvProfile
+./gradlew checkVutuvProfile          # report, reads only
+./gradlew syncVutuvProfile           # plan, reads only
+./gradlew syncVutuvProfile -Papply   # sends the plan
 ----
 
-The report is written to `build/vutuv/report.md`. The task also needs the
+The report is written to `build/vutuv/report.md`, the plan to
+`build/vutuv/plan.md`. Read the plan before `-Papply`: it lists every request
+with its fields, what is to clarify and what is left alone. A *Kandidat* gets
+no request until it is clarified; when the vutuv entry is the source entry,
+write its id as `vutuv_id` next to the entry in `vutuv.yaml`. The task also needs the
 privacy values of `docs/howto/privacy-check.adoc`: without them it fails rather
 than writing a report. When it stops, the message names the reason, never the
 token or a response, and a report of an earlier run is removed, so no stale
@@ -55,10 +69,13 @@ comparison is left behind.
 Token and address:
 
 * `Kein Token` – neither `VUTUV_TOKEN` nor the keychain item is set.
+* `Kein Schreib-Token` – `-Papply` found neither `VUTUV_WRITE_TOKEN` nor the
+  keychain item `vutuv-profile-write`.
 * `api_base muss https://vutuv.de/api/2.0 sein` – `vutuv.yaml` names another
   address. The token is not even looked up; fix the address in `vutuv.yaml`.
 * `HTTP 401` – the token is wrong, expired or revoked.
-* `HTTP 403` – the token lacks the scope `profile:read`.
+* `HTTP 403` – the token lacks the scope `profile:read`, or for `-Papply`
+  `profile:write`.
 * `Das Token gehört nicht zum Konto` – the token belongs to another account.
 * `GET <path>: SocketError` (or another error class) – vutuv was not reachable;
   run again later.
@@ -91,6 +108,24 @@ The sources and the configuration:
 * `Skill-Gruppe(n) … aus, die die Matrix nicht hat`, `… gehört zu keiner Gruppe`
   – `excluded_skill_groups` and the skills matrix do not fit together.
 
+Writing (`syncVutuvProfile -Papply`):
+
+* `Plan: … steht nicht in der Allowlist`, `mit nicht erlaubten Feldern`, `ist
+  länger als … Zeichen` – the plan holds a request vutuv would refuse or the
+  projection must not send; nothing was sent.
+* `vutuv_id … nennt keinen Eintrag auf vutuv` – the assignment in `vutuv.yaml`
+  is stale; read the report and fix or remove it.
+* `HTTP 422 (Felder: …)` – vutuv refused a write and names the fields. The run
+  stops, repeats nothing and writes the remaining plan from a fresh read.
+* `Ausgang unbekannt` – the connection was lost after a request left. The run
+  stops; the fresh read in the remaining plan shows whether the entry was
+  created. Run the plan again, never the request.
+* `Der erneute Abgleich ist unvollständig` – after a failed write the fresh read
+  failed too; there is no plan. Run `syncVutuvProfile` without `-Papply` once
+  vutuv answers again.
+* `Nach dem Schreiben weicht das Profil noch … ab` – vutuv stored something
+  other than was sent; the plan shows what.
+
 The privacy gate:
 
 * `Privacy-Konfiguration ohne …-Wert` or `unbrauchbar` – the privacy values of
@@ -98,6 +133,8 @@ The privacy gate:
 * `Der Bericht enthielte einen privaten Wert (<category>)` – something read
   from vutuv matches a private value. The message names the category only;
   remove the value on vutuv.
+* `Der Plan enthielte einen privaten Wert (<category>)` – a request would carry
+  a private value; nothing was sent. Fix the source.
 
 The report names what to clarify as well: a *Kandidat* is an entry that only
 resembles a source entry (one organization name inside the other, no start
@@ -108,6 +145,7 @@ assigned until it is clarified;
 == Renew or revoke
 
 A token expires after the chosen period; create a new one and replace the
-keychain item (`security delete-generic-password -s vutuv-profile` first) or
-the `.env` line. A token that may have leaked is revoked at
+keychain item (`security delete-generic-password -s vutuv-profile` or
+`-s vutuv-profile-write` first) or the `.env` line. Keep the write token short
+lived (30 days) and revoke it when the projection is done for now. A token that may have leaked is revoked at
 https://vutuv.de/access_tokens; revocation takes effect with the next request.

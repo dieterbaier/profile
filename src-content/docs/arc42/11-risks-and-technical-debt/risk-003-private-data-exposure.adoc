@@ -20,7 +20,9 @@ metadata_version: '1.0'
 
 Because CV builds can inject private contact data, secrets may be exposed if environment handling is wrong.
 Generated output and commits widen the exposure: PDF metadata, link targets and QR codes carry content no
-source review reads, and a commit address or `Co-authored-by` trailer is published with the push.
+source review reads, and a commit address or `Co-authored-by` trailer is published with the push. The vutuv
+projection adds requests to an external service, which publish what they carry the moment they are sent
+(https://github.com/dieterbaier/profile/issues/184[#184]).
 
 === Assessment
 
@@ -42,3 +44,6 @@ source review reads, and a commit address or `Co-authored-by` trailer is publish
   https://github.com/dieterbaier/profile/issues/174[#174]).
 * Upload only the published targets as CI artifact, so a local-only output such as the personal CV or a
   business card cannot become downloadable.
+* Project only public sources to vutuv, send only allowlisted fields, and check the whole plan before the
+  first request (xref:adr-014-one-way-projection-to-vutuv[ADR-014]). Reviewed with #184: the assessment is
+  unchanged, because the payload passes the same gate as the published targets.
