@@ -83,7 +83,7 @@ released stays visible, and only what is not released is looked for.
 | yes
 | the CV, deliberately
 
-| Public network profiles (LinkedIn, Mastodon, GitHub, GitLab, Sessionize) and the Threema ID
+| Public network profiles (LinkedIn, Fediverse, GitHub, GitLab, Sessionize) and the Threema ID
 | yes
 | site, CV, README, contact page (https://github.com/dieterbaier/profile/issues/173[#173])
 

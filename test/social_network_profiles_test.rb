@@ -154,32 +154,45 @@ class SocialNetworkProfilesTest < Minitest::Test
     end
   end
 
-  def test_mastodon_carries_the_german_slogan_and_a_pinned_post_within_its_limits
+  def test_vutuv_carries_the_slogan_three_biographies_and_a_pinned_post_in_both_languages
     # Given: the real target configuration
     Dir.mktmpdir do |out|
       # When: the social network profiles are generated
       real_profiles(out).generate
 
-      # Then: Mastodon carries two fields, the biography and the pinned post, in German only
+      # Then: vutuv carries headline, short, medium and long biography and the pinned post, in German and English
       checklist = File.read(File.join(out, 'checklist.md'), encoding: 'UTF-8')
-      section = checklist.split(/^## /).find { |part| part.start_with?('Mastodon ') }
-      refute_nil section, 'no Mastodon section in the checklist'
-      assert_includes section, 'Profil: https://hessen.social/@brdietdidi'
+      section = checklist.split(/^## /).find { |part| part.start_with?('vutuv ') }
+      refute_nil section, 'no vutuv section in the checklist'
+      assert_includes section, 'Profil: https://vutuv.de/brdietdidi'
       fields = section.lines.grep(/^- \[/)
-      assert_equal 2, fields.size, "Mastodon should carry two fields: #{fields.inspect}"
-      assert(fields.all? { |field| field.start_with?('- [ ] de · ') }, "Mastodon carries German only: #{fields.inspect}")
+      %w[de en].each do |language|
+        carried = fields.select { |field| field.start_with?("- [ ] #{language} · ") }.map { |field| field[/\(`(\w+)`\)/, 1] }
+        assert_equal %w[headline bio_short bio_medium about pinned], carried, "vutuv #{language}: #{fields.inspect}"
+      end
 
-      # And: the biography is the profile slogan, checked against Mastodon's 500 characters
-      slogan = generated(out, 'de', 'headline').chomp
-      assert_match(%r{de · Biografie \(`headline`\): .*\(#{slogan.length}/500 Zeichen\)}, fields[0])
+      %w[de en].each do |language|
+        # And: the short and the medium biography open with the lead sentence and stay within 50 and 150 words
+        lead = Asciidoctor.load_file(File.join(ROOT, "src-content/profile/includes/i18n/#{language}/profile/profile_lead.adoc"),
+                                     safe: :safe).attr('profile_lead')
+        { 'bio_short' => 50, 'bio_medium' => 150 }.each do |field, words|
+          bio = generated(out, language, field)
+          assert bio.start_with?(lead), "#{language} #{field} does not open with the lead sentence"
+          count = bio.split.count { |token| token.match?(/[\p{L}\p{N}]/) }
+          assert_operator count, :<=, words, "#{language} #{field}: #{count} words"
+          assert_match(%r{#{language} · [^`]*\(`#{field}`\): .*, #{count}/#{words} Wörter\)}, section)
+        end
 
-      # And: the pinned post is the lead sentence, a link to the full profile and hashtags, checked against 500 characters
+        # And: the long biography is the about text
+        assert_includes section, "#{language} · Lange Biografie (Media Kit) (`about`)"
+      end
+
+      # And: the pinned post is the lead sentence, a link to the full profile and hashtags
       lead = Asciidoctor.load_file(File.join(ROOT, 'src-content/profile/includes/i18n/de/profile/profile_lead.adoc'),
                                    safe: :safe).attr('profile_lead')
       post = generated(out, 'de', 'pinned').chomp
       assert post.start_with?("#{lead}\n\n"), "pinned post does not open with the lead sentence: #{post}"
       assert_includes post, 'https://dieterbaier.eu'
-      assert_match(%r{de · Angehefteter Beitrag \(`pinned`\): .*\(#{post.length}/500 Zeichen\)}, fields[1])
     end
   end
 
@@ -411,6 +424,21 @@ class SocialNetworkProfilesTest < Minitest::Test
     # Then: the build fails naming target, language and field, and writes no text
     assert_includes error.message, 'Sessionize de Tagline (headline)'
     assert_includes error.message, 'nicht abgeschnitten'
+    assert_empty Dir.glob(File.join(@root, 'out', '**', '*.txt'))
+  end
+
+  def test_a_text_over_its_word_count_is_reported_not_cut
+    # Given: a target field with a word count shorter than its text
+    config = Marshal.load(Marshal.dump(FIXTURE_CONFIG))
+    config['targets']['sessionize']['fields']['headline']['max_words'] = 1
+    write_config(config)
+
+    # When: the profiles are generated
+    error = assert_raises(SocialNetworkProfiles::Error) { generator.generate }
+
+    # Then: the build fails naming target, language, field and the word count, and writes no text
+    assert_includes error.message, 'Sessionize de Tagline (headline)'
+    assert_match(/\d+ Wörter, vorgesehen sind höchstens 1/, error.message)
     assert_empty Dir.glob(File.join(@root, 'out', '**', '*.txt'))
   end
 

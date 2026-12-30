@@ -32,7 +32,7 @@ The parts named here are described in
 xref:comp-008-social-network-profile-generator[COMP-008]; the measurable
 expectation is xref:qs-006-social-network-profile-freshness[QS-006].
 
-LinkedIn, Sessionize and Mastodon are never contacted. Every step that reaches a platform
+LinkedIn, Sessionize and vutuv are never contacted. Every step that reaches a platform
 is done by the profile owner, and the build learns about it only through an
 explicit confirmation.
 
@@ -47,7 +47,7 @@ participant "confirmSocialNetworkProfiles" as Confirm
 database "Profile fragments\nand targets.yaml" as Sources
 database "confirmations.yaml" as Confirmed
 collections "build/socialnetwork/" as Output
-participant "LinkedIn / Sessionize / Mastodon\n(editor in the browser)" as Platform
+participant "LinkedIn / Sessionize / vutuv\n(editor in the browser)" as Platform
 
 Owner -> Generate : run
 Generate -> Sources : read slogan, professional profile\nand pinned post per language, profile links
@@ -99,6 +99,6 @@ The confirmed state says what was copied, not what the platform shows now. An
 edit made directly on a platform, or a text the platform's editor rejected
 after the confirmation, is not detected. Whether an editor accepts a text is
 checked by hand when copying where no limit is configured: LinkedIn and
-Sessionize document none for these fields. Mastodon's 500 characters are
-configured and checked; Mastodon counts a link as 23 characters, the check its
-full length.
+Sessionize document none for these fields, and vutuv documents none either.
+The word counts of vutuv's short and medium biography are the profile's own,
+configured as `max_words` and checked.

@@ -1,7 +1,7 @@
-// Pinned Mastodon post (#170): the short profile's lead sentence, a pointer to
+// Pinned fediverse post (#170, #180): the short profile's lead sentence, a pointer to
 // the full profile and hashtags. Only for generateSocialNetworkProfiles; no page
 // includes it. The hashtags are in a passthrough, because # marks highlighting
-// in AsciiDoc. Mastodon currently carries the German version only.
+// in AsciiDoc.
 include::profile_lead.adoc[]
 
 {profile_lead}

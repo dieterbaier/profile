@@ -51,6 +51,9 @@ class SocialNetworkProfiles
     def relative_path = "#{language}/#{field}.txt"
     def file_content = "#{content}\n"
     def fingerprint = "sha256:#{Digest::SHA256.hexdigest(file_content)}"
+    # A word is a run of non-blank characters holding a letter or a digit, so a
+    # dash between two clauses is not counted; a link counts as one word.
+    def word_count = content.split.count { |token| token.match?(/[\p{L}\p{N}]/) }
   end
 
   attr_reader :root, :config_path, :confirmations_path, :output_dir
@@ -199,7 +202,7 @@ class SocialNetworkProfiles
     target_languages.flat_map do |language|
       target_fields.map do |field, field_config|
         { target: target, language: language, field: field, label: field_config['label'] || field,
-          max_chars: field_config['max_chars'] }
+          max_chars: field_config['max_chars'], max_words: field_config['max_words'] }
       end
     end
   end
@@ -294,17 +297,19 @@ class SocialNetworkProfiles
     CGI.unescapeHTML(text).split("\n").map(&:strip).reject(&:empty?).join(' ')
   end
 
+  # max_chars is a platform limit, max_words a length the profile sets for a
+  # field; both fail the build rather than cut the text.
   def validate_limits(texts)
     problems = targets.flat_map do |target, target_config|
-      target_entries(target, target_config).filter_map do |entry|
-        limit = entry[:max_chars]
-        next unless limit
-
-        length = texts.fetch([entry[:language], entry[:field]]).content.length
-        next if length <= limit
-
-        "#{target_config['name'] || target} #{entry[:language]} #{entry[:label]} (#{entry[:field]}): " \
-          "#{length} Zeichen, erlaubt sind #{limit}. Text kürzen; es wird nicht abgeschnitten."
+      target_entries(target, target_config).flat_map do |entry|
+        text = texts.fetch([entry[:language], entry[:field]])
+        where = "#{target_config['name'] || target} #{entry[:language]} #{entry[:label]} (#{entry[:field]})"
+        [
+          (entry[:max_chars] && text.content.length > entry[:max_chars] &&
+            "#{where}: #{text.content.length} Zeichen, erlaubt sind #{entry[:max_chars]}. Text kürzen; es wird nicht abgeschnitten."),
+          (entry[:max_words] && text.word_count > entry[:max_words] &&
+            "#{where}: #{text.word_count} Wörter, vorgesehen sind höchstens #{entry[:max_words]}. Text kürzen; es wird nicht abgeschnitten.")
+        ].grep(String)
       end
     end
     raise Error, problems.join("\n") unless problems.empty?
@@ -397,6 +402,7 @@ class SocialNetworkProfiles
       rows.each do |entry, text, state|
         box = state == :confirmed ? '[x]' : '[ ]'
         limit = entry[:max_chars] ? "#{text.content.length}/#{entry[:max_chars]} Zeichen" : "#{text.content.length} Zeichen, keine dokumentierte Feldgrenze: Annahme im Editor prüfen"
+        limit = "#{limit}, #{text.word_count}/#{entry[:max_words]} Wörter" if entry[:max_words]
         lines << "- #{box} #{entry[:language]} · #{entry[:label]} (`#{entry[:field]}`): " \
                  "#{STATUS_LABELS.fetch(state)}, Text `#{text.relative_path}` (#{limit})"
       end

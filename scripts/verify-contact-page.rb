@@ -29,14 +29,14 @@ module ContactPage
   HOME_PAGES = { 'de' => 'index.html', 'en' => 'en/index.html' }.freeze
   QR_IMAGE = 'assets/contact/dieterbaier-contact-qr.png'
   # The channels the page lists, by their attribute in profileLinks.adoc.
-  CHANNELS = %w[linkedin_url mastodon_url threema_url github_url gitlab_url sessionize_url].freeze
+  CHANNELS = %w[linkedin_url fediverse_url threema_url github_url gitlab_url sessionize_url].freeze
   # Contact data a page must not carry, however it is linked (ADR-013).
   UNRELEASED = {
     'an e-mail link' => /href\s*=\s*["']mailto:/i,
     'a phone link' => /href\s*=\s*["']tel:/i,
     'a contact card' => /\.vcf\b|BEGIN:VCARD/i
   }.freeze
-  # The same in the text a reader sees. A Mastodon handle (@name@host) is no
+  # The same in the text a reader sees. A fediverse handle (@name@host) is no
   # e-mail address; a phone number starts with + or 0, and a date with dots
   # is no phone number. Known private values are the privacy gate's (#174).
   UNRELEASED_TEXT = {

@@ -291,9 +291,12 @@ Additional needed artifacts are copied during the build process to the according
 ### Social network profiles
 
 LinkedIn and Sessionize carry the same headline and about texts as the profile.
-Mastodon carries the German headline as its biography, which holds at most 500
-characters, and a pinned post (`profile_pinned.adoc`): the lead sentence of the
-short profile, a link to the full profile on the website and hashtags. They
+vutuv (the fediverse profile) carries the headline, three biographies and a
+pinned post, in German and English: a short one of at most 50 words
+(`profile_bio_short.adoc`), a medium one of at most 150 words
+(`profile_bio_medium.adoc`), the about text as the long one, and the pinned
+post (`profile_pinned.adoc`): the lead sentence of the short profile, a link to
+the full profile on the website and hashtags. They
 are publication targets updated by hand; the build prepares the texts and says
 which fields need updating. The profile banner all three show is kept as
 `src-content/socialnetwork/banner.jpg`; the website does not use it, so no
@@ -312,8 +315,8 @@ out. Website, CVs, README and export share these fragments:
 
 ```text
 build/socialnetwork/
-  de/headline.txt   de/about.txt   de/pinned.txt
-  en/headline.txt   en/about.txt   en/pinned.txt
+  de/headline.txt   de/about.txt   de/pinned.txt   de/bio_short.txt   de/bio_medium.txt
+  en/headline.txt   en/about.txt   en/pinned.txt   en/bio_short.txt   en/bio_medium.txt
   checklist.md
 ```
 
@@ -325,7 +328,7 @@ export removed the same way, when any text no longer matches the sources. After 
 confirm them:
 
 ```bash
-./gradlew confirmSocialNetworkProfiles -Ptarget=linkedin   # or sessionize, mastodon; narrow with -Planguage=de -Pfield=about
+./gradlew confirmSocialNetworkProfiles -Ptarget=linkedin   # or sessionize, vutuv; narrow with -Planguage=de -Pfield=about
 ```
 
 This records the fingerprints in `src-content/socialnetwork/confirmations.yaml`,
@@ -335,8 +338,9 @@ profile, so an edit made directly on a platform goes unnoticed. Platforms, their
 field labels, languages, profile links and optional character limits are
 configured in `src-content/socialnetwork/targets.yaml`. LinkedIn and
 Sessionize document no limit for these fields, so none is set there; check that
-the editor accepts each text when copying it. The Mastodon biography is checked
-against its 500 characters, and a longer slogan fails the build.
+the editor accepts each text when copying it. vutuv documents no limit either;
+the word counts of its short and medium biography are the profile's own
+(`max_words`), and a longer text fails the build.
 
 ### Contact page and QR codes
 
@@ -347,7 +351,7 @@ There are two QR codes, and they hold different things.
 `src-content/profile/includes/profileLinks.adoc`), which is printed in e-mail
 signatures and on slides. The server redirects it to the contact page of each
 language (`src-content/theme/.htaccess`). The page lists the released channels
-(LinkedIn, Mastodon, Threema, GitHub, GitLab, Sessionize) and shows the QR code.
+(LinkedIn, Fediverse, Threema, GitHub, GitLab, Sessionize) and shows the QR code.
 
 ```bash
 ./gradlew generateContactQrCode   # build/contact-qr/dieterbaier-contact-qr.png

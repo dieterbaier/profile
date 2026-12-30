@@ -1,0 +1,9 @@
+// Short biography (#180), at most 50 words: the short one of the three
+// biographies on vutuv.de. Only for generateSocialNetworkProfiles; no page
+// includes it. The first sentence is the short profile's lead sentence.
+include::profile_lead.adoc[]
+
+{profile_lead}
+I focus on distributed, process-oriented applications and traceable architecture decisions.
+I use AI as an assistant, not a substitute for architectural responsibility.
+What I design with a team, I like to build with it.
