@@ -465,12 +465,15 @@ class VutuvProfileTest < Minitest::Test
       assert(station[:end_year].nil? || station[:end_year].is_a?(Integer))
       assert_nil station[:start_month], 'a month would be invented'
       assert_nil station[:end_month], 'a month would be invented'
-      next if station[:description].nil?
+      next if station[:station] == 'LassUnsLesen'
 
-      assert station[:description].start_with?('- '), "#{station[:station]}: the description is the station's Markdown list"
+      assert station[:description]&.start_with?('- '), "#{station[:station]}: the description is the station's Markdown list"
     end
     # And: a station without a description file has none, as the owner decided for "Lass uns lesen" (#192)
-    assert_nil local[:work_experiences].find { |station| station[:station] == 'LassUnsLesen' }[:description]
+    bookshop = local[:work_experiences].find { |station| station[:station] == 'LassUnsLesen' }
+    assert_nil bookshop[:description]
+    assert_equal ['Inhaber (nicht operativ)', 2020, 2024, '01a2c1a3-8957-707a-9817-be6afd5c3c09'],
+                 bookshop.values_at(:title, :start_year, :end_year, :vutuv_id)
     # And: every station is identified by its directory and assigned to the vutuv entry the owner confirmed (#185, #192)
     assert_equal %w[Commerzbank LassUnsLesen Novatec Uniquare e3AG envite], local[:work_experiences].map { |station| station[:station] }
     assert(local[:work_experiences].all? { |station| station[:vutuv_id] }, 'every station is assigned by vutuv_id')
