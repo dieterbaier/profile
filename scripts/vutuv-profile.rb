@@ -48,6 +48,9 @@ module VutuvProfile
   # The only address the owner's token is ever sent to (ADR-014).
   PRODUCTION_API = 'https://vutuv.de/api/2.0'
 
+  # The most tags one profile may carry (Vutuv.Tags, @max_user_tags, e85a67d).
+  MAX_TAGS = 15
+
   # Every value the check consumes, by key, and the form it must have. Extra
   # keys are ignored; a missing required key, a wrong type or an unsupported
   # format makes the read incomplete. Kinds:
@@ -56,6 +59,7 @@ module VutuvProfile
   #   :url       an absolute http(s) address, key required
   #   :date      YYYY or YYYY-MM (vutuv.de/developers/data-model) or null, key required
   #   :boolean   true, false or null
+  #   :count     a whole number of at least 0, key required
   #   :optional_url, :optional_date, :optional_boolean  as above, but the key may be missing
   # Stations come as YYYY-MM or null (checked on the public profile
   # 2026-12-30); a publication's date as YYYY or YYYY-MM, per the data model.
@@ -65,7 +69,7 @@ module VutuvProfile
     'links' => { 'url' => :url, 'description' => :nullable, 'verified' => :optional_boolean },
     'social_media_accounts' => { 'provider' => :string, 'url' => :url, 'verified' => :optional_boolean },
     'messengers' => { 'provider' => :string, 'contact' => :string },
-    'tags' => { 'name' => :string },
+    'tags' => { 'name' => :string, 'endorsements' => :count, 'honor' => :boolean },
     'publications' => { 'title' => :string, 'url' => :optional_url, 'published' => :optional_date }
   }.freeze
   DATE_FORMAT = /\A\d{4}(?:-(?:0[1-9]|1[0-2]))?\z/
@@ -242,6 +246,7 @@ module VutuvProfile
       when :nullable then value.nil? || value.is_a?(String)
       when :date then value.nil? || (value.is_a?(String) && value.match?(DATE_FORMAT))
       when :boolean then [true, false, nil].include?(value)
+      when :count then value.is_a?(Integer) && value >= 0
       when :url then (kind.to_s.start_with?('optional_') && value.nil?) || Compare.absolute_url?(value)
       end
     end
@@ -265,7 +270,7 @@ module VutuvProfile
         provider = entry['provider'].to_s.strip
         { id: entry['id'], provider: provider, contact: VutuvProfile.messenger_contact(provider, entry['contact'].to_s.strip) }
       when 'tags'
-        { id: entry['id'], name: entry['name'].to_s.strip }
+        { id: entry['id'], name: entry['name'].to_s.strip, endorsements: entry['endorsements'], honor: entry['honor'] == true }
       when 'publications'
         { id: entry['id'], title: entry['title'].to_s.strip, url: entry['url'].to_s.strip,
           published_year: year_of(entry['published']) }
@@ -434,11 +439,18 @@ module VutuvProfile
       @profile_links ||= attributes(@root.join('src-content/profile/includes/profileLinks.adoc'))
     end
 
-    # Every skill the matrix lists, as one tag each, except the groups
-    # vutuv.yaml excludes (the industries, #186). A group is what a *_title
-    # attribute names; titles, badges and colours are presentation. A skill
-    # outside every group, or an excluded group the matrix does not have, fails
-    # rather than being guessed.
+    # The skills of the matrix that become tags (#186). vutuv holds at most
+    # MAX_TAGS per profile, fewer than the matrix lists, so vutuv.yaml selects
+    # them by their attribute (tags: [{skill:, name:}]); the name in the matrix
+    # stays the only one maintained, and a selected skill may carry the name its
+    # tag has on vutuv instead, for a compound such as "Java / Spring Boot".
+    # A selected skill may also name the vutuv tag it is (vutuv_id), for a tag
+    # vutuv linked to one of another name. Without a selection every skill is a
+    # tag, as the read-only check has it.
+    # A group is what a *_title attribute names; titles, badges and colours are
+    # presentation. A skill outside every group, an excluded or unknown one,
+    # two tags vutuv would link to the same global tag, or more than MAX_TAGS
+    # fail rather than being guessed.
     def tags
       attrs = attributes(i18n.join('skills/skills_matrix.adoc'))
       groups = attrs.keys.filter_map { |name| name[/\Askill_(.+)_title\z/, 1] }.sort_by { |group| -group.length }
@@ -446,16 +458,39 @@ module VutuvProfile
       unknown = excluded - groups
       raise Error, "vutuv.yaml schließt Skill-Gruppe(n) #{unknown.join(', ')} aus, die die Matrix nicht hat." unless unknown.empty?
 
-      attrs.select { |name, _| name.start_with?('skill_') && !name.end_with?('_title', '_badge', '_badge_color') }
-           .sort_by { |name, _| name }
-           .filter_map do |name, value|
-             group = groups.find { |candidate| name.start_with?("skill_#{candidate}_") }
-             raise Error, "Skills-Matrix: #{name} gehört zu keiner Gruppe." unless group
-             next if excluded.include?(group)
+      skills = attrs.select { |name, _| name.start_with?('skill_') && !name.end_with?('_title', '_badge', '_badge_color') }
+                    .sort_by { |name, _| name }
+                    .filter_map do |name, value|
+                      group = groups.find { |candidate| name.start_with?("skill_#{candidate}_") }
+                      raise Error, "Skills-Matrix: #{name} gehört zu keiner Gruppe." unless group
+                      next if excluded.include?(group) || value.to_s.strip.empty?
 
-             { name: value.to_s.strip }
-           end
-           .reject { |tag| tag[:name].empty? }
+                      [name, value.to_s.strip]
+                    end.to_h
+      selected = @config.key?('tags') ? selected_tags(skills) : skills.map { |skill, name| { skill: skill, name: name } }
+      check_tags!(selected)
+    end
+
+    def selected_tags(skills)
+      Array(@config['tags']).map do |item|
+        skill = item.is_a?(Hash) ? item['skill'].to_s : ''
+        raise Error, "vutuv.yaml: Tag #{skill.empty? ? 'ohne skill' : skill} nennt keinen Skill der Matrix außerhalb der ausgeschlossenen Gruppen." unless skills.key?(skill)
+
+        name = item['name'].to_s.strip
+        tag = { skill: skill, name: name.empty? ? skills.fetch(skill) : name }
+        item['vutuv_id'] ? tag.merge(vutuv_id: item['vutuv_id'].to_s) : tag
+      end
+    end
+
+    def check_tags!(tags)
+      keys = tags.map { |tag| Compare.tag_key(tag[:name]) }
+      raise Error, "vutuv.yaml: Tag-Name ohne Buchstaben oder Ziffern (#{tags[keys.index(nil)][:skill]})." if keys.include?(nil)
+
+      twice = keys.tally.select { |_, count| count > 1 }.keys
+      raise Error, "vutuv.yaml: mehrere Tags führen auf vutuv zum selben Tag (#{twice.join(', ')})." unless twice.empty?
+      raise Error, "vutuv.yaml wählt #{tags.size} Tags; vutuv erlaubt höchstens #{MAX_TAGS}." if @config.key?('tags') && tags.size > MAX_TAGS
+
+      tags
     end
 
     def publications
@@ -534,7 +569,7 @@ module VutuvProfile
         messengers: entries(local[:messengers], remote[:messengers],
                             key: ->(l, r) { account_identity(l, r, :contact) },
                             fields: %i[provider contact]),
-        tags: entries(local[:tags], remote[:tags], key: ->(l, r) { l[:name].casecmp?(r[:name]) ? :same : nil }, fields: []),
+        tags: entries(local[:tags], remote[:tags], key: method(:tag_identity), fields: []),
         publications: entries(local[:publications], remote[:publications], key: method(:url_identity),
                                                                          fields: %i[title url published_year], equal: method(:same_link_field?))
       }
@@ -612,6 +647,26 @@ module VutuvProfile
       return nil if ours.empty? || theirs.empty?
 
       ours.subset?(theirs) || theirs.subset?(ours) ? :candidate : nil
+    end
+
+    # A tag is the global tag vutuv links a name to: Vutuv.Tags.MatchKey
+    # (e85a67d) drops zero-width characters, lower-cases, and turns every run of
+    # white space, "_" and "-" into one "-". The same key is the same tag, which
+    # is also why vutuv shows the global tag's name, not the one sent; the same
+    # letters with the separators left out, such as "Docsascode" against
+    # "Docs as Code", is only likely.
+    def tag_identity(local, remote)
+      ours = tag_key(local[:name])
+      theirs = tag_key(remote[:name])
+      return nil if ours.nil? || theirs.nil?
+      return :same if ours == theirs
+
+      ours.delete('-') == theirs.delete('-') ? :candidate : nil
+    end
+
+    def tag_key(name)
+      key = name.to_s.gsub(/[\u0000\u200B\u200C\u200D\uFEFF]/, '').downcase.gsub(/[\s_-]+/, '-').gsub(/\A-+|-+\z/, '')
+      key.match?(/[a-z0-9]/) ? key : nil
     end
 
     def organization_name(name)
@@ -710,6 +765,7 @@ module VutuvProfile
     # too long for one line and shows only as a differing field.
     def summary(entry)
       entry = station_summary(entry) if entry.key?(:start_year)
+      entry = tag_summary(entry) if entry.key?(:endorsements)
       entry.reject { |key, _| %i[id vutuv_id verified].include?(key) }.values.compact.map(&:to_s).reject(&:empty?).join(' | ')
             .then { |text| text.empty? ? '(leer)' : text }
             .then { |text| entry[:id] ? "#{text} [#{entry[:id]}]" : text }
@@ -718,6 +774,13 @@ module VutuvProfile
 
   module Report
     module_function
+
+    # A tag on vutuv reads with its endorsements, the reason it is not deleted
+    # lightly, and an honor tag says so.
+    def tag_summary(entry)
+      { id: entry[:id], name: entry[:name], endorsements: "#{entry[:endorsements]} Endorsement(s)",
+        honor: entry[:honor] ? 'Honor-Tag' : nil }
+    end
 
     def station_summary(entry)
       date = ->(year, month) { year && month ? format('%<y>d-%<m>02d', y: year, m: month) : year }

@@ -7,7 +7,7 @@ owner: "Dieter Baier"
 created: '2026-12-30'
 reviewed: false
 generated: false
-summary: "Runtime scenarios for the reconciliation of the vutuv.de profile with the public profile sources, for writing the headline, links, network accounts, messengers and stations from them, and their failure cases."
+summary: "Runtime scenarios for the reconciliation of the vutuv.de profile with the public profile sources, for writing the headline, links, network accounts, messengers, stations and tags from them, and their failure cases."
 tags:
 - arc42
 - runtime
@@ -140,6 +140,14 @@ the run stops and nothing more is deleted. A station that would end before it
 starts, as vutuv would have it once patched, stops the plan before the first
 write.
 
+A tag is created by its name alone; vutuv links it to the global tag with the
+same match key and shows that tag's name, which is therefore the same tag on
+the next run. A tag the owner released by id, name and number of endorsements
+is deleted on the same terms as a station, but before the new tags are
+created, because a profile holds 15 tags at most; one that gained an
+endorsement since, and an honor tag, are to clarify. A plan that would leave
+more than 15 tags stops before the first write.
+
 === Scenario 4: A Write Fails
 
 A refused write (`HTTP 4xx`, which vutuv did not apply) and a write whose
@@ -158,6 +166,5 @@ website through `rel="me"` is checked on the platform, not here; changing the
 address of a verified link drops vutuv's mark, and the plan says so. A
 deleted station cannot be restored by the projection, and an edit made on
 vutuv between the last read and a DELETE is not seen; its release in
-`vutuv.yaml` is the owner's decision. The tags and publications are written by
-https://github.com/dieterbaier/profile/issues/186[#186] and
+`vutuv.yaml` is the owner's decision. The publications are written by
 https://github.com/dieterbaier/profile/issues/187[#187].

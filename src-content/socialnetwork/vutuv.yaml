@@ -24,6 +24,85 @@ language: de
 excluded_skill_groups:
   - branches
 
+# The skills that become tags (owner decision of 2026-12-30, #186), by their
+# attribute in the skills matrix, which stays the only place their names are
+# maintained. vutuv holds at most 15 tags per profile (Vutuv.Tags, e85a67d), and
+# a selection of more stops the run. name is the tag on vutuv where the matrix
+# name is a compound; vutuv links a name to the global tag with the same key
+# (lower case, spaces, "_" and "-" as one "-") and shows that tag's own name.
+tags:
+  - skill: skill_architecture_1
+  - skill: skill_architecture_2
+  - skill: skill_architecture_3
+  - skill: skill_documentation_1
+    name: arc42
+  - skill: skill_methods_docascode
+  - skill: skill_methods_6
+  - skill: skill_methods_5
+  - skill: skill_methods_4
+  - skill: skill_methods_1
+  - skill: skill_methods_2
+    name: Coaching
+  - skill: skill_integration_1
+  - skill: skill_integration_3
+    name: REST API
+  - skill: skill_integration_4
+    name: Camunda
+  - skill: skill_development_1
+    name: Spring Boot
+  - skill: skill_platform_1
+    name: Kubernetes
+
+# Tags on vutuv without a counterpart that the owner released for deletion
+# (#186), with the name and the number of endorsements they had when released.
+# Released tags are deleted before new ones are created, each only while a read
+# right before it shows the id unclaimed with exactly this name and count; a tag
+# that gained an endorsement or another name since is to clarify. "rest api" is
+# not released: vutuv links "REST API" to that very tag.
+delete_tags:
+  - vutuv_id: 01a2c1a3-89ac-7585-9c64-1beaab222e96
+    name: agile methoden
+    endorsements: 0
+  - vutuv_id: 01a2bd3b-f155-7b58-b90d-25edfc3319a8
+    name: AI
+    endorsements: 0
+  - vutuv_id: 01a2c1a3-89af-7dc2-b839-37c8f64e9822
+    name: Analytische Fähigkeiten
+    endorsements: 0
+  - vutuv_id: 01a2bd3b-f152-7c8b-a5af-28f4589832fc
+    name: architecture
+    endorsements: 0
+  - vutuv_id: 01a2bd3b-f15d-70f9-b59f-3299cf3c944f
+    name: ArchitectureAwareSpecDrivenDevelopment
+    endorsements: 0
+  - vutuv_id: 01a2bd3b-f14f-7a3d-991b-ef22f035315f
+    name: Docsascode
+    endorsements: 0
+  - vutuv_id: 01a2c1a3-89be-73ba-8d6a-e799ede7b35a
+    name: Gleichstellung der Geschlechter
+    endorsements: 0
+  - vutuv_id: 01a2c1a3-89a4-76d4-b709-bd9471b81243
+    name: GreenIT
+    endorsements: 0
+  - vutuv_id: 01a2c1a3-89c1-788b-a74f-4007af9dc7fa
+    name: kommunikation
+    endorsements: 0
+  - vutuv_id: 01a2c1a3-89b5-7395-8c00-9b84426fa0a2
+    name: Kreative Problemlösung
+    endorsements: 0
+  - vutuv_id: 01a2c1a3-89b9-72dd-8370-85c77b08fb31
+    name: Kritisches Denken
+    endorsements: 0
+  - vutuv_id: 01a2c1a3-89a0-7558-bbf7-4acebb49acc1
+    name: Softwarequalität
+    endorsements: 0
+  - vutuv_id: 01a2bd3b-f158-7bb2-8dcf-dbdfc4fdf474
+    name: SpecDrivenDevelopment
+    endorsements: 0
+  - vutuv_id: 01a2c1a3-89c6-772b-b8d8-e0156937bb7b
+    name: Sprachwissenschaft
+    endorsements: 0
+
 # The released contact channels of the contact page (ADR-013), each where vutuv
 # can hold it. Owner decision of 2026-12-30 (#184): a network account is a
 # social profile, which LinkedIn is and a code forge is not, so GitHub and

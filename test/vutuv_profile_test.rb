@@ -68,7 +68,7 @@ class VutuvProfileTest < Minitest::Test
       'links' => [{ 'id' => 'l1', 'url' => 'https://erika.example/kontakt', 'description' => 'Kontakt' }],
       'social_media_accounts' => [{ 'id' => 's1', 'provider' => 'GitHub', 'url' => 'https://github.example/erika' }],
       'messengers' => [{ 'id' => 'm1', 'provider' => 'Threema', 'contact' => 'ERIKA123' }],
-      'tags' => [{ 'id' => 't1', 'name' => 'Domain Driven Design', 'endorsements' => 2 }],
+      'tags' => [{ 'id' => 't1', 'name' => 'Domain Driven Design', 'endorsements' => 2, 'honor' => false }],
       'publications' => [{ 'id' => 'p1', 'title' => 'Ein Artikel', 'url' => 'https://erika.example/a.html', 'published' => '2026-02' }]
     }.merge(overrides)
   end
@@ -159,26 +159,26 @@ class VutuvProfileTest < Minitest::Test
   def test_fields_are_compared_by_meaning_not_by_raw_json
     # Given: a link that vutuv holds over http, a tag in another case and the same headline
     sections = remote_sections('links' => [{ 'id' => 'l1', 'url' => 'http://erika.example/kontakt/', 'description' => 'Kontakt' }],
-                               'tags' => [{ 'id' => 't1', 'name' => 'domain driven design' }])
+                               'tags' => [{ 'id' => 't1', 'name' => 'domain driven design', 'endorsements' => 0, 'honor' => false }])
 
     # When: the profile is checked
     report = check(StubClient.new(me: me, sections: sections))
 
     # Then: the link over http is a candidate to clarify, not a proven change; the tag and the headline match
     assert_match(/^- Kandidat, Zuordnung zu klären: Quelle `https:\/\/erika.example\/kontakt \| Kontakt` · vutuv `http:\/\/erika.example\/kontakt\/ \| Kontakt \[l1\]` · nur ähnlich, nicht belegt; abweichend: url$/, report)
-    assert_match(/^- übereinstimmend: Quelle `Domain Driven Design` · vutuv `domain driven design \[t1\]`$/, report)
+    assert_match(/^- übereinstimmend: Quelle `Domain Driven Design` · vutuv `domain driven design \| 0 Endorsement\(s\) \[t1\]`$/, report)
     assert_match(/^## Headline: 1 übereinstimmend$/, report)
   end
 
   def test_entries_only_on_vutuv_are_reported_and_left_alone
     # Given: a remote tag no source names
-    sections = remote_sections('tags' => remote_sections['tags'] + [{ 'id' => 't9', 'name' => 'Kritisches Denken', 'endorsements' => 5 }])
+    sections = remote_sections('tags' => remote_sections['tags'] + [{ 'id' => 't9', 'name' => 'Kritisches Denken', 'endorsements' => 5, 'honor' => false }])
 
     # When: the profile is checked
     report = check(StubClient.new(me: me, sections: sections))
 
     # Then: it is reported as only on vutuv and not to be touched
-    assert_includes report, '- nur auf vutuv, wird nicht angetastet: vutuv `Kritisches Denken [t9]`'
+    assert_includes report, '- nur auf vutuv, wird nicht angetastet: vutuv `Kritisches Denken | 5 Endorsement(s) [t9]`'
   end
 
   def test_a_private_value_in_the_report_stops_it
@@ -249,7 +249,7 @@ class VutuvProfileTest < Minitest::Test
       'a missing field' => [remote_sections('tags' => [{ 'id' => 't1' }]), 'Abschnitt tags, Eintrag 1: name fehlt'],
       'a missing nullable key' => [remote_sections('work_experiences' => [{ 'id' => 'w1', 'title' => 'A', 'organization' => 'B', 'start' => nil }]),
                                    'Abschnitt work_experiences, Eintrag 1: end fehlt'],
-      'a duplicate id' => [remote_sections('tags' => [{ 'id' => 't1', 'name' => 'A' }, { 'id' => 't1', 'name' => 'B' }]),
+      'a duplicate id' => [remote_sections('tags' => [{ 'id' => 't1', 'name' => 'A', 'endorsements' => 0, 'honor' => false }, { 'id' => 't1', 'name' => 'B', 'endorsements' => 0, 'honor' => false }]),
                            'Abschnitt tags: eine ID kommt mehrfach vor']
     }
     broken.each do |case_name, (sections, message)|
@@ -385,8 +385,8 @@ class VutuvProfileTest < Minitest::Test
   end
 
   def test_the_industries_of_the_skills_matrix_are_no_tags
-    # Given: the real skills matrix and the real configuration
-    config = VutuvProfile.load_config(File.join(ROOT, 'src-content/socialnetwork/vutuv.yaml'))
+    # Given: the real skills matrix and the real configuration without its selection of tags
+    config = VutuvProfile.load_config(File.join(ROOT, 'src-content/socialnetwork/vutuv.yaml')).except('tags')
 
     # When: the tags are read
     tags = VutuvProfile::Sources.new(root: ROOT, config: config).send(:tags).map { |tag| tag[:name] }
@@ -403,6 +403,35 @@ class VutuvProfileTest < Minitest::Test
       VutuvProfile::Sources.new(root: ROOT, config: config.merge('excluded_skill_groups' => ['nope'])).send(:tags)
     end
     assert_includes error.message, 'nope'
+  end
+
+  def test_the_selected_skills_are_the_tags
+    # Given: the real skills matrix and the owner's selection in the real configuration (#186)
+    config = VutuvProfile.load_config(File.join(ROOT, 'src-content/socialnetwork/vutuv.yaml'))
+
+    # When: the tags are read
+    tags = VutuvProfile::Sources.new(root: ROOT, config: config).send(:tags)
+
+    # Then: they are the 15 selected skills, a compound named as its tag on vutuv, every other by its name in the matrix
+    assert_equal VutuvProfile::MAX_TAGS, tags.size
+    names = tags.to_h { |tag| [tag[:skill], tag[:name]] }
+    assert_equal 'Spring Boot', names['skill_development_1']
+    assert_equal 'Domain Driven Design', names['skill_architecture_1']
+    refute names.key?('skill_platform_2'), 'Helm is not selected'
+
+    # And: a selection naming no skill, an excluded one, two names vutuv links to one tag, or more than vutuv allows fails
+    skills = ->(*items) { config.merge('tags' => items) }
+    sixteen = (1..16).map { |n| { 'skill' => 'skill_architecture_1', 'name' => "Tag #{n}" } }
+    {
+      'nennt keinen Skill der Matrix' => skills.call({ 'skill' => 'skill_nope_1' }),
+      'skill_branches_1 nennt keinen Skill' => skills.call({ 'skill' => 'skill_branches_1' }),
+      'mehrere Tags führen auf vutuv zum selben Tag (spring-boot)' => skills.call({ 'skill' => 'skill_development_1', 'name' => 'Spring Boot' },
+                                                                                   { 'skill' => 'skill_development_3', 'name' => 'spring_boot' }),
+      'wählt 16 Tags; vutuv erlaubt höchstens 15' => skills.call(*sixteen)
+    }.each do |message, invalid|
+      error = assert_raises(VutuvProfile::Error, message) { VutuvProfile::Sources.new(root: ROOT, config: invalid).send(:tags) }
+      assert_includes error.message, message
+    end
   end
 
   def test_the_publications_are_the_cvs_own_selection

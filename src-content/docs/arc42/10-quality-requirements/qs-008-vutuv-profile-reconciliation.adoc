@@ -64,3 +64,9 @@ written too. The measure holds for them, and a DELETE reaches only an
 entry the owner released by id, title and organization, as a read right
 before it confirms it. An unassigned station is written only when no entry of
 its organization is on vutuv.
+
+With https://github.com/dieterbaier/profile/issues/186[#186] the tags follow
+the skills the owner selected. A tag with endorsements is never touched while
+its skill is unchanged, a DELETE reaches only a tag released with its name and
+number of endorsements, as a read right before it confirms them, and no plan
+leaves more tags than vutuv allows.

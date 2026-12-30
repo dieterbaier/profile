@@ -111,10 +111,16 @@ Feature: The vutuv profile is reconciled with the profile sources without writin
     And a description file that is named but missing fails rather than becoming no description
 
   Scenario: The industries of the skills matrix are no tags
-    Given the real skills matrix and the real configuration
+    Given the real skills matrix and the real configuration without its selection of tags
     When the tags are read
     Then no skill of the industries group is a tag, every other skill is
     And excluding a group the matrix does not have fails
+
+  Scenario: The selected skills are the tags
+    Given the real skills matrix and the owner's selection in the real configuration
+    When the tags are read
+    Then they are the 15 selected skills, a compound named as its tag on vutuv, every other by its name in the matrix
+    And a selection naming no skill, an excluded one, two names vutuv links to one tag, or more than vutuv allows fails
 
   Scenario: The publications are the CV's own selection
     Given a profile with a published German article, its English translation, a draft, and a selection naming all three

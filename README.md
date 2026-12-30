@@ -370,7 +370,10 @@ The headline, the links, the network account (LinkedIn) and the messenger
 contact page and the employer's website are website links. The stations of the
 CV follow with role, organization, description and years; months on vutuv are
 removed, and an imported station without a counterpart is deleted only when
-`vutuv.yaml` releases its id (#185). Every run reads the profile fresh and plans from that read:
+`vutuv.yaml` releases its id (#185). The skills `vutuv.yaml` selects from the
+skills matrix become tags, at most the 15 vutuv allows; a tag only on vutuv is
+deleted only when `vutuv.yaml` releases it with its name and number of
+endorsements, and before new tags are created (#186). Every run reads the profile fresh and plans from that read:
 
 ```bash
 ./gradlew syncVutuvProfile           # build/vutuv/plan.md, sends nothing

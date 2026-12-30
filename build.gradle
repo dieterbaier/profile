@@ -770,7 +770,7 @@ tasks.register('checkVutuvProfile') {
 }
 
 tasks.register('syncVutuvProfile') {
-    description = 'Plans the vutuv.de headline, links, network accounts, messengers and stations from the public sources into build/vutuv/plan.md; -Papply also writes them.'
+    description = 'Plans the vutuv.de headline, links, network accounts, messengers, stations and tags from the public sources into build/vutuv/plan.md; -Papply also writes them.'
     group = 'documentation'
     outputs.upToDateWhen { false }
 
