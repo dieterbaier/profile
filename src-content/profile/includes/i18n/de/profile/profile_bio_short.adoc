@@ -1,6 +1,8 @@
 // Kurzbiografie (#180), höchstens 50 Wörter: die kurze Fassung der drei
-// Biografien auf vutuv.de. Nur für generateSocialNetworkProfiles; keine Seite
-// bindet sie ein. Der erste Satz ist der Leitsatz des Kurzprofils.
+// Biografien auf vutuv.de. Aus den Fakten von Kurzprofil und Arbeitsweise
+// abgeleitet; sie fügt keine neuen hinzu. Nur für
+// generateSocialNetworkProfiles; keine Seite bindet sie ein. Der erste Satz ist
+// der Leitsatz des Kurzprofils.
 include::profile_lead.adoc[]
 
 {profile_lead}

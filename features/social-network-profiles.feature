@@ -32,12 +32,16 @@ Feature: Social network profiles are generated from the profile sources
     Then each language's about text holds the short profile, the career and the way of working as plain text
     And it holds neither the skills matrix nor the personal commitment nor the quotes
 
-  Scenario: vutuv carries the slogan, three biographies and a pinned post in both languages
+  # vutuv holds one headline, one pinned post and one set of biographies, with
+  # no language, so the target carries German only. Its editor shows 50 and 150
+  # words as guidance; the profile makes them an upper bound that fails the
+  # build. Each field is capped at the post body's 20,000 characters.
+  Scenario: vutuv carries the German slogan, three biographies and a pinned post
     Given the real target configuration
     When the social network profiles are generated
-    Then vutuv carries headline, short, medium and long biography and the pinned post, in German and English
+    Then vutuv carries headline, short, medium and long biography and the pinned post, in German only
     And the short and the medium biography open with the lead sentence and stay within 50 and 150 words
-    And the long biography is the about text
+    And the long biography is the about text, and every biography and the post are checked against 20,000 characters
     And the pinned post is the lead sentence, a link to the full profile and hashtags
 
   Scenario: The pinned post keeps its hashtags as typed

@@ -1,6 +1,8 @@
-// Short biography (#180), at most 50 words: the short one of the three
-// biographies on vutuv.de. Only for generateSocialNetworkProfiles; no page
-// includes it. The first sentence is the short profile's lead sentence.
+// Short biography (#180), at most 50 words, derived from the facts of the short
+// profile and the way of working, adding none. vutuv carries German only (one
+// set of biographies); this version stays a source for other targets. Only for
+// generateSocialNetworkProfiles; no page includes it. The first sentence is the
+// short profile's lead sentence.
 include::profile_lead.adoc[]
 
 {profile_lead}

@@ -291,13 +291,13 @@ Additional needed artifacts are copied during the build process to the according
 ### Social network profiles
 
 LinkedIn and Sessionize carry the same headline and about texts as the profile.
-vutuv (the fediverse profile) carries the headline, three biographies and a
-pinned post, in German and English: a short one of at most 50 words
-(`profile_bio_short.adoc`), a medium one of at most 150 words
-(`profile_bio_medium.adoc`), the about text as the long one, and the pinned
-post (`profile_pinned.adoc`): the lead sentence of the short profile, a link to
-the full profile on the website and hashtags. They
-are publication targets updated by hand; the build prepares the texts and says
+vutuv (the fediverse profile) holds one headline, one pinned post and one set
+of biographies, with no language, so it carries German only: the headline, a
+short biography of at most 50 words (`profile_bio_short.adoc`), a medium one of
+at most 150 words (`profile_bio_medium.adoc`), the about text as the long one,
+and the pinned post (`profile_pinned.adoc`): the lead sentence of the short
+profile, a link to the full profile on the website and hashtags. They are
+publication targets updated by hand; the build prepares the texts and says
 which fields need updating. The profile banner all three show is kept as
 `src-content/socialnetwork/banner.jpg`; the website does not use it, so no
 target deploys it.
@@ -338,9 +338,10 @@ profile, so an edit made directly on a platform goes unnoticed. Platforms, their
 field labels, languages, profile links and optional character limits are
 configured in `src-content/socialnetwork/targets.yaml`. LinkedIn and
 Sessionize document no limit for these fields, so none is set there; check that
-the editor accepts each text when copying it. vutuv documents no limit either;
-the word counts of its short and medium biography are the profile's own
-(`max_words`), and a longer text fails the build.
+the editor accepts each text when copying it. vutuv caps every biography and
+the post at 20,000 characters. Its editor shows 50 and 150 words for the short
+and the medium biography as guidance only; the profile makes them an upper
+bound (`max_words`), and a longer text fails the build.
 
 ### Contact page and QR codes
 

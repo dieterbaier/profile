@@ -35,9 +35,10 @@ as publication targets that are updated by hand, tracked as
 https://github.com/dieterbaier/profile/issues/164[feature #164] and, for the
 fediverse profile, https://github.com/dieterbaier/profile/issues/170[#170] and
 https://github.com/dieterbaier/profile/issues/180[#180]. A target carries a
-subset of the shared fields: vutuv carries `headline`, three biographies of
-different length (`bio_short`, `bio_medium` and `about` as the long one) and
-the `pinned` post, in German and English.
+subset of the shared fields: vutuv holds one headline, one pinned post and
+one set of three biographies, with no language, so it carries the German
+`headline`, `bio_short`, `bio_medium`, `about` as the long biography and
+`pinned`. A second language would overwrite the first.
 
 It owns:
 
