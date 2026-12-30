@@ -70,7 +70,9 @@ check needs adjusting before anything is compared):
 * `Abschnitt <section> unvollständig gelesen` – the entries do not add up to
   the total vutuv names.
 * `Abschnitt <section>, Eintrag <n>: <key> fehlt` or `hat einen unerwarteten
-  Typ` – an entry lacks a field the check relies on.
+  Typ oder ein unerwartetes Format` – an entry lacks a value the check relies
+  on, or holds it in another form: an address that is no absolute http(s)
+  address, a date that is neither `YYYY` nor `YYYY-MM`.
 * `eine ID kommt mehrfach vor`, `Cursor wiederholt sich`, `total ändert sich
   zwischen den Seiten` – the paged read is inconsistent, for example because
   the profile changed during the run.
@@ -99,7 +101,8 @@ The privacy gate:
 
 The report names what to clarify as well: a *Kandidat* is an entry that only
 resembles a source entry (one organization name inside the other, no start
-year on vutuv, http against https) and is not assigned until it is clarified;
+year on vutuv, http against https, a trailing slash below the root) and is not
+assigned until it is clarified;
 *mehrdeutig* means several vutuv entries could be the same source entry.
 
 == Renew or revoke

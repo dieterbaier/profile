@@ -48,17 +48,24 @@ module VutuvProfile
   # The only address the owner's token is ever sent to (ADR-014).
   PRODUCTION_API = 'https://vutuv.de/api/2.0'
 
-  # What each managed entry must carry, by key: a required string, or a value
-  # that may be null but whose key must be there. Extra keys are ignored, a
-  # missing key or a wrong type makes the read incomplete. The publication read
-  # shape is not documented beyond its write fields, so it asks for the least.
+  # Every value the check consumes, by key, and the form it must have. Extra
+  # keys are ignored; a missing required key, a wrong type or an unsupported
+  # format makes the read incomplete. Kinds:
+  #   :string    a non-empty string, key required
+  #   :nullable  a string or null, key required
+  #   :url       an absolute http(s) address, key required
+  #   :date      YYYY or YYYY-MM (vutuv.de/developers/data-model) or null, key required
+  #   :optional_url, :optional_date  as above, but the key may be missing
+  # Stations come as YYYY-MM or null (checked on the public profile
+  # 2026-12-30); a publication's date as YYYY or YYYY-MM, per the data model.
   REQUIRED_FIELDS = {
-    'work_experiences' => { 'title' => :string, 'organization' => :string, 'start' => :nullable, 'end' => :nullable },
-    'links' => { 'url' => :string, 'description' => :nullable },
-    'social_media_accounts' => { 'provider' => :string, 'url' => :string },
+    'work_experiences' => { 'title' => :string, 'organization' => :string, 'start' => :date, 'end' => :date },
+    'links' => { 'url' => :url, 'description' => :nullable },
+    'social_media_accounts' => { 'provider' => :string, 'url' => :url },
     'tags' => { 'name' => :string },
-    'publications' => { 'title' => :string }
+    'publications' => { 'title' => :string, 'url' => :optional_url, 'published' => :optional_date }
   }.freeze
+  DATE_FORMAT = /\A\d{4}(?:-(?:0[1-9]|1[0-2]))?\z/
 
   # --- reading vutuv ----------------------------------------------------------
 
@@ -172,11 +179,20 @@ module VutuvProfile
       raise Error, "#{where}: id fehlt" unless entry['id'].is_a?(String) && !entry['id'].strip.empty?
 
       REQUIRED_FIELDS.fetch(section).each do |key, kind|
+        optional = kind.to_s.start_with?('optional_')
+        next if optional && !entry.key?(key)
         raise Error, "#{where}: #{key} fehlt" unless entry.key?(key)
 
-        value = entry[key]
-        valid = kind == :string ? value.is_a?(String) && !value.strip.empty? : value.nil? || value.is_a?(String)
-        raise Error, "#{where}: #{key} hat einen unerwarteten Typ oder ist leer" unless valid
+        raise Error, "#{where}: #{key} hat einen unerwarteten Typ oder ein unerwartetes Format" unless valid_value?(kind, entry[key])
+      end
+    end
+
+    def valid_value?(kind, value)
+      case kind.to_s.delete_prefix('optional_').to_sym
+      when :string then value.is_a?(String) && !value.strip.empty?
+      when :nullable then value.nil? || value.is_a?(String)
+      when :date then value.nil? || (value.is_a?(String) && value.match?(DATE_FORMAT))
+      when :url then (kind.to_s.start_with?('optional_') && value.nil?) || Compare.absolute_url?(value)
       end
     end
 
@@ -193,7 +209,7 @@ module VutuvProfile
         { id: entry['id'], name: entry['name'].to_s.strip }
       when 'publications'
         { id: entry['id'], title: entry['title'].to_s.strip, url: entry['url'].to_s.strip,
-          published_year: entry['published_year'] || year_of(entry['published']) }
+          published_year: year_of(entry['published']) }
       end
     end
 
@@ -345,10 +361,11 @@ module VutuvProfile
 
   # Compares by meaning, not by raw JSON, and separates proven identity from a
   # likeness. A key returns :same when the identity is proven (the same address
-  # up to the case of scheme and host and a trailing slash, the same provider,
-  # the same tag name up to case, the same organization name and start year),
-  # :candidate when it is only likely (http against https, one organization
-  # name inside the other, no start year on vutuv), and nil otherwise. Only a
+  # up to the case of scheme and host, a default port and an empty path, the
+  # same provider, the same tag name up to case, the same organization name and
+  # start year), :candidate when it is only likely (http against https, a
+  # trailing slash below the root, one organization name inside the other, no
+  # start year on vutuv), and nil otherwise. Only a
   # proven identity is reported as a match or a change; a likeness asks to be
   # clarified. Stations confirmed by hand follow in #185.
   module Compare
@@ -430,30 +447,51 @@ module VutuvProfile
       name.downcase.scan(/[[:alnum:]]+/).reject { |token| LEGAL_FORMS.include?(token) }.to_set
     end
 
-    # Proven: the same address once scheme and host are lower case and a
-    # trailing slash is dropped; path and query keep their case. Likely: the
-    # same apart from http against https.
+    # Proven: the same address once scheme and host are lower case, a default
+    # port is dropped and an empty path is the root; userinfo, path, query and
+    # fragment are kept as they are. Likely: the same apart from http against
+    # https or a trailing slash below the root, which a server may treat as
+    # another resource.
     def url_identity(local, remote)
       ours = url_key(local[:url])
       theirs = url_key(remote[:url])
       return nil if ours.nil? || theirs.nil?
       return :same if ours == theirs
 
-      ours.sub(/\Ahttps?:/, '') == theirs.sub(/\Ahttps?:/, '') ? :candidate : nil
+      loose(ours) == loose(theirs) ? :candidate : nil
     end
 
     def url_key(url)
-      uri = URI.parse(url.to_s.strip)
-      return nil unless uri.scheme && uri.host
+      return nil unless absolute_url?(url)
 
-      path = uri.path.to_s.chomp('/')
-      "#{uri.scheme.downcase}://#{uri.host.downcase}#{uri.port == uri.default_port ? '' : ":#{uri.port}"}#{path}#{uri.query ? "?#{uri.query}" : ''}"
+      uri = URI.parse(url.strip)
+      port = uri.port == uri.default_port ? '' : ":#{uri.port}"
+      userinfo = uri.userinfo ? "#{uri.userinfo}@" : ''
+      path = uri.path.to_s.empty? ? '/' : uri.path
+      "#{uri.scheme.downcase}://#{userinfo}#{uri.host.downcase}#{port}#{path}" \
+        "#{uri.query ? "?#{uri.query}" : ''}#{uri.fragment ? "##{uri.fragment}" : ''}"
+    end
+
+    # The likeness behind a candidate: scheme and a trailing slash of the path
+    # set aside, everything else still exact.
+    def loose(key)
+      rest = key.sub(%r{\Ahttps?://}, '')
+      authority, tail = rest.split('/', 2)
+      path, suffix = "/#{tail}".match(/\A([^?#]*)(.*)\z/m).captures
+      "#{authority}#{path.length > 1 ? path.chomp('/') : path}#{suffix}"
+    end
+
+    def absolute_url?(url)
+      return false unless url.is_a?(String) && !url.strip.empty?
+
+      uri = URI.parse(url.strip)
+      %w[http https].include?(uri.scheme&.downcase) && !uri.host.to_s.empty?
     rescue URI::InvalidURIError
-      nil
+      false
     end
 
     def same_link_field?(field, ours, theirs)
-      return ours.to_s.chomp('/') == theirs.to_s.chomp('/') if field == :url
+      return url_key(ours) == url_key(theirs) && !url_key(ours).nil? if field == :url
 
       ours == theirs
     end

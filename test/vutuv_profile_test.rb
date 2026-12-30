@@ -67,7 +67,7 @@ class VutuvProfileTest < Minitest::Test
       'links' => [{ 'id' => 'l1', 'url' => 'https://erika.example/kontakt', 'description' => 'Kontakt' }],
       'social_media_accounts' => [{ 'id' => 's1', 'provider' => 'GitHub', 'url' => 'https://github.example/erika' }],
       'tags' => [{ 'id' => 't1', 'name' => 'Domain Driven Design', 'endorsements' => 2 }],
-      'publications' => [{ 'id' => 'p1', 'title' => 'Ein Artikel', 'url' => 'https://erika.example/a.html', 'published_year' => 2026 }]
+      'publications' => [{ 'id' => 'p1', 'title' => 'Ein Artikel', 'url' => 'https://erika.example/a.html', 'published' => '2026-02' }]
     }.merge(overrides)
   end
 
@@ -181,7 +181,7 @@ class VutuvProfileTest < Minitest::Test
 
   def test_a_private_value_in_the_report_stops_it
     # Given: a remote entry that carries a synthetic private e-mail address
-    sections = remote_sections('links' => [{ 'id' => 'l2', 'url' => 'mailto:Erika.Privat@example.org', 'description' => 'Mail' }])
+    sections = remote_sections('links' => [{ 'id' => 'l2', 'url' => 'https://erika.example/mail', 'description' => 'Erika.Privat@example.org' }])
 
     # When: the profile is checked
     error = assert_raises(VutuvProfile::Error) { check(StubClient.new(me: me, sections: sections)) }
@@ -275,6 +275,55 @@ class VutuvProfileTest < Minitest::Test
     end
     error = assert_raises(VutuvProfile::Error) { check(looping) }
     assert_includes error.message, 'Abschnitt tags: Cursor wiederholt sich'
+  end
+
+  def test_a_value_in_an_unsupported_form_stops_the_check
+    {
+      'a publication address that is an object' => ['publications', { 'url' => { 'href' => 'https://erika.example/a.html' } }, 'url'],
+      'a publication address without scheme' => ['publications', { 'url' => 'erika.example/a.html' }, 'url'],
+      'a publication date that is an object' => ['publications', { 'published' => { 'arbitrary' => 'synthetischer Wert' } }, 'published'],
+      'a publication date out of range' => ['publications', { 'published' => '2026-13' }, 'published'],
+      'a station date that is no date' => ['work_experiences', { 'start' => 'kaputt' }, 'start'],
+      'a station month out of range' => ['work_experiences', { 'end' => '2026-99' }, 'end']
+    }.each do |case_name, (section, change, key)|
+      # Given: a report of an earlier check and an entry whose address or date has an unsupported form
+      File.write(@report, 'alter Bericht')
+      sections = remote_sections
+      sections[section] = [sections[section].first.merge(change)]
+
+      # When: the profile is checked
+      error = assert_raises(VutuvProfile::Error, case_name) { check(StubClient.new(me: me, sections: sections)) }
+
+      # Then: the check fails naming section, position and key, not the value, and no report is left
+      assert_includes error.message, "Abschnitt #{section}, Eintrag 1: #{key} hat einen unerwarteten Typ", case_name
+      refute_includes error.message, 'synthetischer Wert', case_name
+      refute_includes error.message, 'kaputt', case_name
+      refute File.exist?(@report), case_name
+    end
+
+    # And: a publication without address and date is read
+    sections = remote_sections('publications' => [{ 'id' => 'p1', 'title' => 'Ein Artikel' }])
+    assert_includes check(StubClient.new(me: me, sections: sections)), 'vutuv `Ein Artikel [p1]`'
+  end
+
+  def test_an_address_keeps_its_fragment_and_a_trailing_slash_below_the_root
+    # Given: source links to two fragments of one page and to a path, vutuv holds one fragment and the path with a trailing slash
+    @local[:links] = [{ url: 'https://erika.example/ressourcen#artikel-a', description: 'A' },
+                      { url: 'https://erika.example/ressourcen#artikel-b', description: 'B' },
+                      { url: 'https://erika.example/artikel', description: 'Artikel' }]
+    sections = remote_sections('links' => [{ 'id' => 'l1', 'url' => 'https://erika.example/ressourcen#artikel-b', 'description' => 'B' },
+                                           { 'id' => 'l2', 'url' => 'https://erika.example/artikel/', 'description' => 'Artikel' }])
+
+    # When: the profile is checked
+    report = check(StubClient.new(me: me, sections: sections))
+
+    # Then: only the same fragment matches, the other fragment is a different address
+    assert_includes report, '- übereinstimmend: Quelle `https://erika.example/ressourcen#artikel-b | B` · vutuv `https://erika.example/ressourcen#artikel-b | B [l1]`'
+    assert_includes report, '- neu (nur in den Quellen): Quelle `https://erika.example/ressourcen#artikel-a | A`'
+
+    # And: a trailing slash below the root is a candidate, at the root it is the same address
+    assert_match(/^- Kandidat, Zuordnung zu klären: Quelle `https:\/\/erika.example\/artikel \| Artikel` · vutuv `https:\/\/erika.example\/artikel\/ \| Artikel \[l2\]`/, report)
+    assert_equal VutuvProfile::Compare.url_key('https://Erika.example'), VutuvProfile::Compare.url_key('https://erika.example/')
   end
 
   def test_a_run_that_fails_before_reading_leaves_no_report

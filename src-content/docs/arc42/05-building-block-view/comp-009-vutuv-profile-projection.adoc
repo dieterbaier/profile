@@ -62,8 +62,9 @@ It owns:
 * passing the report through the privacy gate before it is written, and
   failing closed, with the report of an earlier run removed at the start, on a
   missing or invalid configuration, a missing token, a wrong account, a read
-  that is incomplete or inconsistent (a missing key, a wrong type, a duplicate
-  id, a repeated cursor), an empty or unmappable source, or a privacy finding.
+  that is incomplete or inconsistent (a missing key, a wrong type, an address
+  or date in an unsupported form, a duplicate id, a repeated cursor), an empty
+  or unmappable source, or a privacy finding.
 
 The read slice compares stations by role, organization and years, without the
 description (#185), and publications by title, address and year (#187).
