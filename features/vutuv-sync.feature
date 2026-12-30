@@ -1,6 +1,6 @@
 # Living documentation for writing the headline, the links, the network
-# accounts and the messengers of the vutuv.de profile from the public profile
-# sources.
+# accounts, the messengers and the stations of the vutuv.de profile from the
+# public profile sources.
 #
 # Bridged to: test/vutuv_sync_test.rb (classic Minitest, no native BDD runner
 # in this repository). Each scenario maps to a test method named after the
@@ -9,12 +9,12 @@
 #
 # The profile sources are leading; vutuv is a one-way projection of them,
 # triggered by hand (ADR-014). Every run reads fresh and plans from that read;
-# only -Papply writes. Issue #184, parent #181, quality scenarios QS-007 and
+# only -Papply writes. Issues #184 and #185, parent #181, quality scenarios QS-007 and
 # QS-008. The tests run against a stub, never against vutuv.
 
-Feature: The vutuv headline, links, network accounts and messengers follow the profile sources
+Feature: The vutuv headline, links, network accounts, messengers and stations follow the profile sources
   As the owner of the profile
-  I want to bring the headline, the links, the network accounts and the messengers on vutuv in line with my sources
+  I want to bring the headline, the links, the network accounts, the messengers and the stations on vutuv in line with my sources
   So that the smallest writing step runs with every safeguard before structured sections follow
 
   Scenario: A plan without apply writes nothing
@@ -65,7 +65,7 @@ Feature: The vutuv headline, links, network accounts and messengers follow the p
     Given a request with a field the allowlist does not name, and a description longer than vutuv accepts
     When the plan is validated
     Then both stop the run naming request and field
-    And every field the allowlist names has a limit, so no field reaches vutuv unchecked
+    And every field the allowlist names has a rule, so no field reaches vutuv unchecked
 
   Scenario: A refused write stops the run and plans the rest again
     Given a vutuv stub that refuses the second write
@@ -105,6 +105,46 @@ Feature: The vutuv headline, links, network accounts and messengers follow the p
     When the profile is planned with apply
     Then the run fails naming the attribute and sends nothing
     And a POST without a field its endpoint needs stops the run as well
+
+  Scenario: An assigned station is patched onto the sources even with another organization and start year
+    Given an imported station with another organization, start year, month and no description, assigned by vutuv_id
+    When the profile is planned with apply, and again
+    Then exactly that entry is patched with the differing fields, its month removed, nothing created
+    And no follower is told and no kind is sent
+    And the next run sends nothing
+
+  Scenario: A plausible unassigned station is clarified not created
+    Given a source station that only resembles an imported one (one name inside the other, no assignment)
+    When the profile is planned with apply
+    Then no POST and no PATCH of the station, and the run is not a success
+
+  Scenario: A new station is created with years and description only
+    Given a source station vutuv does not have
+    When the profile is planned with apply, and again
+    Then it is created with role, organization, description and years, no month, kind or announcement
+
+  Scenario: The description of a station passes the privacy gate
+    Given an assigned station whose description carries a synthetic private phone number
+    When the profile is planned with apply
+    Then the run fails naming the category, sends nothing and leaves no plan
+
+  Scenario: Only released stations confirmed by a fresh read are deleted
+    Given three imported stations without a counterpart, two of them released, one released one changed since
+    When the profile is planned with apply
+    Then exactly the released entry that still has its released title and organization is deleted, last
+    And the one changed since is to clarify, the unreleased one stays, the vanished one needs nothing
+    And without a release nothing is deleted
+    And a release of an entry a station is assigned to stops the run before anything is sent
+
+  Scenario: A station value vutuv would refuse stops before the first write
+    Given station requests with a year before 1920, a month that is not removed, a description over 10 000 characters, and a kind
+    When the plan is validated
+    Then the run stops naming request and field
+
+  Scenario: The write client sends a DELETE without a body
+    Given a local server that answers a DELETE with 204 and records the request
+    When a released station is deleted
+    Then the request is a DELETE of exactly that path, with no body
 
   Scenario: Only apply asks for the write token
     Given an environment with only a write token, and one with only a read token

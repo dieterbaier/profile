@@ -58,3 +58,8 @@ measure extends to repeatability: a second run of `syncVutuvProfile -Papply`
 with unchanged data sends no request, and no entry that is only likely or
 ambiguous is written. Specified in `features/vutuv-sync.feature`, bridged to
 `test/vutuv_sync_test.rb`.
+
+With https://github.com/dieterbaier/profile/issues/185[#185] the stations are
+written too. The measure holds for them, and a DELETE reaches only an
+entry the owner released by id, title and organization, as a fresh read
+confirms it.

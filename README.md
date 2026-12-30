@@ -367,7 +367,10 @@ in CI.
 
 The headline, the links, the network account (LinkedIn) and the messenger
 (Threema) are written from the sources (#184); GitHub, GitLab, Sessionize, the
-contact page and the employer's website are website links. Every run reads the profile fresh and plans from that read:
+contact page and the employer's website are website links. The stations of the
+CV follow with role, organization, description and years; months on vutuv are
+removed, and an imported station without a counterpart is deleted only when
+`vutuv.yaml` releases its id (#185). Every run reads the profile fresh and plans from that read:
 
 ```bash
 ./gradlew syncVutuvProfile           # build/vutuv/plan.md, sends nothing

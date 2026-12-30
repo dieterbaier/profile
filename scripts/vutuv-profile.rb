@@ -60,7 +60,8 @@ module VutuvProfile
   # Stations come as YYYY-MM or null (checked on the public profile
   # 2026-12-30); a publication's date as YYYY or YYYY-MM, per the data model.
   REQUIRED_FIELDS = {
-    'work_experiences' => { 'title' => :string, 'organization' => :string, 'start' => :date, 'end' => :date },
+    'work_experiences' => { 'title' => :string, 'organization' => :string, 'start' => :date, 'end' => :date,
+                            'description' => :nullable },
     'links' => { 'url' => :url, 'description' => :nullable, 'verified' => :optional_boolean },
     'social_media_accounts' => { 'provider' => :string, 'url' => :url, 'verified' => :optional_boolean },
     'messengers' => { 'provider' => :string, 'contact' => :string },
@@ -97,6 +98,13 @@ module VutuvProfile
   MESSENGER_CONTACTS = {
     'Threema' => { tidy: ->(value) { value.delete(' ').upcase }, format: /\A[A-Z0-9]{8}\z/ }
   }.freeze
+
+  # A station's description in the form both sides are compared in: line
+  # breaks as \n, no trailing spaces, no empty lines around it. The sources
+  # hold Markdown lists, which vutuv renders as they are.
+  def self.station_description(value)
+    value.to_s.gsub("\r\n", "\n").lines.map(&:rstrip).join("\n").strip
+  end
 
   def self.messenger_contact(provider, value)
     rule = MESSENGER_CONTACTS[provider]
@@ -240,7 +248,9 @@ module VutuvProfile
       case section
       when 'work_experiences'
         { id: entry['id'], title: entry['title'].to_s.strip, organization: entry['organization'].to_s.strip,
-          start_year: year_of(entry['start']), end_year: year_of(entry['end']) }
+          start_year: year_of(entry['start']), start_month: month_of(entry['start']),
+          end_year: year_of(entry['end']), end_month: month_of(entry['end']),
+          description: VutuvProfile.station_description(entry['description']) }
       when 'links'
         { id: entry['id'], url: entry['url'].to_s.strip, description: entry['description'].to_s.strip,
           verified: entry['verified'] == true }
@@ -262,6 +272,10 @@ module VutuvProfile
 
     def year_of(value)
       value.to_s[/\A(\d{4})/, 1]&.to_i
+    end
+
+    def month_of(value)
+      value.to_s[/\A\d{4}-(\d{2})/, 1]&.to_i
     end
   end
 
@@ -322,18 +336,52 @@ module VutuvProfile
       value
     end
 
-    # One entry per station, by its pe-* attributes. A timeframe holds years
-    # only; months are not invented.
+    # One entry per station, by its pe-* attributes and its description file.
+    # A timeframe holds years only; months are not invented, and a month on
+    # vutuv is removed (owner decision, #185). The station's directory is its
+    # stable identity: vutuv.yaml assigns it to a vutuv entry by vutuv_id, so
+    # a corrected organization or start year patches that entry.
     def work_experiences
-      Dir.glob(i18n.join('professional_experience/*/master.adoc').to_s).sort.map do |file|
+      assigned = station_assignments
+      stations = Dir.glob(i18n.join('professional_experience/*/master.adoc').to_s).sort.map do |file|
         attrs = attributes(Pathname.new(file))
         company = attrs['pe-company'].to_s.strip
         role = attrs['pe-role'].to_s.strip
         raise Error, "#{relative(file)}: pe-company oder pe-role fehlt." if company.empty? || role.empty?
 
+        station = File.basename(File.dirname(file))
         start_year, end_year = timeframe(attrs['pe-timeframe'].to_s, file)
-        { title: role, organization: company, start_year: start_year, end_year: end_year }
+        entry = { station: station, title: role, organization: company, start_year: start_year, start_month: nil,
+                  end_year: end_year, end_month: nil, description: description(attrs, file) }
+        assigned[station] ? entry.merge(vutuv_id: assigned[station]) : entry
       end
+      unknown = assigned.keys - stations.map { |entry| entry[:station] }
+      raise Error, "vutuv.yaml ordnet unbekannte Station(en) zu: #{unknown.join(', ')}." unless unknown.empty?
+
+      stations
+    end
+
+    def station_assignments
+      Array(@config['work_experiences']).to_h do |item|
+        station = item.is_a?(Hash) ? item['station'].to_s : ''
+        id = item.is_a?(Hash) ? item['vutuv_id'].to_s : ''
+        raise Error, 'vutuv.yaml: jede Zuordnung einer Station braucht station und vutuv_id.' if station.empty? || id.empty?
+
+        [station, id]
+      end
+    end
+
+    def description(attrs, file)
+      name = attrs['pe-description-file'].to_s
+      raise Error, "#{relative(file)}: pe-description-file fehlt." if name.empty?
+
+      path = i18n.join('professional_experience', name)
+      raise Error, "#{relative(file)}: Beschreibung #{name} fehlt." unless path.file?
+
+      text = VutuvProfile.station_description(path.read(encoding: 'UTF-8'))
+      raise Error, "#{relative(file)}: Beschreibung #{name} ist leer." if text.empty?
+
+      text
     end
 
     def timeframe(text, file)
@@ -450,7 +498,8 @@ module VutuvProfile
 
   # --- comparing --------------------------------------------------------------
 
-  Row = Struct.new(:status, :local, :remote, :note, keyword_init: true)
+  # candidates: the ids of the remote entries an ambiguous entry could be.
+  Row = Struct.new(:status, :local, :remote, :note, :candidates, keyword_init: true)
 
   # Compares by meaning, not by raw JSON, and separates proven identity from a
   # likeness. A key returns :same when the identity is proven (the same address
@@ -460,7 +509,7 @@ module VutuvProfile
   # trailing slash below the root, one organization name inside the other, no
   # start year on vutuv), and nil otherwise. Only a
   # proven identity is reported as a match or a change; a likeness asks to be
-  # clarified. Stations confirmed by hand follow in #185.
+  # clarified. A station the owner assigned by vutuv_id is that entry (#185).
   module Compare
     LEGAL_FORMS = %w[gmbh ag se kg co inc ltd mbh].freeze
 
@@ -470,7 +519,8 @@ module VutuvProfile
       {
         headline: headline(local[:headline], remote[:headline]),
         work_experiences: entries(local[:work_experiences], remote[:work_experiences],
-                                  key: method(:station_identity), fields: %i[title organization start_year end_year]),
+                                  key: method(:station_identity),
+                                  fields: %i[title organization start_year start_month end_year end_month description]),
         links: entries(local[:links], remote[:links], key: method(:url_identity),
                                                       fields: %i[url description], equal: method(:same_link_field?)),
         social_media_accounts: entries(local[:social_media_accounts], remote[:social_media_accounts],
@@ -515,7 +565,8 @@ module VutuvProfile
         if found.empty?
           Row.new(status: :new, local: item)
         elsif found.size > 1 || claims[found.first.first[:id]] > 1
-          Row.new(status: :ambiguous, local: item, note: "Kandidaten: #{found.map { |other, _| other[:id] }.join(', ')}")
+          ids = found.map { |other, _| other[:id] }
+          Row.new(status: :ambiguous, local: item, note: "Kandidaten: #{ids.join(', ')}", candidates: ids)
         else
           other, kind = found.first
           differing = fields.reject { |field| equal.call(field, item[field], other[field]) }
@@ -629,8 +680,9 @@ module VutuvProfile
                'Erzeugt von `./gradlew checkVutuvProfile`. Nur gelesen, nichts geschrieben.',
                'Verglichen werden die verwalteten Felder (`src-content/socialnetwork/vutuv.yaml`) mit den öffentlichen deutschen Quellen.',
                'Biografien und angehefteter Beitrag sind nicht Teil davon; sie laufen über `generateSocialNetworkProfiles`.',
-               'Grenzen dieses Abgleichs: Berufsstationen nur mit Rolle, Organisation und Jahren, ohne Beschreibung (#185);',
-               'Veröffentlichungen nur mit Titel, Adresse und Jahr (#187). Ein Kandidat ist nur ähnlich und wird erst nach Klärung zugeordnet.']
+               'Berufsstationen mit Rolle, Organisation, Jahren und Beschreibung; ein Monat auf vutuv ist eine Abweichung (#185).',
+               'Grenzen dieses Abgleichs: Veröffentlichungen nur mit Titel, Adresse und Jahr (#187).',
+               'Ein Kandidat ist nur ähnlich und wird erst nach Klärung zugeordnet.']
       comparison.each do |section, rows|
         counts = STATUS_LABELS.keys.filter_map { |status| (n = rows.count { |row| row.status == status }).positive? ? "#{n} #{STATUS_LABELS[status]}" : nil }
         lines += ['', "## #{TITLES.fetch(section)}: #{counts.empty? ? 'keine Einträge' : counts.join(', ')}", '']
@@ -647,10 +699,23 @@ module VutuvProfile
       parts.join(' · ')
     end
 
+    # A station reads as role, organization and period; its description is
+    # too long for one line and shows only as a differing field.
     def summary(entry)
+      entry = station_summary(entry) if entry.key?(:start_year)
       entry.reject { |key, _| %i[id vutuv_id verified].include?(key) }.values.compact.map(&:to_s).reject(&:empty?).join(' | ')
             .then { |text| text.empty? ? '(leer)' : text }
             .then { |text| entry[:id] ? "#{text} [#{entry[:id]}]" : text }
+    end
+  end
+
+  module Report
+    module_function
+
+    def station_summary(entry)
+      date = ->(year, month) { year && month ? format('%<y>d-%<m>02d', y: year, m: month) : year }
+      { id: entry[:id], title: entry[:title], organization: entry[:organization],
+        start: date.call(entry[:start_year], entry[:start_month]), end: date.call(entry[:end_year], entry[:end_month]) }
     end
   end
 

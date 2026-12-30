@@ -92,7 +92,26 @@ class VutuvSyncTest < Minitest::Test
         entry = find('social_media_accounts', path)
         entry['provider'] = body['provider'] if body.key?('provider')
         entry['url'] = address(entry.merge(body)) if body.key?('value')
+      # vutuv keeps a station's month until it is set to null, and a year
+      # without a month comes back as YYYY.
+      in ['POST', '/me/work_experiences']
+        @sections['work_experiences'] << station({ 'id' => id, 'start' => nil, 'end' => nil }, body)
+      in ['PATCH', %r{\A/me/work_experiences/(.+)\z}]
+        station(find('work_experiences', path), body)
+      in ['DELETE', %r{\A/me/work_experiences/(.+)\z}]
+        @sections['work_experiences'].delete(find('work_experiences', path))
       end
+    end
+
+    def station(entry, body)
+      %w[title organization description].each { |field| entry[field] = body[field] if body.key?(field) }
+      %w[start end].each do |side|
+        year, month = entry[side].to_s.split('-')
+        year = body["#{side}_year"]&.to_s || (body.key?("#{side}_year") ? nil : year)
+        month = body.key?("#{side}_month") ? body["#{side}_month"] : month
+        entry[side] = year && [year, month && format('%02d', month.to_i)].compact.join('-')
+      end
+      entry
     end
 
     def find(section, path) = @sections[section].find { |entry| entry['id'] == path.split('/').last }
@@ -110,7 +129,7 @@ class VutuvSyncTest < Minitest::Test
     @config = { 'account' => ACCOUNT, 'api_base' => 'https://vutuv.example/api/2.0', 'language' => 'de' }
     @local = {
       headline: 'Architektin & Beraterin',
-      work_experiences: [{ title: 'Architektin', organization: 'Beispiel', start_year: 2015, end_year: nil }],
+      work_experiences: [{ title: 'Architektin', organization: 'Beispiel', start_year: 2015, end_year: nil, start_month: nil, end_month: nil, description: '- Beispielprojekt' }],
       links: [{ url: 'https://erika.example/kontakt', description: 'Kontakt' }],
       # The remote account s1 has another handle; the owner assigned it, so it is patched, not guessed.
       social_media_accounts: [{ provider: 'GitHub', handle: 'erika', url: 'https://github.com/erika', vutuv_id: 's1' }],
@@ -131,7 +150,7 @@ class VutuvSyncTest < Minitest::Test
   # A profile whose headline, link and network account differ from @local.
   def sections(overrides = {})
     {
-      'work_experiences' => [{ 'id' => 'w1', 'title' => 'Architektin', 'organization' => 'Beispiel', 'start' => '2015-03', 'end' => nil }],
+      'work_experiences' => [{ 'id' => 'w1', 'title' => 'Architektin', 'organization' => 'Beispiel', 'start' => '2015', 'end' => nil, 'description' => '- Beispielprojekt' }],
       'links' => [],
       'social_media_accounts' => [{ 'id' => 's1', 'provider' => 'GitHub', 'url' => 'https://github.com/erika-alt' }],
       'messengers' => [{ 'id' => 'm1', 'provider' => 'Threema', 'contact' => 'ERIKA123' }],
@@ -342,9 +361,9 @@ class VutuvSyncTest < Minitest::Test
       assert_includes error.message, 'nichts geschrieben'
     end
 
-    # And: every field the allowlist names has a limit, so no field reaches vutuv unchecked
-    allowed_fields = VutuvProfile::Sync::ALLOWED.flat_map(&:last).uniq
-    assert_empty allowed_fields - VutuvProfile::Sync::LIMITS.keys
+    # And: every field the allowlist names has a rule, so no field reaches vutuv unchecked
+    rules = VutuvProfile::Sync::ALLOWED.flat_map { |_, _, fields| fields.values }
+    assert(rules.all? { |kind, max| %i[year year_or_null null].include?(kind) || (kind == :text && max.is_a?(Integer)) })
   end
 
   def test_a_refused_write_stops_the_run_and_plans_the_rest_again
@@ -503,6 +522,173 @@ class VutuvSyncTest < Minitest::Test
     post = VutuvProfile::Sync::Op.new(method: 'POST', path: '/me/links', body: { 'value' => 'https://erika.example' })
     error = assert_raises(VutuvProfile::Error) { VutuvProfile::Sync.validate!(VutuvProfile::Sync::Plan.new(ops: [post], open: [], untouched: [])) }
     assert_includes error.message, 'ohne Pflichtfeld description'
+  end
+
+  # --- stations (#185) --------------------------------------------------------
+
+  STATION = { station: 'Beispiel', title: 'Architektin', organization: 'Beispiel GmbH', start_year: 2016, start_month: nil,
+              end_year: nil, end_month: nil, description: "- Architektur\n- Beratung" }.freeze
+
+  def imported(overrides = {})
+    { 'id' => 'w1', 'title' => 'Architektin', 'organization' => 'Beispiel', 'start' => '2015-03', 'end' => nil,
+      'description' => nil }.merge(overrides)
+  end
+
+  def test_an_assigned_station_is_patched_onto_the_sources_even_with_another_organization_and_start_year
+    # Given: an imported station with another organization, start year, month and no description, assigned by vutuv_id
+    @local[:work_experiences] = [STATION.merge(vutuv_id: 'w1')]
+    client = StubVutuv.new(me: me, sections: sections('work_experiences' => [imported]))
+
+    # When: the profile is planned with apply, and again
+    sync(client, apply: true)
+    second = sync(client, apply: true)
+
+    # Then: exactly that entry is patched with the differing fields, its month removed, nothing created
+    station_writes = client.writes.select { |_, path, _| path.include?('work_experiences') }
+    assert_equal [['PATCH', '/me/work_experiences/w1',
+                   { 'organization' => 'Beispiel GmbH', 'description' => "- Architektur\n- Beratung", 'start_year' => 2016,
+                     'start_month' => nil }]], station_writes
+
+    # And: no follower is told and no kind is sent
+    refute(client.writes.any? { |_, _, body| body.key?('announce_to_followers?') || body.key?('kind') })
+
+    # And: the next run sends nothing
+    assert second.converged?
+    assert_equal 1, client.writes.count { |_, path, _| path.include?('work_experiences') }
+  end
+
+  def test_a_plausible_unassigned_station_is_clarified_not_created
+    # Given: a source station that only resembles an imported one (one name inside the other, no assignment)
+    @local[:work_experiences] = [STATION.merge(start_year: 2015)]
+    client = StubVutuv.new(me: me, sections: sections('work_experiences' => [imported]))
+
+    # When: the profile is planned with apply
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
+
+    # Then: no POST and no PATCH of the station, and the run is not a success
+    refute(client.writes.any? { |_, path, _| path.include?('work_experiences') })
+    assert_includes error.message, 'Nicht vollständig abgeglichen: 1'
+    assert_includes File.read(@plan), 'Berufsstationen: Kandidat, Zuordnung zu klären'
+  end
+
+  def test_a_new_station_is_created_with_years_and_description_only
+    # Given: a source station vutuv does not have
+    @local[:work_experiences] = [STATION]
+    client = StubVutuv.new(me: me, sections: sections('work_experiences' => []))
+
+    # When: the profile is planned with apply, and again
+    sync(client, apply: true)
+    second = sync(client, apply: true)
+
+    # Then: it is created with role, organization, description and years, no month, kind or announcement
+    assert_includes client.writes, ['POST', '/me/work_experiences',
+                                    { 'title' => 'Architektin', 'organization' => 'Beispiel GmbH',
+                                      'description' => "- Architektur\n- Beratung", 'start_year' => 2016, 'end_year' => nil }]
+    assert second.converged?
+  end
+
+  def test_the_description_of_a_station_passes_the_privacy_gate
+    # Given: an assigned station whose description carries a synthetic private phone number
+    @local[:work_experiences] = [STATION.merge(vutuv_id: 'w1', description: "- Rückruf unter +49 170 5550123")]
+    client = StubVutuv.new(me: me, sections: sections('work_experiences' => [imported]))
+
+    # When: the profile is planned with apply
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
+
+    # Then: the run fails naming the category, sends nothing and leaves no plan
+    assert_includes error.message, 'Der Plan enthielte einen privaten Wert (phone'
+    refute_includes error.message, '5550123'
+    assert_empty client.writes
+    refute File.exist?(@plan)
+  end
+
+  def test_only_released_stations_confirmed_by_a_fresh_read_are_deleted
+    # Given: three imported stations without a counterpart, two of them released, one released one changed since
+    @local[:work_experiences] = [STATION.merge(vutuv_id: 'w1', organization: 'Beispiel', start_year: 2015,
+                                               description: '- Beispielprojekt')]
+    remote = [imported('start' => '2015', 'description' => '- Beispielprojekt'),
+              imported('id' => 'w2', 'title' => 'Inhaberin', 'organization' => 'Lesekreis'),
+              imported('id' => 'w3', 'title' => 'Beraterin', 'organization' => 'Alt AG'),
+              imported('id' => 'w4', 'title' => 'Beraterin (neu)', 'organization' => 'Alt GmbH')]
+    @config = @config.merge('delete_work_experiences' => [
+                              { 'vutuv_id' => 'w3', 'title' => 'Beraterin', 'organization' => 'Alt AG' },
+                              { 'vutuv_id' => 'w4', 'title' => 'Beraterin', 'organization' => 'Alt GmbH' },
+                              { 'vutuv_id' => 'w9', 'title' => 'Weg', 'organization' => 'Längst gelöscht' }
+                            ])
+    client = StubVutuv.new(me: me, sections: sections('work_experiences' => remote))
+
+    # When: the profile is planned with apply
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
+
+    # Then: exactly the released entry that still has its released title and organization is deleted, last
+    assert_equal [['DELETE', '/me/work_experiences/w3', {}]], client.writes.select { |method, _| method == 'DELETE' }
+    assert_equal 'DELETE', client.writes.last.first
+
+    # And: the one changed since is to clarify, the unreleased one stays, the vanished one needs nothing
+    assert_includes error.message, 'Nicht vollständig abgeglichen: 1'
+    text = File.read(@plan)
+    assert_includes text, 'Berufsstationen: Freigabe zum Löschen zu klären'
+    assert_includes text, 'Berufsstationen: vutuv `Inhaberin | Lesekreis | 2015-03 [w2]`'
+    refute_includes text, 'w9'
+
+    # And: without a release nothing is deleted
+    @config = @config.except('delete_work_experiences')
+    client = StubVutuv.new(me: me, sections: sections('work_experiences' => remote.first(3)))
+    sync(client, apply: true)
+    refute(client.writes.any? { |method, _| method == 'DELETE' })
+
+    # And: a release of an entry a station is assigned to stops the run before anything is sent
+    @config = @config.merge('delete_work_experiences' => [{ 'vutuv_id' => 'w1', 'title' => 'Architektin', 'organization' => 'Beispiel' }])
+    client = StubVutuv.new(me: me, sections: sections('work_experiences' => remote))
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
+    assert_includes error.message, 'gibt w1 zum Löschen frei, aber eine Station ist diesem Eintrag zugeordnet'
+    assert_empty client.writes
+  end
+
+  def test_a_station_value_vutuv_would_refuse_stops_before_the_first_write
+    # Given: station requests with a year before 1920, a month that is not removed, a description over 10 000 characters, and a kind
+    cases = {
+      { 'start_year' => 1919 } => 'start_year ist kein Jahr zwischen 1920',
+      { 'start_month' => 3 } => 'start_month darf nur entfernt werden',
+      { 'description' => 'x' * 10_001 } => 'description ist länger als 10000 Zeichen',
+      { 'kind' => 'employment' } => 'mit nicht erlaubten Feldern kind'
+    }
+    cases.each do |body, message|
+      op = VutuvProfile::Sync::Op.new(method: 'PATCH', path: '/me/work_experiences/w1', body: body)
+
+      # When: the plan is validated
+      error = assert_raises(VutuvProfile::Error, message) do
+        VutuvProfile::Sync.validate!(VutuvProfile::Sync::Plan.new(ops: [op], open: [], untouched: []))
+      end
+
+      # Then: the run stops naming request and field
+      assert_includes error.message, message
+    end
+  end
+
+  def test_the_write_client_sends_a_delete_without_a_body
+    # Given: a local server that answers a DELETE with 204 and records the request
+    server = TCPServer.new('127.0.0.1', 0)
+    seen = []
+    thread = Thread.new do
+      socket = server.accept
+      while (line = socket.gets) && line != "\r\n"
+        seen << line.strip
+      end
+      socket.write("HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n")
+      socket.close
+    end
+    client = VutuvProfile::WriteClient.new(api_base: "http://127.0.0.1:#{server.addr[1]}/api/2.0", token: 'vutuv_pat_SYNTHETIC', timeout: 5)
+
+    # When: a released station is deleted
+    client.write('DELETE', '/me/work_experiences/w3', {})
+    thread.join
+    server.close
+
+    # Then: the request is a DELETE of exactly that path, with no body
+    assert_equal 'DELETE /api/2.0/me/work_experiences/w3 HTTP/1.1', seen.first
+    refute(seen.any? { |header| header.downcase.start_with?('content-type') })
+    refute(seen.any? { |header| header.downcase.match?(/\Acontent-length: [1-9]/) })
   end
 
   def test_only_apply_asks_for_the_write_token

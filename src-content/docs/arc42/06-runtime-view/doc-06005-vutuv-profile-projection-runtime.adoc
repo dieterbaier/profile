@@ -7,7 +7,7 @@ owner: "Dieter Baier"
 created: '2026-12-30'
 reviewed: false
 generated: false
-summary: "Runtime scenarios for the reconciliation of the vutuv.de profile with the public profile sources, for writing the headline, links, network accounts and messengers from them, and their failure cases."
+summary: "Runtime scenarios for the reconciliation of the vutuv.de profile with the public profile sources, for writing the headline, links, network accounts, messengers and stations from them, and their failure cases."
 tags:
 - arc42
 - runtime
@@ -109,8 +109,8 @@ Sync -> Plan : write
 Owner -> Plan : reads requests, entries to clarify
 Owner -> Sync : run -Papply (write token)
 Sync -> Vutuv : read again, plan again, gate again
-loop each planned request
-  Sync -> Vutuv : POST / PATCH
+loop each planned request, released deletions last
+  Sync -> Vutuv : POST / PATCH / DELETE
 end
 Sync -> Vutuv : read again
 Sync -> Plan : state after writing: no request left
@@ -124,6 +124,13 @@ vutuv gets none at all. A run with unchanged data plans nothing and sends
 nothing. No request is not the same as reconciled: while an entry is to
 clarify, a run with `-Papply` sends the safe requests, but does not end as a
 success.
+
+A station assigned by `vutuv_id` is patched with the fields that differ, even
+when the source corrects its organization or start year; a month vutuv holds
+is set to null, because the sources state years only and none is invented. A
+station only on vutuv is deleted only when the owner released its id with the
+title and organization it has in the fresh read; one that changed since is to
+clarify, and one vutuv no longer has needs nothing.
 
 === Scenario 4: A Write Fails
 
@@ -140,7 +147,8 @@ success in either case.
 
 The report is the state at the time of the run. Whether vutuv recognises the
 website through `rel="me"` is checked on the platform, not here; changing the
-address of a verified link drops vutuv's mark, and the plan says so. The
-stations, tags and publications are written by
-https://github.com/dieterbaier/profile/issues/185[#185] to
+address of a verified link drops vutuv's mark, and the plan says so. A
+deleted station cannot be restored by the projection; its release in
+`vutuv.yaml` is the owner's decision. The tags and publications are written by
+https://github.com/dieterbaier/profile/issues/186[#186] and
 https://github.com/dieterbaier/profile/issues/187[#187].

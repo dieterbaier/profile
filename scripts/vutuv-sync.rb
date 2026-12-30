@@ -42,7 +42,7 @@ module VutuvProfile
   # The client of a run that writes. It reads like the read-only client and
   # sends the requests of a plan; it never retries one.
   class WriteClient < ReadOnlyClient
-    METHODS = { 'POST' => Net::HTTP::Post, 'PATCH' => Net::HTTP::Patch }.freeze
+    METHODS = { 'POST' => Net::HTTP::Post, 'PATCH' => Net::HTTP::Patch, 'DELETE' => Net::HTTP::Delete }.freeze
 
     # Sends one planned request. A 4xx is a refusal: vutuv changed nothing,
     # and the message names the status and, of the fields vutuv objected to,
@@ -54,8 +54,10 @@ module VutuvProfile
       request = METHODS.fetch(method).new(uri)
       request['Authorization'] = "Bearer #{@token}"
       request['Accept'] = 'application/json'
-      request['Content-Type'] = 'application/json'
-      request.body = JSON.generate(body)
+      unless method == 'DELETE'
+        request['Content-Type'] = 'application/json'
+        request.body = JSON.generate(body)
+      end
       response = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == 'https',
                                                      open_timeout: @timeout, read_timeout: @timeout) do |http|
         http.max_retries = 0
@@ -93,28 +95,40 @@ module VutuvProfile
   end
 
   module Sync
-    SECTIONS = %i[headline links social_media_accounts messengers].freeze
+    SECTIONS = %i[headline links social_media_accounts messengers work_experiences].freeze
 
-    # Every request a plan may hold, with exactly the fields it may carry
-    # (vutuv.de/developers/reference; messengers from the vutuv source,
-    # e85a67d, Vutuv.Profiles.Messenger). Anything else, such as
-    # announce_to_followers?, stops the run.
+    # The value a field may carry: text up to a length, a year vutuv accepts
+    # (1920 up to the current year, Vutuv.ChangesetHelpers.validate_period), a
+    # year or null for an open end, or null only. A month is only ever
+    # removed (owner decision, #185), so null is all it may carry.
+    TEXT = ->(max) { [:text, max] }
+    YEAR = [:year].freeze
+    YEAR_OR_NULL = [:year_or_null].freeze
+    NULL = [:null].freeze
+    STATION_ID = '[A-Za-z0-9-]+'
+
+    # Every request a plan may hold, with exactly the fields it may carry and
+    # the value each may have (vutuv.de/developers/reference; messengers and
+    # stations from the vutuv source, e85a67d: Vutuv.Accounts.User,
+    # Vutuv.Profiles.Url, SocialMediaAccount, Messenger, WorkExperience).
+    # Checked here, so a plan that would be refused halfway is refused before
+    # the first write. A POST carries every field of its endpoint, a PATCH at
+    # least one, a DELETE none. Anything else, such as announce_to_followers?
+    # or a station's kind, stops the run.
+    STATION_FIELDS = { 'title' => TEXT.call(255), 'organization' => TEXT.call(255), 'description' => TEXT.call(10_000),
+                       'start_year' => YEAR, 'end_year' => YEAR_OR_NULL }.freeze
     ALLOWED = [
-      ['PATCH', %r{\A/me\z}, %w[headline]],
-      ['POST', %r{\A/me/links\z}, %w[value description]],
-      ['PATCH', %r{\A/me/links/[A-Za-z0-9-]+\z}, %w[value description]],
-      ['POST', %r{\A/me/social_media_accounts\z}, %w[provider value]],
-      ['PATCH', %r{\A/me/social_media_accounts/[A-Za-z0-9-]+\z}, %w[provider value]],
-      ['POST', %r{\A/me/messengers\z}, %w[provider value]],
-      ['PATCH', %r{\A/me/messengers/[A-Za-z0-9-]+\z}, %w[provider value]]
+      ['PATCH', %r{\A/me\z}, { 'headline' => TEXT.call(255) }],
+      ['POST', %r{\A/me/links\z}, { 'value' => TEXT.call(255), 'description' => TEXT.call(45) }],
+      ['PATCH', %r{\A/me/links/#{STATION_ID}\z}, { 'value' => TEXT.call(255), 'description' => TEXT.call(45) }],
+      ['POST', %r{\A/me/social_media_accounts\z}, { 'provider' => TEXT.call(255), 'value' => TEXT.call(255) }],
+      ['PATCH', %r{\A/me/social_media_accounts/#{STATION_ID}\z}, { 'provider' => TEXT.call(255), 'value' => TEXT.call(255) }],
+      ['POST', %r{\A/me/messengers\z}, { 'provider' => TEXT.call(255), 'value' => TEXT.call(255) }],
+      ['PATCH', %r{\A/me/messengers/#{STATION_ID}\z}, { 'provider' => TEXT.call(255), 'value' => TEXT.call(255) }],
+      ['POST', %r{\A/me/work_experiences\z}, STATION_FIELDS],
+      ['PATCH', %r{\A/me/work_experiences/#{STATION_ID}\z}, STATION_FIELDS.merge('start_month' => NULL, 'end_month' => NULL)],
+      ['DELETE', %r{\A/me/work_experiences/#{STATION_ID}\z}, {}]
     ].freeze
-
-    # The lengths vutuv accepts (Vutuv.Accounts.User, Vutuv.Profiles.Url,
-    # Vutuv.Profiles.SocialMediaAccount, Vutuv.Profiles.Messenger, vutuv e85a67d). Checked here, so a
-    # plan that would be refused halfway is refused before the first write.
-    # A provider is a string column (varchar 255) checked against vutuv's own
-    # list on write; every allowlisted field has a limit here.
-    LIMITS = { 'headline' => 255, 'value' => 255, 'description' => 45, 'provider' => 255 }.freeze
 
     Op = Struct.new(:method, :path, :body, :section, :local, :remote, :note, keyword_init: true)
     # No request is not the same as reconciled: an entry to clarify is still
@@ -133,7 +147,7 @@ module VutuvProfile
       local = Sources.require_inventory!(Sources.new(root: root, config: config, publications: publications).read)
       remote = Remote.new(client, config.fetch('account')).read
       comparison = Compare.all(local, remote).slice(*SECTIONS)
-      plan = build(comparison)
+      plan = build(comparison, deletions: deletions(config))
       validate!(plan)
       # The gate reads text. The rendered plan holds the bodies as JSON, where
       # a tab or a line break is an escape and could hide a value; the values
@@ -147,7 +161,24 @@ module VutuvProfile
       plan.ops.flat_map { |op| [op.path, *op.body.values] }.join("\n")
     end
 
-    def build(comparison)
+    # The stations the owner released for deletion, each with the title and
+    # organization it had when released (#185).
+    def deletions(config)
+      Array(config['delete_work_experiences']).map do |item|
+        fields = item.is_a?(Hash) ? item.slice('vutuv_id', 'title', 'organization').transform_values { |value| value.to_s.strip } : {}
+        unless fields.size == 3 && fields.values.none?(&:empty?) && fields['vutuv_id'].match?(ID_FORMAT)
+          raise Error, 'vutuv.yaml: jede Freigabe zum Löschen braucht vutuv_id, title und organization.'
+        end
+
+        fields
+      end
+    end
+
+    # Requests for what is new or changed, then the released deletions. A
+    # deletion is planned only for a station that a fresh read shows unclaimed
+    # with the released title and organization; one that changed since is to
+    # clarify, one vutuv no longer has needs nothing.
+    def build(comparison, deletions: [])
       ops = []
       open = []
       untouched = []
@@ -160,7 +191,24 @@ module VutuvProfile
           end
         end
       end
-      Plan.new(ops: ops, open: open, untouched: untouched)
+      rows = comparison.fetch(:work_experiences, [])
+      claimed = rows.flat_map { |row| row.status == :remote_only ? [] : [row.remote&.dig(:id), *row.candidates] }.compact
+      deletions.each do |released|
+        id = released['vutuv_id']
+        raise Error, "vutuv.yaml gibt #{id} zum Löschen frei, aber eine Station ist diesem Eintrag zugeordnet oder ähnlich." if claimed.include?(id)
+
+        row = untouched.find { |item| item[:section] == :work_experiences && item[:remote][:id] == id }
+        next unless row
+
+        untouched.delete(row)
+        if row[:remote][:title] == released['title'] && row[:remote][:organization] == released['organization']
+          ops << Op.new(method: 'DELETE', path: "/me/work_experiences/#{id}", body: {}, section: :work_experiences,
+                        remote: row[:remote], note: 'vom Owner zum Löschen freigegeben')
+        else
+          open << row.merge(status: :release_changed, note: 'zum Löschen freigegeben, seither auf vutuv verändert')
+        end
+      end
+      Plan.new(ops: ops.sort_by { |op| op.method == 'DELETE' ? 1 : 0 }, open: open, untouched: untouched)
     end
 
     def operation(section, row)
@@ -177,7 +225,27 @@ module VutuvProfile
       when :messengers
         body = { 'provider' => row.local[:provider], 'value' => row.local[:contact] }
         entry(section, '/me/messengers', row, body, url_field: 'value')
+      when :work_experiences
+        station(row)
       end
+    end
+
+    # A new station carries role, organization, description and years; kind
+    # stays vutuv's default (employment) and no follower is told. A changed
+    # one is patched with the fields that differ, a month on vutuv set to
+    # null.
+    def station(row)
+      local = row.local
+      body = { 'title' => local[:title], 'organization' => local[:organization], 'description' => local[:description],
+               'start_year' => local[:start_year], 'end_year' => local[:end_year] }
+      if row.status == :new
+        return Op.new(method: 'POST', path: '/me/work_experiences', body: body, section: :work_experiences, local: local)
+      end
+
+      remote = row.remote
+      body = body.merge('start_month' => nil, 'end_month' => nil).reject { |field, value| remote[field.to_sym] == value }
+      Op.new(method: 'PATCH', path: "/me/work_experiences/#{remote[:id]}", body: body, section: :work_experiences,
+             local: local, remote: remote)
     end
 
     # A new entry is created with all its fields; a changed one is patched
@@ -213,40 +281,58 @@ module VutuvProfile
       plan.ops.each do |op|
         allowed = ALLOWED.find { |method, path, _| method == op.method && op.path.match?(path) }
         raise Error, "Plan: ein #{op.method} steht nicht in der Allowlist; nichts geschrieben." unless allowed
-        raise Error, "Plan: #{op.method} #{op.path} ohne Felder; nichts geschrieben." if op.body.empty?
+        raise Error, "Plan: #{op.method} #{op.path} ohne Felder; nichts geschrieben." if op.body.empty? && op.method != 'DELETE'
 
-        extra = op.body.keys - allowed[2]
+        extra = op.body.keys - allowed[2].keys
         unless extra.empty?
           names = extra.map { |field| field.to_s.match?(/\A[a-z_?]{1,40}\z/) ? field : '(unbekannt)' }
           raise Error, "Plan: #{op.method} #{op.path} mit nicht erlaubten Feldern #{names.join(', ')}; nichts geschrieben."
         end
-        missing = op.method == 'POST' ? allowed[2] - op.body.keys : []
+        missing = op.method == 'POST' ? allowed[2].keys - op.body.keys : []
         raise Error, "Plan: #{op.method} #{op.path} ohne Pflichtfeld #{missing.join(', ')}; nichts geschrieben." unless missing.empty?
 
-        op.body.each do |field, value|
-          unless value.is_a?(String) && !value.strip.empty?
-            raise Error, "Plan: #{op.method} #{op.path}: #{field} ist leer; nichts geschrieben."
-          end
-          if value.length > LIMITS.fetch(field)
-            raise Error, "Plan: #{op.method} #{op.path}: #{field} ist länger als #{LIMITS.fetch(field)} Zeichen; nichts geschrieben."
-          end
-        end
+        op.body.each { |field, value| check_value!(op, field, value, allowed[2].fetch(field)) }
       end
     end
 
-    TITLES = { headline: 'Headline', links: 'Links', social_media_accounts: 'Netzwerkprofile', messengers: 'Messenger' }.freeze
+    def check_value!(op, field, value, (kind, max))
+      where = "Plan: #{op.method} #{op.path}: #{field}"
+      case kind
+      when :text
+        raise Error, "#{where} ist leer; nichts geschrieben." unless value.is_a?(String) && !value.strip.empty?
+        raise Error, "#{where} ist länger als #{max} Zeichen; nichts geschrieben." if value.length > max
+      when :year, :year_or_null
+        return if kind == :year_or_null && value.nil?
+
+        unless value.is_a?(Integer) && value.between?(1920, Time.now.year)
+          raise Error, "#{where} ist kein Jahr zwischen 1920 und #{Time.now.year}; nichts geschrieben."
+        end
+      when :null
+        raise Error, "#{where} darf nur entfernt werden; nichts geschrieben." unless value.nil?
+      end
+    end
+
+    TITLES = { headline: 'Headline', links: 'Links', social_media_accounts: 'Netzwerkprofile', messengers: 'Messenger',
+               work_experiences: 'Berufsstationen' }.freeze
+    OPEN_LABELS = STATUS_LABELS.merge(release_changed: 'Freigabe zum Löschen zu klären').freeze
 
     def render(account, plan, heading: 'Plan')
       lines = ["# vutuv-#{heading}: #{account}", '',
                'Erzeugt von `./gradlew syncVutuvProfile`. Ohne `-Papply` wird nichts geschrieben.',
-               'Verwaltet werden Headline, Links, Netzwerkprofile und Messenger (`src-content/socialnetwork/vutuv.yaml`).', '',
+               'Verwaltet werden Headline, Links, Netzwerkprofile, Messenger und Berufsstationen (`src-content/socialnetwork/vutuv.yaml`).', '',
                "## Requests: #{requests_heading(plan)}"]
-      lines += list(plan.ops) { |op| "`#{op.method} #{op.path}` #{JSON.generate(op.body)}#{op.note ? " · #{op.note}" : ''}" }
+      lines += list(plan.ops) { |op| request_line(op) }
       lines += ['', "## Zu klären, kein Request: #{plan.open.size}"]
-      lines += list(plan.open) { |row| "#{TITLES.fetch(row[:section])}: #{STATUS_LABELS.fetch(row[:status])}: #{describe(row)}" }
+      lines += list(plan.open) { |row| "#{TITLES.fetch(row[:section])}: #{OPEN_LABELS.fetch(row[:status])}: #{describe(row)}" }
       lines += ['', "## Nur auf vutuv, wird nicht angetastet: #{plan.untouched.size}"]
       lines += list(plan.untouched) { |row| "#{TITLES.fetch(row[:section])}: #{describe(row)}" }
       "#{lines.join("\n")}\n"
+    end
+
+    # A DELETE names the entry it removes; the others show their body.
+    def request_line(op)
+      what = op.method == 'DELETE' ? "vutuv `#{Report.summary(op.remote)}`" : JSON.generate(op.body)
+      "`#{op.method} #{op.path}` #{what}#{op.note ? " · #{op.note}" : ''}"
     end
 
     def requests_heading(plan)
