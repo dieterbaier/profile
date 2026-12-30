@@ -1,0 +1,119 @@
+---
+id: COMP-009-vutuv-profile-projection
+type: Component
+title: "vutuv Profile Projection"
+status: proposed
+owner: "Dieter Baier"
+created: '2026-12-30'
+reviewed: false
+generated: false
+summary: "Reads the vutuv.de profile through its API and reports how the managed fields differ from the public profile sources; writing follows in later slices."
+tags:
+- component
+- profile
+- publishing
+relations:
+- type: refines
+  target: DOC-05000-building-block-view
+  status: proposed
+  rationale: "The component details one Level 3 building block of the building block view."
+  reviewed: false
+- type: depends_on
+  target: ADR-014-one-way-projection-to-vutuv
+  status: proposed
+  rationale: "The component is the one-way projection the decision describes."
+  reviewed: false
+- type: addresses
+  target: QS-008-vutuv-profile-reconciliation
+  status: proposed
+  rationale: "The report names exactly the managed entries that differ, and the run fails closed."
+  reviewed: false
+metadata_version: '1.0'
+---
+[[comp-009-vutuv-profile-projection]]
+== COMP-009: vutuv Profile Projection
+
+=== Responsibility
+
+The vutuv Profile Projection treats the vutuv.de profile as a projection of the
+public profile sources (xref:adr-014-one-way-projection-to-vutuv[ADR-014]),
+tracked as https://github.com/dieterbaier/profile/issues/181[#181]. The first
+slice, https://github.com/dieterbaier/profile/issues/183[#183], only reads.
+
+It owns:
+
+* reading the profile through `GET /api/2.0/me` and the section endpoints with
+  the owner's token, after checking that the token belongs to the configured
+  account, and keeping only the managed fields of each response;
+* mapping the public German sources onto those fields: the profile slogan as
+  headline; the stations of the CV by their `pe-*` attributes, with years only;
+  the configured website links and network accounts from `profileLinks.adoc`;
+  every skill of the skills matrix as a tag; the publications the CV selects
+  (`cv_publication_records` of the profile validator, issue #154);
+* comparing by meaning and reporting per section what matches, what is new,
+  what changed, what is only on vutuv and what is ambiguous;
+* passing the report through the privacy gate before it is written, and
+  failing closed on a wrong account, an incomplete read, an unmappable source or
+  a privacy finding, removing an earlier report.
+
+It does not own:
+
+* writing to vutuv; its HTTP client has a GET method only. Writing follows in
+  https://github.com/dieterbaier/profile/issues/184[#184] and later slices;
+* the biographies and the pinned post, which stay manual targets of
+  xref:comp-008-social-network-profile-generator[COMP-008];
+* languages and qualifications, which have no source the API accepts yet;
+* running in CI or from a build: the owner runs it.
+
+=== Inputs And Outputs
+
+[cols="1,3", options="header"]
+|===
+| Kind | Description
+| Input | `src-content/socialnetwork/vutuv.yaml`: account, API base, language, keychain service, managed links and network accounts
+| Input | `profile_headline.adoc`, `professional_experience/*/master.adoc` and `skills/skills_matrix.adoc` under `src-content/profile/includes/i18n/de/`; `profileLinks.adoc`; `src-content/profile/cv/publications.yaml` with the article metadata
+| Input | the token from `VUTUV_TOKEN` (environment or `.env`) or the macOS keychain; never an argument
+| Input | the privacy values of ADR-013 from the environment or `.env`
+| Input | the vutuv API, read only
+| Output | `build/vutuv/report.md`, not deployed
+|===
+
+=== Implementation
+
+[cols="1,3", options="header"]
+|===
+| Field | Value
+| Script | `scripts/vutuv-profile.rb`
+| Gradle tasks | `checkVutuvProfile` (by hand), `testVutuvProfile`
+| Specification | `features/vutuv-profile.feature`, bridged to `test/vutuv_profile_test.rb` against a stub
+|===
+
+The runtime behaviour is described in
+xref:doc-06005-vutuv-profile-projection-runtime[DOC-06005].
+
+[plantuml]
+----
+@startuml
+!include <C4/C4_Component>
+LAYOUT_LEFT_RIGHT()
+
+Person(owner, "Profile owner", "Runs the check by hand with an own token")
+System_Ext(vutuv, "vutuv.de", "API /api/2.0, read with profile:read")
+
+ContainerDb(sources, "Public profile sources", "AsciiDoc, YAML", "slogan, stations, skills, profile links, CV publication selection")
+ContainerDb(config, "Projection configuration", "YAML", "src-content/socialnetwork/vutuv.yaml")
+
+Container_Boundary(gradle, "Gradle Build Orchestrator") {
+  Component(projection, "vutuv Profile Projection", "Ruby", "scripts/vutuv-profile.rb")
+  Component(gate, "Privacy gate", "Ruby", "scripts/check-private-contact-data.rb (ADR-013)")
+}
+ContainerDb(report, "build/vutuv/report.md", "Markdown", "differences per section; not deployed")
+
+Rel(owner, projection, "runs checkVutuvProfile")
+Rel(projection, config, "reads managed fields")
+Rel(projection, sources, "maps onto the managed fields")
+Rel(projection, vutuv, "GET only")
+Rel(projection, gate, "checks the report")
+Rel(projection, report, "writes when every check passed")
+@enduml
+----

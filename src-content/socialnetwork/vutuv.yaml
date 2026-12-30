@@ -1,0 +1,35 @@
+# Projection of the public profile onto the vutuv.de profile (#181, #183).
+#
+# The profile sources are leading; vutuv is a one-way projection of them,
+# triggered by hand (ADR-014). checkVutuvProfile reads the profile and reports
+# how it differs; nothing is written. Only the sections named here are
+# managed, everything else on vutuv is neither read into the report nor
+# touched.
+#
+# The token comes from the environment (VUTUV_TOKEN, also from the local .env)
+# or, on macOS, from the keychain item named by keychain_service. It is never a
+# Gradle or command line argument. Reading needs the scope profile:read only.
+
+account: brdietdidi
+api_base: https://vutuv.de/api/2.0
+keychain_service: vutuv-profile
+
+# vutuv holds every field once, with no language (#180), so the German sources
+# are projected.
+language: de
+
+# Website links, by their attribute in profileLinks.adoc. The description is
+# the label vutuv shows next to the link.
+links:
+  - attribute: contact_url
+    description: Kontakt
+
+# Accounts on other networks, by their attribute in profileLinks.adoc and the
+# provider name vutuv uses.
+social_media_accounts:
+  - attribute: linkedin_url
+    provider: LinkedIn
+  - attribute: github_url
+    provider: GitHub
+  - attribute: gitlab_url
+    provider: GitLab

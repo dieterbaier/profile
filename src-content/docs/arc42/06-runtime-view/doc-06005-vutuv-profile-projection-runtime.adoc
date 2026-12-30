@@ -1,0 +1,86 @@
+---
+id: DOC-06005-vutuv-profile-projection-runtime
+type: Document
+title: "vutuv Profile Projection Runtime"
+status: proposed
+owner: "Dieter Baier"
+created: '2026-12-30'
+reviewed: false
+generated: false
+summary: "Runtime scenarios for the read-only reconciliation of the vutuv.de profile with the public profile sources, and its failure cases."
+tags:
+- arc42
+- runtime
+- profile
+relations:
+- type: refines
+  target: DOC-06000-runtime-view
+  status: proposed
+  rationale: "The document details how the vutuv profile is reconciled with the sources."
+  reviewed: false
+- type: documents
+  target: COMP-009-vutuv-profile-projection
+  status: proposed
+  rationale: "The scenarios show how reading, mapping, comparing and the privacy gate work together."
+  reviewed: false
+metadata_version: '1.0'
+---
+[[doc-06005-vutuv-profile-projection-runtime]]
+== DOC-06005: vutuv Profile Projection Runtime
+
+The parts named here are described in
+xref:comp-009-vutuv-profile-projection[COMP-009]; the decision is
+xref:adr-014-one-way-projection-to-vutuv[ADR-014] and the measurable
+expectation xref:qs-008-vutuv-profile-reconciliation[QS-008].
+
+The owner starts every run. No build and no CI job contacts vutuv.
+
+=== Scenario 1: Reconcile Without Writing
+
+[plantuml]
+----
+@startuml
+actor "Profile owner" as Owner
+participant "checkVutuvProfile" as Check
+database "Public sources\nand vutuv.yaml" as Sources
+participant "vutuv API\n/api/2.0" as Vutuv
+participant "Privacy gate" as Gate
+collections "build/vutuv/report.md" as Report
+
+Owner -> Check : run (token from environment or keychain)
+Check -> Sources : map slogan, stations, links,\nnetwork accounts, skills, CV publications
+Check -> Vutuv : GET /me
+Check -> Check : token belongs to the configured account?
+loop each managed section
+  Check -> Vutuv : GET /users/<account>/<section>
+  Check -> Check : complete? keep managed fields only
+end
+Check -> Check : compare by meaning
+Check -> Gate : report text
+Gate --> Check : no private value
+Check -> Report : write
+Owner -> Report : reads differences
+@enduml
+----
+
+A remote entry is matched with a source entry by its key: the organization and
+the start year where vutuv knows one, the address of a link, the provider of a
+network account, the name of a tag regardless of case, the address of a
+publication. Several candidates make the entry ambiguous; none makes it new; a
+remote entry no source claims is only on vutuv and is left alone.
+
+=== Scenario 2: The Check Fails
+
+A token for another account, a request that fails, a section whose entries do
+not add up to its total, a source that cannot be mapped (a timeframe without
+years, a missing attribute), and a privacy configuration that is missing or
+matches the report all stop the run before a report is written. A report of an
+earlier run is removed, so no stale comparison is left to act on. An error names
+the status and the path of a request, never the token or a response body.
+
+=== Limits
+
+The report is the state at the time of the run. Whether vutuv recognises the
+website through `rel="me"` is checked on the platform, not here. Writing is the
+subject of https://github.com/dieterbaier/profile/issues/184[#184] and the slices
+after it.

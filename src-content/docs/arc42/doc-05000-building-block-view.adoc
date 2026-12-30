@@ -160,6 +160,7 @@ package "Generators" {
 | Profile Artifact Generator | Generates the profile artifact index from profile metadata. | xref:comp-005-profile-artifact-generator[COMP-005]
 | Article Summary Generator | Generates LinkedIn/Substack-oriented HTML summary packs without publishing them into public site targets. | xref:comp-006-article-summary-generator[COMP-006]
 | Social Network Profile Generator | Generates the shared headline, about, biography and pinned-post texts from the public profile sources and lists, per target, the fields that differ from the last confirmed state. LinkedIn, Sessionize and vutuv each carry the fields their configuration names. Publishing stays manual. | xref:comp-008-social-network-profile-generator[COMP-008]
+| vutuv Profile Projection | Reads the vutuv.de profile through its API and reports how the managed fields differ from the public profile sources. Run by hand; writing follows in later slices. | xref:comp-009-vutuv-profile-projection[COMP-009]
 | Publication Target Generator | Proposed component for deriving public, preview, and private article source sets and navigation from metadata. | xref:comp-001-publication-target-generator[COMP-001]
 | Article Comments | Lets readers comment on website articles through public GitHub issues, with no backend and no contact with GitHub until the reader asks for it. Spans a generator, a theme script, and the comments repository. | xref:comp-007-article-comments[COMP-007]
 |===

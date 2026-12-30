@@ -1387,6 +1387,23 @@ class ProfileArtifactValidator
     entries
   end
 
+  # The CV section's entries as plain records, for a projection outside the CV
+  # (issue #183): the same selection, with an absolute address. Nothing here
+  # selects on its own; cv_publication_entries decides what qualifies.
+  def cv_publication_records(artifacts, language:, today: Date.today)
+    cv_publication_entries(artifacts, language: language, today: today).map do |entry|
+      if entry[:kind] == :article
+        article = entry[:article]
+        { title: article.metadata['title'].to_s, publisher: CV_PUBLICATIONS_SITE_NAME,
+          url: "#{CV_PUBLICATIONS_SITE_URL}/#{cv_article_output_path(article)}",
+          published: cv_published_date(article), language: artifact_language(article) }
+      else
+        { title: entry[:title], publisher: [entry[:medium], entry[:issue]].reject { |part| blank?(part) }.join(' '),
+          url: entry[:url], published: entry[:published], language: entry[:language] }
+      end
+    end
+  end
+
   # Removes previously generated article listings so removed tags, skills, or
   # articles do not leave stale pages or fragments behind.
   def clean_generated_lists(articles_dir)

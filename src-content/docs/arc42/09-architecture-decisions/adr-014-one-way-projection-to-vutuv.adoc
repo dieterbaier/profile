@@ -1,0 +1,96 @@
+---
+id: ADR-014-one-way-projection-to-vutuv
+type: ADR
+title: "One-Way Projection of the Public Profile to vutuv"
+status: proposed
+owner: "Dieter Baier"
+created: '2026-12-30'
+reviewed: false
+generated: false
+summary: "The vutuv.de profile is a one-way projection of the public profile sources through its API, triggered by hand and never by a build; it reads before it writes and treats only the fields it manages."
+tags:
+- adr
+- decision
+- publishing
+- profile
+relations:
+- type: addresses
+  target: QS-008-vutuv-profile-reconciliation
+  status: proposed
+  rationale: "The projection is what the reconciliation scenario measures."
+  reviewed: false
+- type: mitigates
+  target: RISK-003-private-data-exposure
+  status: proposed
+  rationale: "Only public sources are projected, and the report and every later payload pass the privacy gate before they leave the process."
+  reviewed: false
+metadata_version: '1.0'
+---
+[[adr-014-one-way-projection-to-vutuv]]
+== ADR-014: One-Way Projection of the Public Profile to vutuv
+
+=== Status
+
+Proposed with https://github.com/dieterbaier/profile/issues/181[issue #181]
+and its first slice https://github.com/dieterbaier/profile/issues/183[#183].
+
+=== Context
+
+The CV is maintained in this repository. The vutuv.de profile was created by a
+LinkedIn import and differs from it. vutuv offers an API that can write the own
+profile: the headline and the sections work experience, links, network
+accounts, tags and publications. It cannot write the three biographies of the
+Media Kit, the education or photos.
+
+Every other external profile is a publication target copied by hand
+(xref:comp-008-social-network-profile-generator[COMP-008]). Copying the CV by
+hand into a dozen structured entries is error-prone, and the imported entries
+would stay next to the copied ones.
+
+=== Decision
+
+The vutuv profile is a one-way projection of the public profile sources,
+written through its API.
+
+* **The sources lead.** Nothing is read back from vutuv into the sources. A
+  change on vutuv is reported as a difference, not adopted.
+* **Triggered by hand.** The owner runs the projection locally. No build, no
+  merge and no CI job reads or writes the profile; the token never reaches CI.
+* **Read before write.** Every run reads the profile first, with the token of
+  the configured account, and stops when the token belongs to another account or
+  a read is incomplete. The first slice only reads.
+* **Managed fields only.** `src-content/socialnetwork/vutuv.yaml` names what is
+  projected. An entry only on vutuv is reported and left alone; deleting one
+  needs a separate, explicit approval of the named entries.
+* **No guessing.** An entry that several remote entries could be is reported as
+  ambiguous. Months that the sources do not state are not invented.
+* **Privacy first.** Only public sources are projected, never the personal CV.
+  The report, and every payload that a later slice sends, passes the privacy
+  gate (xref:adr-013-privacy-gate-for-known-contact-values[ADR-013]) before it
+  leaves the process. Neither the token nor a response body is printed.
+* **German only.** vutuv holds every field once, with no language
+  (https://github.com/dieterbaier/profile/issues/180[#180]).
+
+The biographies and the pinned post stay manual targets of COMP-008; the
+projection does not confirm them.
+
+=== Consequences
+
+* The CV is maintained once and vutuv follows it on request.
+* A new component, xref:comp-009-vutuv-profile-projection[COMP-009], holds a
+  token of the owner. It is scoped to `profile:read`, and `profile:write` once a
+  slice writes; no other scope.
+* The API is an external dependency. vutuv makes only additive changes within
+  `/api/2.0` and breaking ones under a new prefix, so a change shows as a failed
+  read, not as a wrong write.
+* The projection does not extend to other platforms. LinkedIn and Sessionize
+  stay manual targets.
+
+=== Alternatives
+
+* **Copy by hand, like the other targets.** Rejected for the structured
+  sections: a dozen entries with dates drift faster than one headline.
+* **Synchronise both ways.** Rejected: two sources of the CV would need a
+  conflict rule, and the profile repository is the reviewed one.
+* **Publish from the build.** Rejected: a build would need the token, and a
+  merge would change an external profile without a deliberate step.

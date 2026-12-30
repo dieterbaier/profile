@@ -283,6 +283,7 @@ Available tasks:
 | Profile artifact index     | `src-content/profile/generated/profile-artifact-index.adoc` |
 | Architecture traceability  | `src-content/docs/arc42/generated/traceability-matrix.adoc` |
 | Social network profile texts | `build/socialnetwork/` (not deployed) |
+| vutuv reconciliation report | `build/vutuv/report.md` (not deployed) |
 | Contact page QR code       | `build/contact-qr/dieterbaier-contact-qr.png`, deployed as `build/site/assets/contact/` |
 | Business card (vCard, QR code) | `build/business-card/` (local only, not deployed) |
 
@@ -342,6 +343,25 @@ the editor accepts each text when copying it. vutuv caps every biography and
 the post at 20,000 characters. Its editor shows 50 and 150 words for the short
 and the medium biography as guidance only; the profile makes them an upper
 bound (`max_words`), and a longer text fails the build.
+
+### vutuv profile reconciliation
+
+The vutuv.de profile is a one-way projection of the public profile (ADR-014,
+#181). Its structured fields are read through the vutuv API and compared with
+the sources; nothing is written yet (#183):
+
+```bash
+./gradlew checkVutuvProfile   # build/vutuv/report.md (not deployed)
+```
+
+The report lists, for the headline, the stations, the links, the network
+accounts, the skills and the CV publications, what matches, what is new, what
+changed, what is only on vutuv and what is ambiguous. The managed fields are
+configured in `src-content/socialnetwork/vutuv.yaml`. The token needs the scope
+`profile:read` only and comes from `VUTUV_TOKEN` (environment or `.env`) or the
+macOS keychain (`security add-generic-password -s vutuv-profile -a brdietdidi -w`),
+never from an argument. The report passes the privacy gate (ADR-013) before it
+is written. The task runs by hand only, never in CI.
 
 ### Contact page and QR codes
 

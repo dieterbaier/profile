@@ -73,7 +73,9 @@ It does not own:
 
 * the wording: the website, the README, the CVs and the export share the same
   fragments, and there is no second profile text to maintain;
-* changing an external profile, reading it, or claiming its live state;
+* changing an external profile, reading it, or claiming its live state; for
+  the structured fields of the vutuv profile that is
+  xref:comp-009-vutuv-profile-projection[COMP-009];
 * deriving a platform-specific text: every target carries the shared texts;
 * deploying the texts: `build/socialnetwork/` is not part of any site target.
 
