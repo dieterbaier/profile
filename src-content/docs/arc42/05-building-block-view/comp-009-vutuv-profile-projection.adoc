@@ -53,8 +53,8 @@ It owns:
   network account, because a network account is a social profile and a code
   forge is not (owner decision, #184), compared by provider and handle because
   vutuv derives the address from the handle; Threema as a messenger, compared
-  by provider and contact id; the contact page, GitHub, GitLab and Sessionize as
-  website links;
+  by provider and contact id; the contact page, GitHub, GitLab, Sessionize and
+  the employer's website as website links;
   every skill of the skills matrix as a tag, except the groups
   `excluded_skill_groups` names (the industries, #186); the publications the
   CV selects (`cv_publication_records` of the profile validator, issue #154);

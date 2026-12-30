@@ -28,7 +28,8 @@ excluded_skill_groups:
 # can hold it. Owner decision of 2026-12-30 (#184): a network account is a
 # social profile, which LinkedIn is and a code forge is not, so GitHub and
 # GitLab are website links like the contact page and Sessionize; Sessionize is
-# no provider vutuv knows. Threema is a messenger. The fediverse account is the
+# no provider vutuv knows. The employer's website is a link too. Threema is a
+# messenger. The fediverse account is the
 # vutuv profile itself.
 #
 # Website links, by their attribute in profileLinks.adoc. The description is
@@ -49,6 +50,8 @@ links:
     description: Sessionize
   - attribute: github_url
     description: GitHub
+  - attribute: employer_url
+    description: Arbeitgeber
 
 # Accounts on the networks vutuv names, by their attribute in profileLinks.adoc
 # and the provider name vutuv uses. vutuv stores a network account as provider
