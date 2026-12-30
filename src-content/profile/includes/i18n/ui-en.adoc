@@ -7,7 +7,7 @@
 :ui_contact_intro: You can reach me through these public channels. For anything else, the best way is a message on LinkedIn, in the fediverse or via Threema.
 :ui_contact_channels: Contact channels
 :ui_contact_linkedin: Professional network, messages
-:ui_contact_fediverse: vutuv.de, public posts and direct messages
+:ui_contact_fediverse: Public posts and direct messages
 :ui_contact_threema: Threema contact, instant messaging without a phone number
 :ui_contact_threema_label: Threema
 :ui_contact_github: Code and projects

@@ -10,6 +10,8 @@
 # to LinkedIn and GitHub in every one of them. Issue #162. The fediverse profile
 # stands next to LinkedIn on equal terms. Issue #170; it moved from Mastodon on
 # hessen.social to vutuv.de and is named after the network since issue #180.
+# rel="me" offers the server a verification link; the tests check the HTML,
+# not whether the server recognises it, which is checked on the platform.
 
 Feature: Sessionize is a network profile like LinkedIn
   As the owner of the profile
@@ -51,12 +53,12 @@ Feature: Sessionize is a network profile like LinkedIn
     When they are searched for the fediverse address
     Then it is written exactly once
 
-  Scenario: The fediverse link in HTML verifies the website
+  Scenario: The fediverse link in HTML offers a verification link
     Given the contact block as the website CV renders it
     When the fediverse link is read
     Then it carries rel="me" and its image names the fediverse
 
-  Scenario: Every site page's head verifies the website and credits the author
+  Scenario: Every site page's head offers a verification link and credits the author
     Given a German and an English page rendered with the site's header and head
     When the head is read
     Then it links the fediverse profile with rel="me"

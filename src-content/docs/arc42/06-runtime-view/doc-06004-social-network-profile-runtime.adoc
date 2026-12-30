@@ -50,7 +50,7 @@ collections "build/socialnetwork/" as Output
 participant "LinkedIn / Sessionize / vutuv\n(editor in the browser)" as Platform
 
 Owner -> Generate : run
-Generate -> Sources : read slogan, professional profile\nand pinned post per language, profile links
+Generate -> Sources : read slogan, professional profile,\npinned post and short and medium biography\nper language, profile links
 Generate -> Confirmed : read last confirmed fingerprints
 Generate -> Output : texts per language and field,\nchecklist.md with status per target field
 Owner -> Output : read checklist, open text file
@@ -72,7 +72,8 @@ current while the other stays open.
 === Scenario 2: Generation Fails
 
 A missing language source, an unresolved include, an unknown attribute, a block
-that cannot become plain text, a text over a configured `max_chars`, a missing
+that cannot become plain text, a declared `max_chars` or `max_words` that is no
+positive whole number, a text over a configured `max_chars` or `max_words`, a missing
 target configuration, or a target configuration or confirmed state that is no
 valid YAML stops the run before anything is written. The texts of earlier runs
 are removed and `checklist.md` states the cause and that nothing is to be

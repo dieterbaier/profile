@@ -116,6 +116,11 @@ Feature: Social network profiles are generated from the profile sources
     When the profiles are generated
     Then the build fails naming target, language, field and the word count, and writes no text
 
+  Scenario: An invalid limit after a successful build leaves nothing to copy
+    Given the profiles were generated successfully
+    When a target field declares a limit that is no positive whole number
+    Then the build fails naming target, field and limit, and the export is invalidated
+
   Scenario: A failure after a successful build leaves nothing to copy
     Given the profiles were generated successfully
     When a later run fails

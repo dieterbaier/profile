@@ -45,6 +45,11 @@ class SocialNetworkProfiles
     unconfirmed: 'noch nicht bestätigt'
   }.freeze
 
+  # The limits a target field may declare. Each one, when declared, must be a
+  # positive whole number; anything else is a configuration error, not a limit
+  # that is silently skipped.
+  LIMITS = %w[max_chars max_words].freeze
+
   class Error < StandardError; end
 
   Text = Struct.new(:language, :field, :content, keyword_init: true) do
@@ -199,11 +204,24 @@ class SocialNetworkProfiles
     unknown_fields = target_fields.keys - fields.keys
     raise Error, "Ziel #{target}: Feld(er) #{unknown_fields.join(', ')} sind keine gemeinsamen Felder." unless unknown_fields.empty?
 
+    target_fields.each { |field, field_config| validate_limit_types(target, field, field_config) }
+
     target_languages.flat_map do |language|
       target_fields.map do |field, field_config|
         { target: target, language: language, field: field, label: field_config['label'] || field,
           max_chars: field_config['max_chars'], max_words: field_config['max_words'] }
       end
+    end
+  end
+
+  def validate_limit_types(target, field, field_config)
+    LIMITS.each do |limit|
+      next unless field_config.key?(limit)
+
+      value = field_config[limit]
+      next if value.is_a?(Integer) && value.positive?
+
+      raise Error, "Ziel #{target}, Feld #{field}: #{limit} ist #{value.inspect}; erlaubt ist nur eine positive ganze Zahl."
     end
   end
 

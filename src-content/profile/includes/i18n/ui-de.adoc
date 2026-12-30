@@ -7,7 +7,7 @@
 :ui_contact_intro: Sie erreichen mich über diese öffentlichen Kanäle. Für alles Weitere schreiben Sie mir am besten auf LinkedIn, im Fediverse oder per Threema.
 :ui_contact_channels: Kontaktkanäle
 :ui_contact_linkedin: Berufliches Netzwerk, Nachrichten
-:ui_contact_fediverse: vutuv.de, öffentliche Beiträge und Direktnachrichten
+:ui_contact_fediverse: Öffentliche Beiträge und Direktnachrichten
 :ui_contact_threema: Threema-Kontakt, Instant Messaging ohne Telefonnummer
 :ui_contact_threema_label: Threema
 :ui_contact_github: Code und Projekte

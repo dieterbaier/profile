@@ -438,6 +438,25 @@ class SocialNetworkProfilesTest < Minitest::Test
     assert_empty Dir.glob(File.join(@root, 'out', '**', '*.txt'))
   end
 
+  def test_an_invalid_limit_after_a_successful_build_leaves_nothing_to_copy
+    [['max_words', '50'], ['max_words', false], ['max_chars', 0], ['max_chars', nil]].each do |limit, invalid|
+      write_config(FIXTURE_CONFIG)
+
+      # Given: the profiles were generated successfully
+      generator.generate
+
+      # When: a target field declares a limit that is no positive whole number
+      config = Marshal.load(Marshal.dump(FIXTURE_CONFIG))
+      config['targets']['sessionize']['fields']['headline'][limit] = invalid
+      write_config(config)
+      error = assert_raises(SocialNetworkProfiles::Error) { generator.generate }
+
+      # Then: the build fails naming target, field and limit, and the export is invalidated
+      assert_includes error.message, "Ziel sessionize, Feld headline: #{limit}"
+      assert_export_invalidated("#{limit} ist #{invalid.inspect}")
+    end
+  end
+
   def test_a_failure_after_a_successful_build_leaves_nothing_to_copy
     # Given: the profiles were generated successfully
     generator.generate

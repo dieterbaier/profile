@@ -148,7 +148,7 @@ class NetworkProfilesTest < Minitest::Test
     assert_equal 1, count
   end
 
-  def test_the_fediverse_link_in_html_verifies_the_website
+  def test_the_fediverse_link_in_html_offers_a_verification_link
     # Given: the contact block as the website CV renders it
     output = rendered('website CV')
 
@@ -194,7 +194,7 @@ class NetworkProfilesTest < Minitest::Test
     end
   end
 
-  def test_every_site_pages_head_verifies_the_website_and_credits_the_author
+  def test_every_site_pages_head_offers_a_verification_link_and_credits_the_author
     %w[de en].each do |language|
       # Given: a German and an English page rendered with the site's header and head
       # When: the head is read
