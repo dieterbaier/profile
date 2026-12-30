@@ -49,8 +49,8 @@ fields:
       - src-content/profile/includes/i18n/{lang}/profile/profile_bio_medium.adoc
 
 # max_chars is checked when set; a longer text fails the build rather than being
-# cut. max_words is the same check for a length the profile sets itself, where
-# the platform names a length but documents no limit. Neither LinkedIn nor Sessionize documents a limit for these fields in its
+# cut. max_words is the same check, an upper bound that fails the build, for a
+# length the profile sets itself where the platform only gives guidance. Neither LinkedIn nor Sessionize documents a limit for these fields in its
 # help pages (checked 2026-12-18: LinkedIn help a553140 and 2901, Sessionize
 # playbook speaker-dashboard), so none is set there. Add one only with its source. Until then,
 # whether a platform's editor accepts a text is checked by hand when copying it,
@@ -75,27 +75,36 @@ targets:
       about:
         label: Biography
   # The fediverse account lives on vutuv.de (#180), which follows ActivityPub
-  # but is not Mastodon. Its profile has a headline and, in the Media Kit, three
-  # biographies: short (about 50 words), medium (about 150 words) and long (no
-  # length named). vutuv documents no limit for any of them (checked 2026-12-30:
-  # vutuv.de/developers/reference and /llms.txt), so the word counts are the
-  # profile's own and set as max_words; the long one is the about text.
-  # Not documented, to check in the editor on the first copy: whether vutuv
-  # keeps a biography per language, and whether a post can be pinned.
+  # but is not Mastodon. Its profile holds one headline, one pinned post and,
+  # in the Media Kit, one set of three biographies: short, medium and long, with
+  # no language (vutuv source at e85a67d, lib/vutuv/press_kit/bio.ex: one row
+  # per member with the columns short, medium and long; one pinned post,
+  # wintermeyer/vutuv#1110). A second language would overwrite the first, so
+  # the target carries German only; the English biographies stay sources.
+  # Each biography and a post is capped at the post body's 20,000 characters
+  # (bio.ex, max_length delegates to Post.max_body_length). The editor shows
+  # about 50 and about 150 words for the short and the medium one as guidance
+  # and enforces neither; max_words makes them the profile's own upper bound,
+  # which fails the build like max_chars. The long one is the about text and
+  # has no word target. vutuv's recognition of rel="me" is checked by hand.
   vutuv:
     name: vutuv
     profile_link_attribute: fediverse_url
-    languages: [de, en]
+    languages: [de]
     fields:
       headline:
         label: Headline
       bio_short:
         label: Kurzbiografie (Media Kit)
+        max_chars: 20000
         max_words: 50
       bio_medium:
         label: Mittlere Biografie (Media Kit)
+        max_chars: 20000
         max_words: 150
       about:
         label: Lange Biografie (Media Kit)
+        max_chars: 20000
       pinned:
         label: Angehefteter Beitrag
+        max_chars: 20000

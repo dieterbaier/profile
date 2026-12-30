@@ -1,6 +1,8 @@
 // Mittlere Biografie (#180), höchstens 150 Wörter: die mittlere Fassung der
-// drei Biografien auf vutuv.de. Nur für generateSocialNetworkProfiles; keine
-// Seite bindet sie ein. Die lange Fassung ist der About-Text.
+// drei Biografien auf vutuv.de. Aus den Fakten von Kurzprofil, Werdegang und
+// Arbeitsweise abgeleitet; sie fügt keine neuen hinzu. Nur für
+// generateSocialNetworkProfiles; keine Seite bindet sie ein. Die lange Fassung
+// ist der About-Text.
 include::profile_lead.adoc[]
 
 {profile_lead}

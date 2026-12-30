@@ -99,6 +99,9 @@ The confirmed state says what was copied, not what the platform shows now. An
 edit made directly on a platform, or a text the platform's editor rejected
 after the confirmation, is not detected. Whether an editor accepts a text is
 checked by hand when copying where no limit is configured: LinkedIn and
-Sessionize document none for these fields, and vutuv documents none either.
-The word counts of vutuv's short and medium biography are the profile's own,
-configured as `max_words` and checked.
+Sessionize document none for these fields. vutuv caps each biography and a
+post at 20,000 characters, configured and checked. Its editor shows about 50
+and 150 words for the short and the medium biography as guidance; the profile
+makes them an upper bound, configured as `max_words`, that fails the build.
+Whether vutuv recognises the website through `rel="me"` is checked by hand on
+the platform, not by a test.

@@ -154,45 +154,41 @@ class SocialNetworkProfilesTest < Minitest::Test
     end
   end
 
-  def test_vutuv_carries_the_slogan_three_biographies_and_a_pinned_post_in_both_languages
+  def test_vutuv_carries_the_german_slogan_three_biographies_and_a_pinned_post
     # Given: the real target configuration
     Dir.mktmpdir do |out|
       # When: the social network profiles are generated
       real_profiles(out).generate
 
-      # Then: vutuv carries headline, short, medium and long biography and the pinned post, in German and English
+      # Then: vutuv carries headline, short, medium and long biography and the pinned post, in German only
       checklist = File.read(File.join(out, 'checklist.md'), encoding: 'UTF-8')
       section = checklist.split(/^## /).find { |part| part.start_with?('vutuv ') }
       refute_nil section, 'no vutuv section in the checklist'
       assert_includes section, 'Profil: https://vutuv.de/brdietdidi'
       fields = section.lines.grep(/^- \[/)
-      %w[de en].each do |language|
-        carried = fields.select { |field| field.start_with?("- [ ] #{language} · ") }.map { |field| field[/\(`(\w+)`\)/, 1] }
-        assert_equal %w[headline bio_short bio_medium about pinned], carried, "vutuv #{language}: #{fields.inspect}"
-      end
+      assert(fields.all? { |field| field.start_with?('- [ ] de · ') }, "vutuv carries German only: #{fields.inspect}")
+      assert_equal %w[headline bio_short bio_medium about pinned], fields.map { |field| field[/\(`(\w+)`\)/, 1] }
 
-      %w[de en].each do |language|
-        # And: the short and the medium biography open with the lead sentence and stay within 50 and 150 words
-        lead = Asciidoctor.load_file(File.join(ROOT, "src-content/profile/includes/i18n/#{language}/profile/profile_lead.adoc"),
-                                     safe: :safe).attr('profile_lead')
-        { 'bio_short' => 50, 'bio_medium' => 150 }.each do |field, words|
-          bio = generated(out, language, field)
-          assert bio.start_with?(lead), "#{language} #{field} does not open with the lead sentence"
-          count = bio.split.count { |token| token.match?(/[\p{L}\p{N}]/) }
-          assert_operator count, :<=, words, "#{language} #{field}: #{count} words"
-          assert_match(%r{#{language} · [^`]*\(`#{field}`\): .*, #{count}/#{words} Wörter\)}, section)
-        end
-
-        # And: the long biography is the about text
-        assert_includes section, "#{language} · Lange Biografie (Media Kit) (`about`)"
-      end
-
-      # And: the pinned post is the lead sentence, a link to the full profile and hashtags
+      # And: the short and the medium biography open with the lead sentence and stay within 50 and 150 words
       lead = Asciidoctor.load_file(File.join(ROOT, 'src-content/profile/includes/i18n/de/profile/profile_lead.adoc'),
                                    safe: :safe).attr('profile_lead')
+      { 'bio_short' => 50, 'bio_medium' => 150 }.each do |field, words|
+        bio = generated(out, 'de', field).chomp
+        assert bio.start_with?(lead), "#{field} does not open with the lead sentence"
+        count = bio.split.count { |token| token.match?(/[\p{L}\p{N}]/) }
+        assert_operator count, :<=, words, "#{field}: #{count} words"
+        assert_match(%r{de · [^`]*\(`#{field}`\): .*\(#{bio.length}/20000 Zeichen, #{count}/#{words} Wörter\)}, section)
+      end
+
+      # And: the long biography is the about text, and every biography and the post are checked against 20,000 characters
+      about = generated(out, 'de', 'about').chomp
+      assert_match(%r{de · Lange Biografie \(Media Kit\) \(`about`\): .*\(#{about.length}/20000 Zeichen\)}, section)
+
+      # And: the pinned post is the lead sentence, a link to the full profile and hashtags
       post = generated(out, 'de', 'pinned').chomp
       assert post.start_with?("#{lead}\n\n"), "pinned post does not open with the lead sentence: #{post}"
       assert_includes post, 'https://dieterbaier.eu'
+      assert_match(%r{de · Angehefteter Beitrag \(`pinned`\): .*\(#{post.length}/20000 Zeichen\)}, section)
     end
   end
 

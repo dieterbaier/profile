@@ -70,10 +70,11 @@ checklist, so nothing stale is offered for copying. A confirmation is recorded
 only while the whole export matches the sources, so the checklist it rewrites
 never refers to a text from an older run.
 
-LinkedIn, Sessionize and vutuv document no character limit for these fields.
-vutuv names a length for its short and medium biography (about 50 and 150
-words), configured as a word count the profile sets itself. Limits are checked
-only where one is configured with its source; otherwise whether an
+LinkedIn and Sessionize document no character limit for these fields. vutuv
+caps its biographies and posts at 20,000 characters, and its editor shows about
+50 and 150 words for the short and the medium biography as guidance; the
+profile makes these an upper bound of its own. Limits are checked only where
+one is configured with its source; otherwise whether an
 editor accepts a text is checked by hand when copying, per language. The
 runtime is described in
 xref:doc-06004-social-network-profile-runtime[DOC-06004].
