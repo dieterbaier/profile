@@ -25,12 +25,11 @@ excluded_skill_groups:
   - branches
 
 # The released contact channels of the contact page (ADR-013), each where vutuv
-# can hold it. vutuv names its network providers (Facebook, Twitter, Instagram,
-# YouTube, Snapchat, LinkedIn, XING, GitHub; vutuv.de/developers/data-model,
-# checked 2026-12-30): LinkedIn and GitHub are network accounts, GitLab,
-# Sessionize and the contact page are website links. The fediverse account is
-# the vutuv profile itself. Threema is a messenger on vutuv, and messengers are
-# no section the API documents, so it stays on the website.
+# can hold it. Owner decision of 2026-12-30 (#184): a network account is a
+# social profile, which LinkedIn is and a code forge is not, so GitHub and
+# GitLab are website links like the contact page and Sessionize; Sessionize is
+# no provider vutuv knows. Threema is a messenger. The fediverse account is the
+# vutuv profile itself.
 #
 # Website links, by their attribute in profileLinks.adoc. The description is
 # the label vutuv shows next to the link, at most 45 characters.
@@ -48,6 +47,8 @@ links:
     description: GitLab
   - attribute: sessionize_url
     description: Sessionize
+  - attribute: github_url
+    description: GitHub
 
 # Accounts on the networks vutuv names, by their attribute in profileLinks.adoc
 # and the provider name vutuv uses. vutuv stores a network account as provider
@@ -56,5 +57,10 @@ links:
 social_media_accounts:
   - attribute: linkedin_url
     provider: LinkedIn
-  - attribute: github_url
-    provider: GitHub
+
+# Messengers, by their attribute in profileLinks.adoc and the provider name
+# vutuv uses; the contact is the id the address ends in (MESSENGER_BASES in
+# scripts/vutuv-profile.rb).
+messengers:
+  - attribute: threema_url
+    provider: Threema

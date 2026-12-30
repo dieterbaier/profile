@@ -73,6 +73,11 @@ class VutuvSyncTest < Minitest::Test
       in ['POST', '/me/links'] then @sections['links'] << { 'id' => id, 'url' => body['value'], 'description' => body['description'] }
       in ['POST', '/me/social_media_accounts']
         @sections['social_media_accounts'] << { 'id' => id, 'provider' => body['provider'], 'url' => address(body) }
+      in ['POST', '/me/messengers'] then @sections['messengers'] << { 'id' => id, 'provider' => body['provider'], 'contact' => body['value'] }
+      in ['PATCH', %r{\A/me/messengers/(.+)\z}]
+        entry = find('messengers', path)
+        entry['provider'] = body['provider'] if body.key?('provider')
+        entry['contact'] = body['value'] if body.key?('value')
       in ['PATCH', %r{\A/me/links/(.+)\z}]
         entry = find('links', path)
         entry['url'] = body['value'] if body.key?('value')
@@ -102,6 +107,7 @@ class VutuvSyncTest < Minitest::Test
       work_experiences: [{ title: 'Architektin', organization: 'Beispiel', start_year: 2015, end_year: nil }],
       links: [{ url: 'https://erika.example/kontakt', description: 'Kontakt' }],
       social_media_accounts: [{ provider: 'GitHub', handle: 'erika', url: 'https://github.com/erika' }],
+      messengers: [{ provider: 'Threema', contact: 'ERIKA123' }],
       tags: [{ name: 'Domain Driven Design' }],
       publications: [{ title: 'Ein Artikel', url: 'https://erika.example/a.html', published_year: 2026 }]
     }
@@ -121,6 +127,7 @@ class VutuvSyncTest < Minitest::Test
       'work_experiences' => [{ 'id' => 'w1', 'title' => 'Architektin', 'organization' => 'Beispiel', 'start' => '2015-03', 'end' => nil }],
       'links' => [],
       'social_media_accounts' => [{ 'id' => 's1', 'provider' => 'GitHub', 'url' => 'https://github.com/erika-alt' }],
+      'messengers' => [{ 'id' => 'm1', 'provider' => 'Threema', 'contact' => 'ERIKA123' }],
       'tags' => [{ 'id' => 't1', 'name' => 'Domain Driven Design' }],
       'publications' => []
     }.merge(overrides)
@@ -176,6 +183,32 @@ class VutuvSyncTest < Minitest::Test
     written = client.writes.size
     assert sync(client, apply: true).empty?
     assert_equal written, client.writes.size
+  end
+
+  def test_a_messenger_is_written_as_provider_and_contact
+    # Given: a profile without a messenger, and one whose Threema id differs from the source
+    @local[:headline] = '🌱 Architektin'
+    @local[:social_media_accounts] = [{ provider: 'GitHub', handle: 'erika-alt', url: 'https://github.com/erika-alt' }]
+    @local[:links] = []
+    empty = StubVutuv.new(me: me, sections: sections('messengers' => []))
+    other = StubVutuv.new(me: me, sections: sections('messengers' => [{ 'id' => 'm1', 'provider' => 'Threema', 'contact' => 'ALT45678' }]))
+    @local[:links] = [{ url: 'https://erika.example/kontakt', description: 'Kontakt' }]
+    [empty, other].each { |client| client.instance_variable_get(:@sections)['links'] << { 'id' => 'l1', 'url' => 'https://erika.example/kontakt', 'description' => 'Kontakt' } }
+
+    # When: the profile is planned with apply
+    sync(empty, apply: true)
+    sync(other, apply: true)
+
+    # Then: the missing messenger is created and the differing one is patched, each with provider and contact only
+    assert_equal [['POST', '/me/messengers', { 'provider' => 'Threema', 'value' => 'ERIKA123' }]], empty.writes
+    assert_equal [['PATCH', '/me/messengers/m1', { 'value' => 'ERIKA123' }]], other.writes
+
+    # And: a Threema address that is no contact id stops the run
+    sources = VutuvProfile::Sources.new(root: ROOT, config: @config)
+    error = assert_raises(VutuvProfile::Error) do
+      sources.send(:messenger, { 'attribute' => 'threema_url', 'provider' => 'Threema' }, 'https://threema.example/ERIKA123')
+    end
+    assert_includes error.message, 'threema_url: Threema-Adresse lässt sich nicht als Kontakt abbilden'
   end
 
   def test_entries_only_on_vutuv_and_entries_to_clarify_get_no_request
@@ -251,6 +284,8 @@ class VutuvSyncTest < Minitest::Test
     cases = {
       'announce_to_followers?' => plan.call(op.call({ 'value' => 'https://erika.example', 'announce_to_followers?' => 'true' })),
       'länger als 45 Zeichen' => plan.call(op.call({ 'value' => 'https://erika.example', 'description' => 'x' * 46 })),
+      'provider ist länger als 255 Zeichen' => plan.call(op.call({ 'provider' => 'x' * 256, 'value' => 'erika' },
+                                                                 path: '/me/social_media_accounts')),
       'nicht in der Allowlist' => plan.call(op.call({ 'value' => 'x' }, method: 'POST', path: '/me/tags'))
     }
 
@@ -262,6 +297,10 @@ class VutuvSyncTest < Minitest::Test
       assert_includes error.message, message
       assert_includes error.message, 'nichts geschrieben'
     end
+
+    # And: every field the allowlist names has a limit, so no field reaches vutuv unchecked
+    allowed_fields = VutuvProfile::Sync::ALLOWED.flat_map(&:last).uniq
+    assert_empty allowed_fields - VutuvProfile::Sync::LIMITS.keys
   end
 
   def test_a_refused_write_stops_the_run_and_plans_the_rest_again

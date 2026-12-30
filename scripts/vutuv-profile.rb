@@ -35,7 +35,7 @@ require_relative 'check-private-contact-data'
 module VutuvProfile
   class Error < StandardError; end
 
-  SECTIONS = %w[work_experiences links social_media_accounts tags publications].freeze
+  SECTIONS = %w[work_experiences links social_media_accounts messengers tags publications].freeze
   STATUS_LABELS = {
     match: 'übereinstimmend',
     new: 'neu (nur in den Quellen)',
@@ -63,6 +63,7 @@ module VutuvProfile
     'work_experiences' => { 'title' => :string, 'organization' => :string, 'start' => :date, 'end' => :date },
     'links' => { 'url' => :url, 'description' => :nullable, 'verified' => :optional_boolean },
     'social_media_accounts' => { 'provider' => :string, 'url' => :url, 'verified' => :optional_boolean },
+    'messengers' => { 'provider' => :string, 'contact' => :string },
     'tags' => { 'name' => :string },
     'publications' => { 'title' => :string, 'url' => :optional_url, 'published' => :optional_date }
   }.freeze
@@ -77,6 +78,14 @@ module VutuvProfile
     'LinkedIn' => 'https://www.linkedin.com/in/',
     'GitHub' => 'https://github.com/',
     'XING' => 'https://www.xing.com/profile/'
+  }.freeze
+
+  # The same for messengers (Vutuv.Profiles.Messenger, vutuv e85a67d): the
+  # contact is the id the address ends in. The section is not in the API
+  # reference, but the API reads and writes it like the network accounts; its
+  # entries carry provider and contact (VutuvWeb.AgentDocs.SectionDocs).
+  MESSENGER_BASES = {
+    'Threema' => 'https://threema.id/'
   }.freeze
 
   # --- reading vutuv ----------------------------------------------------------
@@ -222,6 +231,8 @@ module VutuvProfile
         url = entry['url'].to_s.strip
         { id: entry['id'], provider: provider, handle: Handle.from_url(provider, url), url: url,
           verified: entry['verified'] == true }
+      when 'messengers'
+        { id: entry['id'], provider: entry['provider'].to_s.strip, contact: entry['contact'].to_s.strip }
       when 'tags'
         { id: entry['id'], name: entry['name'].to_s.strip }
       when 'publications'
@@ -250,6 +261,7 @@ module VutuvProfile
         work_experiences: work_experiences,
         links: configured_links('links') { |item, url| { url: url, description: item.fetch('description').to_s } },
         social_media_accounts: configured_links('social_media_accounts') { |item, url| social_account(item, url) },
+        messengers: configured_links('messengers') { |item, url| messenger(item, url) },
         tags: tags,
         publications: publications
       }
@@ -334,6 +346,14 @@ module VutuvProfile
       { provider: provider, handle: handle, url: url }
     end
 
+    def messenger(item, url)
+      provider = item.fetch('provider').to_s
+      contact = Handle.from_url(provider, url, bases: MESSENGER_BASES)
+      raise Error, "#{item['attribute']}: #{provider}-Adresse lässt sich nicht als Kontakt abbilden." unless contact
+
+      { provider: provider, contact: contact }
+    end
+
     def profile_links
       @profile_links ||= attributes(@root.join('src-content/profile/includes/profileLinks.adoc'))
     end
@@ -391,8 +411,8 @@ module VutuvProfile
     # The handle an address stands for, or nil when the provider is not known
     # or the address is not the base plus one plain segment. Scheme and host
     # are compared without case, a trailing slash is the same profile.
-    def from_url(provider, url)
-      base = HANDLE_BASES[provider]
+    def from_url(provider, url, bases: HANDLE_BASES)
+      base = bases[provider]
       return nil unless base && Compare.absolute_url?(url)
 
       key = Compare.url_key(url)
@@ -432,6 +452,9 @@ module VutuvProfile
         social_media_accounts: entries(local[:social_media_accounts], remote[:social_media_accounts],
                                        key: ->(l, r) { l[:provider].casecmp?(r[:provider]) ? :same : nil },
                                        fields: %i[provider handle]),
+        messengers: entries(local[:messengers], remote[:messengers],
+                            key: ->(l, r) { l[:provider].casecmp?(r[:provider]) ? :same : nil },
+                            fields: %i[provider contact]),
         tags: entries(local[:tags], remote[:tags], key: ->(l, r) { l[:name].casecmp?(r[:name]) ? :same : nil }, fields: []),
         publications: entries(local[:publications], remote[:publications], key: method(:url_identity),
                                                                          fields: %i[title url published_year], equal: method(:same_link_field?))
@@ -559,7 +582,7 @@ module VutuvProfile
   module Report
     TITLES = {
       headline: 'Headline', work_experiences: 'Berufsstationen', links: 'Links',
-      social_media_accounts: 'Netzwerkprofile', tags: 'Skills (Tags)', publications: 'Veröffentlichungen'
+      social_media_accounts: 'Netzwerkprofile', messengers: 'Messenger', tags: 'Skills (Tags)', publications: 'Veröffentlichungen'
     }.freeze
 
     module_function

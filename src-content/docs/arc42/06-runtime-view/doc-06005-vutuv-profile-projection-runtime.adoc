@@ -7,7 +7,7 @@ owner: "Dieter Baier"
 created: '2026-12-30'
 reviewed: false
 generated: false
-summary: "Runtime scenarios for the reconciliation of the vutuv.de profile with the public profile sources, for writing the headline, links and network accounts from them, and their failure cases."
+summary: "Runtime scenarios for the reconciliation of the vutuv.de profile with the public profile sources, for writing the headline, links, network accounts and messengers from them, and their failure cases."
 tags:
 - arc42
 - runtime
@@ -48,7 +48,7 @@ participant "Privacy gate" as Gate
 collections "build/vutuv/report.md" as Report
 
 Owner -> Check : run (token from environment or keychain)
-Check -> Sources : map slogan, stations, links,\nnetwork accounts, skills, CV publications
+Check -> Sources : map slogan, stations, links, network\naccounts, messengers, skills, CV publications
 Check -> Vutuv : GET /me
 Check -> Check : token belongs to the configured account?
 loop each managed section
@@ -86,7 +86,7 @@ that is missing or matches the report all stop the run before a report is
 written. An error names the status and the path of a request, never the token
 or a response body.
 
-=== Scenario 3: Write the Headline, Links and Network Accounts
+=== Scenario 3: Write the Headline, Links, Network Accounts and Messengers
 
 [plantuml]
 ----
