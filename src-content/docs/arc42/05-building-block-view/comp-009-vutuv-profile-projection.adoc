@@ -113,8 +113,7 @@ It does not own:
   https://github.com/dieterbaier/profile/issues/187[#187]; the read-only check
   keeps a client with a GET method only;
 * deleting any other entry: a DELETE goes only to a released station, never
-  to a link, an account, a messenger or an entry only on vutuv such as
-  „Lass uns lesen“;
+  to a link, an account, a messenger or an unreleased entry only on vutuv;
 * the biographies and the pinned post, which stay manual targets of
   xref:comp-008-social-network-profile-generator[COMP-008];
 * languages and qualifications, which have no source the API accepts yet;
