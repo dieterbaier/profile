@@ -40,14 +40,41 @@ module VutuvProfile
     match: 'übereinstimmend',
     new: 'neu (nur in den Quellen)',
     changed: 'geändert',
+    candidate: 'Kandidat, Zuordnung zu klären',
     remote_only: 'nur auf vutuv, wird nicht angetastet',
     ambiguous: 'mehrdeutig, keine Zuordnung geraten'
+  }.freeze
+
+  # The only address the owner's token is ever sent to (ADR-014).
+  PRODUCTION_API = 'https://vutuv.de/api/2.0'
+
+  # What each managed entry must carry, by key: a required string, or a value
+  # that may be null but whose key must be there. Extra keys are ignored, a
+  # missing key or a wrong type makes the read incomplete. The publication read
+  # shape is not documented beyond its write fields, so it asks for the least.
+  REQUIRED_FIELDS = {
+    'work_experiences' => { 'title' => :string, 'organization' => :string, 'start' => :nullable, 'end' => :nullable },
+    'links' => { 'url' => :string, 'description' => :nullable },
+    'social_media_accounts' => { 'provider' => :string, 'url' => :string },
+    'tags' => { 'name' => :string },
+    'publications' => { 'title' => :string }
   }.freeze
 
   # --- reading vutuv ----------------------------------------------------------
 
   # The only way this slice talks to vutuv. It has no method that writes.
   class ReadOnlyClient
+    # The client the command line uses. It refuses any address but the
+    # production API before a token is even looked up, so a misconfigured base
+    # never receives it. Tests hand in their own client or address instead.
+    def self.production(api_base:, timeout: 20)
+      unless api_base == PRODUCTION_API
+        raise Error, "api_base muss #{PRODUCTION_API} sein; das Token wird an keine andere Adresse geschickt."
+      end
+
+      new(api_base: api_base, token: yield, timeout: timeout)
+    end
+
     def initialize(api_base:, token:, timeout: 20)
       @api_base = api_base.chomp('/')
       @token = token
@@ -91,6 +118,10 @@ module VutuvProfile
         raise Error, "Das Token gehört nicht zum Konto #{@account}; nichts wird verglichen."
       end
 
+      unless me.key?('headline_markdown') && (me['headline_markdown'].nil? || me['headline_markdown'].is_a?(String))
+        raise Error, 'GET /me: headline_markdown fehlt; nichts wird verglichen.'
+      end
+
       profile = { headline: me['headline_markdown'].to_s.strip }
       SECTIONS.each { |section| profile[section.to_sym] = read_section(section) }
       profile
@@ -105,6 +136,7 @@ module VutuvProfile
       entries = []
       total = nil
       cursor = nil
+      seen_cursors = []
       loop do
         path = "/users/#{@account}/#{section}#{cursor ? "?cursor=#{URI.encode_www_form_component(cursor)}" : ''}"
         page = @client.get(path)
@@ -112,16 +144,40 @@ module VutuvProfile
           raise Error, "GET #{path}: unerwartete Antwort, Abschnitt #{section} unvollständig"
         end
 
+        raise Error, "Abschnitt #{section}: total ändert sich zwischen den Seiten" if total && total != page['total']
+
         total = page['total']
         entries.concat(page['entries'])
         cursor = page['next_cursor']
         break if cursor.nil? || cursor.to_s.empty?
+        raise Error, "Abschnitt #{section}: Cursor wiederholt sich" if seen_cursors.include?(cursor)
+
+        seen_cursors << cursor
       end
-      if entries.size != total || entries.any? { |entry| !entry.is_a?(Hash) || entry['id'].to_s.empty? }
-        raise Error, "Abschnitt #{section} unvollständig gelesen (#{entries.size} von #{total} Einträgen mit ID)"
+      if entries.size != total
+        raise Error, "Abschnitt #{section} unvollständig gelesen (#{entries.size} von #{total} Einträgen)"
       end
 
+      entries.each_with_index { |entry, index| validate_entry(section, entry, index) }
+      ids = entries.map { |entry| entry['id'] }
+      raise Error, "Abschnitt #{section}: eine ID kommt mehrfach vor" if ids.uniq.size != ids.size
+
       entries.map { |entry| project(section, entry) }
+    end
+
+    # Names the section, the position and the key, never the value.
+    def validate_entry(section, entry, index)
+      where = "Abschnitt #{section}, Eintrag #{index + 1}"
+      raise Error, "#{where}: kein Objekt" unless entry.is_a?(Hash)
+      raise Error, "#{where}: id fehlt" unless entry['id'].is_a?(String) && !entry['id'].strip.empty?
+
+      REQUIRED_FIELDS.fetch(section).each do |key, kind|
+        raise Error, "#{where}: #{key} fehlt" unless entry.key?(key)
+
+        value = entry[key]
+        valid = kind == :string ? value.is_a?(String) && !value.strip.empty? : value.nil? || value.is_a?(String)
+        raise Error, "#{where}: #{key} hat einen unerwarteten Typ oder ist leer" unless valid
+      end
     end
 
     def project(section, entry)
@@ -164,6 +220,16 @@ module VutuvProfile
         tags: tags,
         publications: publications
       }
+    end
+
+    # Every managed section must have entries. An empty inventory means a
+    # source went missing, not that the profile has nothing, and reading it as
+    # empty would show every remote entry as one to clean up.
+    def self.require_inventory!(inventory)
+      empty = inventory.select { |_, value| value.respond_to?(:empty?) && value.empty? }.keys
+      raise Error, "Keine Quelleinträge für #{empty.join(', ')}; kein Abgleich gegen einen leeren Bestand." unless empty.empty?
+
+      inventory
     end
 
     private
@@ -228,13 +294,27 @@ module VutuvProfile
       @profile_links ||= attributes(@root.join('src-content/profile/includes/profileLinks.adoc'))
     end
 
-    # Every skill the matrix lists, as one tag each. Titles, badges and colours
-    # are presentation.
+    # Every skill the matrix lists, as one tag each, except the groups
+    # vutuv.yaml excludes (the industries, #186). A group is what a *_title
+    # attribute names; titles, badges and colours are presentation. A skill
+    # outside every group, or an excluded group the matrix does not have, fails
+    # rather than being guessed.
     def tags
       attrs = attributes(i18n.join('skills/skills_matrix.adoc'))
+      groups = attrs.keys.filter_map { |name| name[/\Askill_(.+)_title\z/, 1] }.sort_by { |group| -group.length }
+      excluded = Array(@config['excluded_skill_groups']).map(&:to_s)
+      unknown = excluded - groups
+      raise Error, "vutuv.yaml schließt Skill-Gruppe(n) #{unknown.join(', ')} aus, die die Matrix nicht hat." unless unknown.empty?
+
       attrs.select { |name, _| name.start_with?('skill_') && !name.end_with?('_title', '_badge', '_badge_color') }
            .sort_by { |name, _| name }
-           .map { |_, value| { name: value.to_s.strip } }
+           .filter_map do |name, value|
+             group = groups.find { |candidate| name.start_with?("skill_#{candidate}_") }
+             raise Error, "Skills-Matrix: #{name} gehört zu keiner Gruppe." unless group
+             next if excluded.include?(group)
+
+             { name: value.to_s.strip }
+           end
            .reject { |tag| tag[:name].empty? }
     end
 
@@ -263,9 +343,14 @@ module VutuvProfile
 
   Row = Struct.new(:status, :local, :remote, :note, keyword_init: true)
 
-  # Compares by meaning, not by raw JSON: a link is the same link over http or
-  # https and with or without a trailing slash, but a changed address is shown
-  # as a change; a tag matches regardless of case.
+  # Compares by meaning, not by raw JSON, and separates proven identity from a
+  # likeness. A key returns :same when the identity is proven (the same address
+  # up to the case of scheme and host and a trailing slash, the same provider,
+  # the same tag name up to case, the same organization name and start year),
+  # :candidate when it is only likely (http against https, one organization
+  # name inside the other, no start year on vutuv), and nil otherwise. Only a
+  # proven identity is reported as a match or a change; a likeness asks to be
+  # clarified. Stations confirmed by hand follow in #185.
   module Compare
     LEGAL_FORMS = %w[gmbh ag se kg co inc ltd mbh].freeze
 
@@ -275,16 +360,15 @@ module VutuvProfile
       {
         headline: headline(local[:headline], remote[:headline]),
         work_experiences: entries(local[:work_experiences], remote[:work_experiences],
-                                  key: method(:same_station?), fields: %i[title organization start_year end_year]),
-        links: entries(local[:links], remote[:links], key: ->(l, r) { url_key(l[:url]) == url_key(r[:url]) },
+                                  key: method(:station_identity), fields: %i[title organization start_year end_year]),
+        links: entries(local[:links], remote[:links], key: method(:url_identity),
                                                       fields: %i[url description], equal: method(:same_link_field?)),
         social_media_accounts: entries(local[:social_media_accounts], remote[:social_media_accounts],
-                                       key: ->(l, r) { l[:provider].casecmp?(r[:provider]) },
+                                       key: ->(l, r) { l[:provider].casecmp?(r[:provider]) ? :same : nil },
                                        fields: %i[provider url], equal: method(:same_link_field?)),
-        tags: entries(local[:tags], remote[:tags], key: ->(l, r) { l[:name].casecmp?(r[:name]) }, fields: []),
-        publications: entries(local[:publications], remote[:publications],
-                              key: ->(l, r) { url_key(l[:url]) == url_key(r[:url]) },
-                              fields: %i[title url published_year], equal: method(:same_link_field?))
+        tags: entries(local[:tags], remote[:tags], key: ->(l, r) { l[:name].casecmp?(r[:name]) ? :same : nil }, fields: []),
+        publications: entries(local[:publications], remote[:publications], key: method(:url_identity),
+                                                                         fields: %i[title url published_year], equal: method(:same_link_field?))
       }
     end
 
@@ -292,48 +376,80 @@ module VutuvProfile
       [Row.new(status: local == remote ? :match : :changed, local: { headline: local }, remote: { headline: remote })]
     end
 
-    # Each local entry is matched with the remote entries its key accepts. One
-    # candidate is a match or a change; none is new; several are ambiguous, as
-    # is a remote entry that more than one local entry claims. Remote entries
-    # no one claims are reported as remote-only and left alone.
+    # Each local entry is matched with the remote entries its key accepts.
+    # One proven entry is a match or a change; one likely entry is a candidate
+    # to clarify; none is new; several are ambiguous, as is a remote entry that
+    # more than one local entry claims. Remote entries no one claims are
+    # reported as remote-only and left alone.
     def entries(local, remote, key:, fields:, equal: ->(_field, a, b) { a == b })
-      candidates = local.map { |item| remote.select { |other| key.call(item, other) } }
+      found_with = local.map { |item| remote.filter_map { |other| (kind = key.call(item, other)) && [other, kind] } }
+      candidates = found_with.map { |found| found.map(&:first) }
       claims = Hash.new(0)
       candidates.each { |found| found.each { |other| claims[other[:id]] += 1 } }
 
-      rows = local.zip(candidates).map do |item, found|
+      rows = local.zip(found_with).map do |item, found|
         if found.empty?
           Row.new(status: :new, local: item)
-        elsif found.size > 1 || claims[found.first[:id]] > 1
-          Row.new(status: :ambiguous, local: item, note: "Kandidaten: #{found.map { |other| other[:id] }.join(', ')}")
+        elsif found.size > 1 || claims[found.first.first[:id]] > 1
+          Row.new(status: :ambiguous, local: item, note: "Kandidaten: #{found.map { |other, _| other[:id] }.join(', ')}")
         else
-          other = found.first
+          other, kind = found.first
           differing = fields.reject { |field| equal.call(field, item[field], other[field]) }
-          Row.new(status: differing.empty? ? :match : :changed, local: item, remote: other,
-                  note: differing.empty? ? nil : "abweichend: #{differing.join(', ')}")
+          note = differing.empty? ? nil : "abweichend: #{differing.join(', ')}"
+          if kind == :candidate
+            Row.new(status: :candidate, local: item, remote: other, note: ['nur ähnlich, nicht belegt', note].compact.join('; '))
+          else
+            Row.new(status: differing.empty? ? :match : :changed, local: item, remote: other, note: note)
+          end
         end
       end
       claimed = candidates.flatten.map { |other| other[:id] }
       rows + remote.reject { |other| claimed.include?(other[:id]) }.map { |other| Row.new(status: :remote_only, remote: other) }
     end
 
-    # A station is the same when the organizations name the same company and,
-    # where vutuv knows a start year, it is the same year.
-    def same_station?(local, remote)
+    # Proven: the same organization name, up to case and spacing, and the same
+    # start year. Likely: one name's words inside the other's, legal forms
+    # aside, with the same start year or none on vutuv.
+    def station_identity(local, remote)
+      same_year = remote[:start_year] == local[:start_year]
+      return :same if same_year && organization_name(local[:organization]) == organization_name(remote[:organization])
+
       ours = organization_tokens(local[:organization])
       theirs = organization_tokens(remote[:organization])
-      return false if ours.empty? || theirs.empty?
-      return false unless ours.subset?(theirs) || theirs.subset?(ours)
+      return nil if ours.empty? || theirs.empty?
+      return nil unless ours.subset?(theirs) || theirs.subset?(ours)
 
-      remote[:start_year].nil? || remote[:start_year] == local[:start_year]
+      same_year || remote[:start_year].nil? ? :candidate : nil
+    end
+
+    def organization_name(name)
+      name.to_s.downcase.split.join(' ')
     end
 
     def organization_tokens(name)
       name.downcase.scan(/[[:alnum:]]+/).reject { |token| LEGAL_FORMS.include?(token) }.to_set
     end
 
+    # Proven: the same address once scheme and host are lower case and a
+    # trailing slash is dropped; path and query keep their case. Likely: the
+    # same apart from http against https.
+    def url_identity(local, remote)
+      ours = url_key(local[:url])
+      theirs = url_key(remote[:url])
+      return nil if ours.nil? || theirs.nil?
+      return :same if ours == theirs
+
+      ours.sub(/\Ahttps?:/, '') == theirs.sub(/\Ahttps?:/, '') ? :candidate : nil
+    end
+
     def url_key(url)
-      url.to_s.strip.downcase.sub(%r{\Ahttps?://}, '').sub(/\Awww\./, '').chomp('/')
+      uri = URI.parse(url.to_s.strip)
+      return nil unless uri.scheme && uri.host
+
+      path = uri.path.to_s.chomp('/')
+      "#{uri.scheme.downcase}://#{uri.host.downcase}#{uri.port == uri.default_port ? '' : ":#{uri.port}"}#{path}#{uri.query ? "?#{uri.query}" : ''}"
+    rescue URI::InvalidURIError
+      nil
     end
 
     def same_link_field?(field, ours, theirs)
@@ -357,7 +473,9 @@ module VutuvProfile
       lines = ["# vutuv-Abgleich: #{account}", '',
                'Erzeugt von `./gradlew checkVutuvProfile`. Nur gelesen, nichts geschrieben.',
                'Verglichen werden die verwalteten Felder (`src-content/socialnetwork/vutuv.yaml`) mit den öffentlichen deutschen Quellen.',
-               'Biografien und angehefteter Beitrag sind nicht Teil davon; sie laufen über `generateSocialNetworkProfiles`.']
+               'Biografien und angehefteter Beitrag sind nicht Teil davon; sie laufen über `generateSocialNetworkProfiles`.',
+               'Grenzen dieses Abgleichs: Berufsstationen nur mit Rolle, Organisation und Jahren, ohne Beschreibung (#185);',
+               'Veröffentlichungen nur mit Titel, Adresse und Jahr (#187). Ein Kandidat ist nur ähnlich und wird erst nach Klärung zugeordnet.']
       comparison.each do |section, rows|
         counts = STATUS_LABELS.keys.filter_map { |status| (n = rows.count { |row| row.status == status }).positive? ? "#{n} #{STATUS_LABELS[status]}" : nil }
         lines += ['', "## #{TITLES.fetch(section)}: #{counts.empty? ? 'keine Einträge' : counts.join(', ')}", '']
@@ -438,12 +556,24 @@ module VutuvProfile
     raise Error, "#{path} ist kein gültiges YAML."
   end
 
+  # The whole command line run. The report of an earlier run is removed first,
+  # so a run that fails at any step, the configuration and the token included,
+  # leaves no stale comparison to act on.
+  def self.run(root:, config_path:, report:, env:)
+    report = Pathname.new(report)
+    report.delete if report.file?
+    config = load_config(config_path)
+    client = ReadOnlyClient.production(api_base: config.fetch('api_base')) { Token.fetch(env, config) }
+    check(root: root, config: config, client: client, report: report, env: env)
+  end
+
   # Reads, compares and writes the report. The report is written only when
   # every read succeeded and the privacy gate passed; a failure removes the
   # report of an earlier run, so no stale comparison is left to act on.
   def self.check(root:, config:, client:, report:, env:, publications: nil)
     report = Pathname.new(report)
-    local = Sources.new(root: root, config: config, publications: publications).read
+    report.delete if report.file?
+    local = Sources.require_inventory!(Sources.new(root: root, config: config, publications: publications).read)
     remote = Remote.new(client, config.fetch('account')).read
     text = Report.render(config.fetch('account'), Compare.all(local, remote))
     Privacy.check!(text, env)
@@ -468,9 +598,7 @@ if $PROGRAM_NAME == __FILE__
   begin
     abort('Usage: vutuv-profile.rb check [--report FILE]') unless command == 'check'
     env = PrivateContactData.env_with_file(ENV, options[:env_file])
-    config = VutuvProfile.load_config(options[:config])
-    client = VutuvProfile::ReadOnlyClient.new(api_base: config.fetch('api_base'), token: VutuvProfile::Token.fetch(env, config))
-    VutuvProfile.check(root: options[:root], config: config, client: client, report: options[:report], env: env)
+    VutuvProfile.run(root: options[:root], config_path: options[:config], report: options[:report], env: env)
     puts "vutuv-Abgleich geschrieben: #{options[:report]} (nur gelesen, nichts geschrieben)"
   rescue VutuvProfile::Error => e
     warn "vutuv-Abgleich abgebrochen: #{e.message}"

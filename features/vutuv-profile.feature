@@ -8,7 +8,8 @@
 #
 # The profile sources are leading; vutuv is a one-way projection of them,
 # triggered by hand (ADR-014). This slice only reads: it reports how the
-# managed fields differ. Writing follows in #184. Issue #183, parent #181,
+# managed fields differ. Only a proven identity counts as a match; a likeness
+# is a candidate to clarify. Writing follows in #184. Issue #183, parent #181,
 # quality scenario QS-008. The tests run against a stub, never against vutuv.
 
 Feature: The vutuv profile is reconciled with the profile sources without writing
@@ -33,6 +34,28 @@ Feature: The vutuv profile is reconciled with the profile sources without writin
     When the profile is checked
     Then the check fails naming the section and no report is left
 
+  Scenario: An inconsistent read stops the check
+    Given a report of an earlier check and a vutuv stub with an entry that has a missing field, a missing nullable key or a duplicate id
+    When the profile is checked
+    Then the check fails naming section, position and key, and no report is left
+    And a profile without headline_markdown and a repeated cursor stop it as well
+
+  Scenario: A run that fails before reading leaves no report
+    Given a report of an earlier check and a missing configuration, an invalid one or no token
+    When the run starts
+    Then it fails and no report is left
+
+  Scenario: An empty source inventory stops the check
+    Given a report of an earlier check and sources without any station
+    When the profile is checked
+    Then the check fails naming the section, and no report is left
+
+  Scenario: The token goes to the production API only
+    Given configured addresses other than the production API
+    When the production client is built for them
+    Then it is refused before the token is even looked up, so no request can carry it
+    And the production address is accepted
+
   Scenario: An entry several remote entries could be is reported as ambiguous
     Given a station that two remote entries of the same organization could be
     When the profile is checked
@@ -41,7 +64,13 @@ Feature: The vutuv profile is reconciled with the profile sources without writin
   Scenario: Fields are compared by meaning, not by raw JSON
     Given a link that vutuv holds over http, a tag in another case and the same headline
     When the profile is checked
-    Then the link is the same entry with a changed address, the tag and the headline match
+    Then the link over http is a candidate to clarify, not a proven change; the tag and the headline match
+
+  Scenario: A likeness is reported as a candidate, not as a match
+    Given a remote station of an organization whose name only contains the source's, and a link that differs in the case of its path
+    When the profile is checked
+    Then the station is a candidate to clarify, not a match or a change
+    And the link with another path case is a different link, the host case is not a difference
 
   Scenario: Entries only on vutuv are reported and left alone
     Given a remote tag no source names
@@ -62,5 +91,16 @@ Feature: The vutuv profile is reconciled with the profile sources without writin
   Scenario: The public sources map onto the managed fields
     Given the public German profile sources
     When they are read for vutuv
-    Then the headline is the profile slogan, every station has years only, and the publications are the CV's selection
+    Then the headline is the profile slogan, every station has years only, and a publication keeps title, address and year
     And a timeframe that holds no years fails rather than being guessed
+
+  Scenario: The industries of the skills matrix are no tags
+    Given the real skills matrix and the real configuration
+    When the tags are read
+    Then no skill of the industries group is a tag, every other skill is
+    And excluding a group the matrix does not have fails
+
+  Scenario: The publications are the CV's own selection
+    Given a profile with a published German article, its English translation, a draft, and a selection naming all three
+    When the publications are read for vutuv through the CV's own selection
+    Then they are what the German CV lists: the German variant once, no draft

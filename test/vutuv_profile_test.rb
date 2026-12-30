@@ -12,6 +12,7 @@ require 'fileutils'
 require 'socket'
 require 'tmpdir'
 
+require_relative '../scripts/validate-profile-metamodel'
 require_relative '../scripts/vutuv-profile'
 
 class VutuvProfileTest < Minitest::Test
@@ -52,7 +53,7 @@ class VutuvProfileTest < Minitest::Test
       links: [{ url: 'https://erika.example/kontakt', description: 'Kontakt' }],
       social_media_accounts: [{ provider: 'GitHub', url: 'https://github.example/erika' }],
       tags: [{ name: 'Domain Driven Design' }],
-      publications: []
+      publications: [{ title: 'Ein Artikel', url: 'https://erika.example/a.html', published_year: 2026 }]
     }
   end
 
@@ -66,7 +67,7 @@ class VutuvProfileTest < Minitest::Test
       'links' => [{ 'id' => 'l1', 'url' => 'https://erika.example/kontakt', 'description' => 'Kontakt' }],
       'social_media_accounts' => [{ 'id' => 's1', 'provider' => 'GitHub', 'url' => 'https://github.example/erika' }],
       'tags' => [{ 'id' => 't1', 'name' => 'Domain Driven Design', 'endorsements' => 2 }],
-      'publications' => []
+      'publications' => [{ 'id' => 'p1', 'title' => 'Ein Artikel', 'url' => 'https://erika.example/a.html', 'published_year' => 2026 }]
     }.merge(overrides)
   end
 
@@ -161,8 +162,8 @@ class VutuvProfileTest < Minitest::Test
     # When: the profile is checked
     report = check(StubClient.new(me: me, sections: sections))
 
-    # Then: the link is the same entry with a changed address, the tag and the headline match
-    assert_match(/^- geändert: Quelle `https:\/\/erika.example\/kontakt \| Kontakt` · vutuv `http:\/\/erika.example\/kontakt\/ \| Kontakt \[l1\]` · abweichend: url$/, report)
+    # Then: the link over http is a candidate to clarify, not a proven change; the tag and the headline match
+    assert_match(/^- Kandidat, Zuordnung zu klären: Quelle `https:\/\/erika.example\/kontakt \| Kontakt` · vutuv `http:\/\/erika.example\/kontakt\/ \| Kontakt \[l1\]` · nur ähnlich, nicht belegt; abweichend: url$/, report)
     assert_match(/^- übereinstimmend: Quelle `Domain Driven Design` · vutuv `domain driven design \[t1\]`$/, report)
     assert_match(/^## Headline: 1 übereinstimmend$/, report)
   end
@@ -221,6 +222,180 @@ class VutuvProfileTest < Minitest::Test
     server&.close
   end
 
+  def test_a_likeness_is_reported_as_a_candidate_not_as_a_match
+    # Given: a remote station of an organization whose name only contains the source's, and a link that differs in the case of its path
+    @local[:work_experiences] = [{ title: 'Architektin', organization: 'Beispiel', start_year: 2015, end_year: nil }]
+    sections = remote_sections(
+      'work_experiences' => [{ 'id' => 'w7', 'title' => 'Architektin', 'organization' => 'Beispiel Solutions', 'start' => '2015-01', 'end' => nil }],
+      'links' => [{ 'id' => 'l1', 'url' => 'https://ERIKA.example/Kontakt', 'description' => 'Kontakt' }]
+    )
+
+    # When: the profile is checked
+    report = check(StubClient.new(me: me, sections: sections))
+
+    # Then: the station is a candidate to clarify, not a match or a change
+    assert_match(/^- Kandidat, Zuordnung zu klären: Quelle `Architektin \| Beispiel \| 2015` · vutuv `Architektin \| Beispiel Solutions \| 2015 \[w7\]`/, report)
+    refute_match(/^- (übereinstimmend|geändert): Quelle `Architektin \|/, report)
+
+    # And: the link with another path case is a different link, the host case is not a difference
+    assert_includes report, '- neu (nur in den Quellen): Quelle `https://erika.example/kontakt | Kontakt`'
+    assert_includes report, '- nur auf vutuv, wird nicht angetastet: vutuv `https://ERIKA.example/Kontakt | Kontakt [l1]`'
+  end
+
+  def test_an_inconsistent_read_stops_the_check
+    broken = {
+      'a missing field' => [remote_sections('tags' => [{ 'id' => 't1' }]), 'Abschnitt tags, Eintrag 1: name fehlt'],
+      'a missing nullable key' => [remote_sections('work_experiences' => [{ 'id' => 'w1', 'title' => 'A', 'organization' => 'B', 'start' => nil }]),
+                                   'Abschnitt work_experiences, Eintrag 1: end fehlt'],
+      'a duplicate id' => [remote_sections('tags' => [{ 'id' => 't1', 'name' => 'A' }, { 'id' => 't1', 'name' => 'B' }]),
+                           'Abschnitt tags: eine ID kommt mehrfach vor']
+    }
+    broken.each do |case_name, (sections, message)|
+      # Given: a report of an earlier check and a vutuv stub with an entry that has a missing field, a missing nullable key or a duplicate id
+      File.write(@report, 'alter Bericht')
+
+      # When: the profile is checked
+      error = assert_raises(VutuvProfile::Error, case_name) { check(StubClient.new(me: me, sections: sections)) }
+
+      # Then: the check fails naming section, position and key, and no report is left
+      assert_includes error.message, message
+      refute File.exist?(@report), case_name
+    end
+
+    # And: a profile without headline_markdown and a repeated cursor stop it as well
+    no_headline = me.reject { |key, _| key == 'headline_markdown' }
+    error = assert_raises(VutuvProfile::Error) { check(StubClient.new(me: no_headline, sections: remote_sections)) }
+    assert_includes error.message, 'headline_markdown fehlt'
+
+    looping = StubClient.new(me: me, sections: remote_sections)
+    def looping.get(path)
+      page = super
+      # Every page of the tags points to the same next page.
+      path.include?('/tags') ? page.merge('next_cursor' => 'c1', 'entries' => [], 'total' => 0) : page
+    end
+    error = assert_raises(VutuvProfile::Error) { check(looping) }
+    assert_includes error.message, 'Abschnitt tags: Cursor wiederholt sich'
+  end
+
+  def test_a_run_that_fails_before_reading_leaves_no_report
+    config_path = File.join(@dir, 'vutuv.yaml')
+    {
+      'a missing configuration' => [nil, 'fehlt'],
+      'an invalid configuration' => ["account: [\n", 'kein gültiges YAML'],
+      'a missing token' => ["account: #{ACCOUNT}\napi_base: #{VutuvProfile::PRODUCTION_API}\nlanguage: de\n", 'Kein Token']
+    }.each do |case_name, (content, message)|
+      # Given: a report of an earlier check and a missing configuration, an invalid one or no token
+      File.write(@report, 'alter Bericht')
+      content ? File.write(config_path, content) : FileUtils.rm_f(config_path)
+
+      # When: the run starts
+      error = assert_raises(VutuvProfile::Error, case_name) do
+        VutuvProfile.run(root: ROOT, config_path: config_path, report: @report, env: PRIVACY_ENV)
+      end
+
+      # Then: it fails and no report is left
+      assert_includes error.message, message, case_name
+      refute File.exist?(@report), case_name
+    end
+  end
+
+  def test_an_empty_source_inventory_stops_the_check
+    # Given: a report of an earlier check and sources without any station
+    File.write(@report, 'alter Bericht')
+    @local[:work_experiences] = []
+
+    # When: the profile is checked
+    error = assert_raises(VutuvProfile::Error) { check(StubClient.new(me: me, sections: remote_sections)) }
+
+    # Then: the check fails naming the section, and no report is left
+    assert_includes error.message, 'Keine Quelleinträge für work_experiences'
+    refute File.exist?(@report)
+  end
+
+  def test_the_token_goes_to_the_production_api_only
+    # Given: configured addresses other than the production API
+    ['http://vutuv.de/api/2.0', 'https://vutuv.de.example/api/2.0', 'https://user@vutuv.de/api/2.0',
+     'https://vutuv.de:8443/api/2.0', 'https://vutuv.de/api/2.0?x=1', 'https://vutuv.de/api/1.0'].each do |base|
+      looked_up = false
+
+      # When: the production client is built for them
+      error = assert_raises(VutuvProfile::Error, base) do
+        VutuvProfile::ReadOnlyClient.production(api_base: base) { looked_up = true }
+      end
+
+      # Then: it is refused before the token is even looked up, so no request can carry it
+      assert_includes error.message, VutuvProfile::PRODUCTION_API
+      refute looked_up, base
+    end
+
+    # And: the production address is accepted
+    client = VutuvProfile::ReadOnlyClient.production(api_base: VutuvProfile::PRODUCTION_API) { 'vutuv_pat_SYNTHETIC' }
+    assert_kind_of VutuvProfile::ReadOnlyClient, client
+  end
+
+  def test_the_industries_of_the_skills_matrix_are_no_tags
+    # Given: the real skills matrix and the real configuration
+    config = VutuvProfile.load_config(File.join(ROOT, 'src-content/socialnetwork/vutuv.yaml'))
+
+    # When: the tags are read
+    tags = VutuvProfile::Sources.new(root: ROOT, config: config).send(:tags).map { |tag| tag[:name] }
+
+    # Then: no skill of the industries group is a tag, every other skill is
+    matrix = Asciidoctor.load_file(File.join(ROOT, 'src-content/profile/includes/i18n/de/skills/skills_matrix.adoc'), safe: :safe).attributes
+    industries = matrix.select { |name, _| name.match?(/\Askill_branches_\d+\z/) }.values.map { |value| CGI.unescapeHTML(value) }
+    refute_empty industries
+    industries.each { |industry| refute_includes tags, industry }
+    assert_includes tags, 'Domain Driven Design'
+
+    # And: excluding a group the matrix does not have fails
+    error = assert_raises(VutuvProfile::Error) do
+      VutuvProfile::Sources.new(root: ROOT, config: config.merge('excluded_skill_groups' => ['nope'])).send(:tags)
+    end
+    assert_includes error.message, 'nope'
+  end
+
+  def test_the_publications_are_the_cvs_own_selection
+    # Given: a profile with a published German article, its English translation, a draft, and a selection naming all three
+    Dir.mktmpdir('vutuv-cv') do |dir|
+      # The real path: the temporary directory sits behind a symbolic link on macOS.
+      root = Pathname.new(File.realpath(dir))
+      profile = root + 'src-content/profile'
+      (profile + 'includes/i18n').mkpath
+      notice = ":ui_status_notice_preview_label: Vorschau\n:ui_status_notice_preview_text: Unfertig.\n"
+      (profile + 'includes/i18n/ui-de.adoc').write(":ui_cv_publications: Ausgewählte Veröffentlichungen\n#{notice}")
+      (profile + 'includes/i18n/ui-en.adoc').write(":ui_cv_publications: Selected publications\n#{notice}")
+      version = ProfileArtifactValidator.supported_metadata_versions.first
+      (profile + 'cv').mkpath
+      (profile + 'cv/cv.adoc').write("= CV\n")
+      (profile + 'cv/cv.profile.yaml').write({ 'id' => 'CV-001-cv-de', 'type' => 'CV', 'title' => 'CV', 'status' => 'published',
+                                               'owner' => 'Test', 'created' => '2026-01-01', 'language' => 'de',
+                                               'metadata_version' => version, 'source' => 'src-content/profile/cv/cv.adoc' }.to_yaml)
+      [['ART-101-original', 'original', 'de', 'published', nil], ['ART-102-translation', 'translation', 'en', 'published', 'ART-101-original'],
+       ['ART-103-draft', 'draft', 'de', 'draft', nil]].each do |id, slug, language, status, translation_of|
+        rel = language == 'de' ? 'articles' : "#{language}/articles"
+        (profile + rel).mkpath
+        (profile + "#{rel}/#{slug}.adoc").write("= #{slug}\ninclude::{docfile}/../generated/{docname}-status.adoc[opts=optional]\n")
+        metadata = { 'id' => id, 'type' => 'Article', 'title' => slug, 'status' => status, 'owner' => 'Test', 'created' => '2026-01-01',
+                     'published' => '2026-02-01', 'language' => language, 'metadata_version' => version, 'source' => "src-content/profile/#{rel}/#{slug}.adoc" }
+        metadata['translation_of'] = translation_of if translation_of
+        (profile + "#{rel}/#{slug}.profile.yaml").write(metadata.to_yaml)
+      end
+      (profile + 'cv/publications.yaml').write({ 'selected' => [{ 'article' => 'ART-102-translation' }, { 'article' => 'ART-103-draft' }] }.to_yaml)
+
+      # When: the publications are read for vutuv through the CV's own selection
+      config = { 'account' => ACCOUNT, 'api_base' => VutuvProfile::PRODUCTION_API, 'language' => 'de' }
+      projected = VutuvProfile::Sources.new(root: root, config: config).send(:publications)
+
+      # Then: they are what the German CV lists: the German variant once, no draft
+      validator = ProfileArtifactValidator.new(root: root, profile_dir: profile)
+      artifacts = validator.validate
+      validator.generate_cv_publications(artifacts)
+      cv = (profile + 'includes/generated/cv/publications-de.adoc').read.scan(/^\* link:\{cv-publications-base\}\/([^\[]+)\[/).flatten
+      assert_equal cv.map { |path| "https://dieterbaier.eu/#{path}" }, projected.map { |entry| entry[:url] }
+      assert_equal ['https://dieterbaier.eu/articles/original.html'], projected.map { |entry| entry[:url] }
+    end
+  end
+
   def test_the_public_sources_map_onto_the_managed_fields
     # Given: the public German profile sources
     config = VutuvProfile.load_config(File.join(ROOT, 'src-content/socialnetwork/vutuv.yaml'))
@@ -229,7 +404,7 @@ class VutuvProfileTest < Minitest::Test
     # When: they are read for vutuv
     local = VutuvProfile::Sources.new(root: ROOT, config: config, publications: cv).read
 
-    # Then: the headline is the profile slogan, every station has years only, and the publications are the CV's selection
+    # Then: the headline is the profile slogan, every station has years only, and a publication keeps title, address and year
     slogan = Asciidoctor.load_file(File.join(ROOT, 'src-content/profile/includes/i18n/de/profile/profile_headline.adoc'), safe: :safe)
                         .attr('profile_headline')
     assert_equal CGI.unescapeHTML(slogan), local[:headline]

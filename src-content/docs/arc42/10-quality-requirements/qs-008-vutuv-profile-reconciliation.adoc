@@ -38,7 +38,7 @@ xref:qg-004-correctness[QG-004: Correctness]
 | Artifact | the managed fields of the vutuv profile; `build/vutuv/report.md`
 | Environment | local run with the owner's token; never CI
 | Response | the report lists per section what matches, is new, changed, is only on vutuv or is ambiguous
-| Response Measure | zero requests other than GET; every managed entry that differs appears in the report; no entry with more than one candidate is reported as a match; a wrong account, an incomplete read or a privacy finding leaves no report
+| Response Measure | zero requests other than GET, and none to an address other than the production API; every managed entry that differs appears in the report; no entry that is only likely or has more than one candidate is reported as a match or a change; a failed run at any step leaves no report
 |===
 
 === Assumptions

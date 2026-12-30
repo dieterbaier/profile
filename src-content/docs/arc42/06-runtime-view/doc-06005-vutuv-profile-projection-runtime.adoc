@@ -63,20 +63,26 @@ Owner -> Report : reads differences
 @enduml
 ----
 
-A remote entry is matched with a source entry by its key: the organization and
-the start year where vutuv knows one, the address of a link, the provider of a
-network account, the name of a tag regardless of case, the address of a
-publication. Several candidates make the entry ambiguous; none makes it new; a
-remote entry no source claims is only on vutuv and is left alone.
+A remote entry is matched with a source entry by a proven identity: the same
+organization name and start year, the same address up to the case of scheme and
+host and a trailing slash, the same provider, the same tag name up to case. A
+likeness, such as one organization name inside the other, no start year on
+vutuv, or http against https, makes the entry a candidate to clarify, never a
+match. Several candidates make the entry ambiguous; none makes it new; a remote
+entry no source claims is only on vutuv and is left alone.
 
 === Scenario 2: The Check Fails
 
-A token for another account, a request that fails, a section whose entries do
-not add up to its total, a source that cannot be mapped (a timeframe without
-years, a missing attribute), and a privacy configuration that is missing or
-matches the report all stop the run before a report is written. A report of an
-earlier run is removed, so no stale comparison is left to act on. An error names
-the status and the path of a request, never the token or a response body.
+The report of an earlier run is removed when a run starts. A missing or invalid
+configuration, an address other than the production API, a missing token, a
+token for another account, a request that fails, a section that is incomplete
+or inconsistent (entries that do not add up to the total, a missing key or a
+wrong type, a duplicate id, a repeated cursor), a managed section without
+source entries, a source that cannot be mapped (a timeframe without years, a
+missing attribute, a skill outside every group), and a privacy configuration
+that is missing or matches the report all stop the run before a report is
+written. An error names the status and the path of a request, never the token
+or a response body.
 
 === Limits
 

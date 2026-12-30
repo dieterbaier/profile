@@ -18,6 +18,12 @@ keychain_service: vutuv-profile
 # are projected.
 language: de
 
+# Skill groups of the skills matrix that are no skills and stay out of the
+# tags: the industries (owner decision in #186). vutuv documents no field for
+# them (checked 2026-12-30). Named by the group of their *_title attribute.
+excluded_skill_groups:
+  - branches
+
 # The released contact channels of the contact page (ADR-013), each where vutuv
 # can hold it. vutuv names its network providers (Facebook, Twitter, Instagram,
 # YouTube, Snapchat, LinkedIn, XING, GitHub; vutuv.de/developers/data-model,
