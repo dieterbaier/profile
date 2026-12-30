@@ -49,12 +49,58 @@ build and no CI job reads the vutuv profile.
 The report is written to `build/vutuv/report.md`. The task also needs the
 privacy values of `docs/howto/privacy-check.adoc`: without them it fails rather
 than writing a report. When it stops, the message names the reason, never the
-token or a response:
+token or a response, and a report of an earlier run is removed, so no stale
+comparison is left behind.
+
+Token and address:
 
 * `Kein Token` – neither `VUTUV_TOKEN` nor the keychain item is set.
+* `api_base muss https://vutuv.de/api/2.0 sein` – `vutuv.yaml` names another
+  address. The token is not even looked up; fix the address in `vutuv.yaml`.
 * `HTTP 401` – the token is wrong, expired or revoked.
 * `HTTP 403` – the token lacks the scope `profile:read`.
 * `Das Token gehört nicht zum Konto` – the token belongs to another account.
+* `GET <path>: SocketError` (or another error class) – vutuv was not reachable;
+  run again later.
+
+What vutuv returned (run again; if it persists, the API has changed and the
+check needs adjusting before anything is compared):
+
+* `headline_markdown fehlt` – `/me` returned no headline field.
+* `Abschnitt <section> unvollständig gelesen` – the entries do not add up to
+  the total vutuv names.
+* `Abschnitt <section>, Eintrag <n>: <key> fehlt` or `hat einen unerwarteten
+  Typ` – an entry lacks a field the check relies on.
+* `eine ID kommt mehrfach vor`, `Cursor wiederholt sich`, `total ändert sich
+  zwischen den Seiten` – the paged read is inconsistent, for example because
+  the profile changed during the run.
+
+The sources and the configuration:
+
+* `vutuv.yaml fehlt`, `ist kein gültiges YAML`, `<key> fehlt` – the
+  configuration in `src-content/socialnetwork/vutuv.yaml` is missing or
+  incomplete.
+* `Keine Quelleinträge für <section>` – a managed section has no entries in the
+  sources, usually because a source file went missing. Comparing against an
+  empty inventory would show every vutuv entry as surplus.
+* `Zeitraum '…' lässt sich nicht in Jahre abbilden`, `pe-company oder pe-role
+  fehlt`, `profileLinks.adoc setzt … nicht` – a source cannot be mapped; fix the
+  named file.
+* `Skill-Gruppe(n) … aus, die die Matrix nicht hat`, `… gehört zu keiner Gruppe`
+  – `excluded_skill_groups` and the skills matrix do not fit together.
+
+The privacy gate:
+
+* `Privacy-Konfiguration ohne …-Wert` or `unbrauchbar` – the privacy values of
+  `docs/howto/privacy-check.adoc` are missing or invalid.
+* `Der Bericht enthielte einen privaten Wert (<category>)` – something read
+  from vutuv matches a private value. The message names the category only;
+  remove the value on vutuv.
+
+The report names what to clarify as well: a *Kandidat* is an entry that only
+resembles a source entry (one organization name inside the other, no start
+year on vutuv, http against https) and is not assigned until it is clarified;
+*mehrdeutig* means several vutuv entries could be the same source entry.
 
 == Renew or revoke
 
