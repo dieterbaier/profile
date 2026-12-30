@@ -504,14 +504,15 @@ module VutuvProfile
   # Compares by meaning, not by raw JSON, and separates proven identity from a
   # likeness. A key returns :same when the identity is proven (the same address
   # up to the case of scheme and host, a default port and an empty path, the
-  # same provider, the same tag name up to case, the same organization name and
-  # start year), :candidate when it is only likely (http against https, a
-  # trailing slash below the root, one organization name inside the other, no
-  # start year on vutuv), and nil otherwise. Only a
+  # same provider, the same tag name up to case, a station that already is the
+  # source station in every field), :candidate when it is only likely (http
+  # against https, a trailing slash below the root, the same organization or
+  # one name inside the other), and nil otherwise. Only a
   # proven identity is reported as a match or a change; a likeness asks to be
   # clarified. A station the owner assigned by vutuv_id is that entry (#185).
   module Compare
     LEGAL_FORMS = %w[gmbh ag se kg co inc ltd mbh].freeze
+    STATION_FIELDS = %i[title organization start_year start_month end_year end_month description].freeze
 
     module_function
 
@@ -520,7 +521,7 @@ module VutuvProfile
         headline: headline(local[:headline], remote[:headline]),
         work_experiences: entries(local[:work_experiences], remote[:work_experiences],
                                   key: method(:station_identity),
-                                  fields: %i[title organization start_year start_month end_year end_month description]),
+                                  fields: STATION_FIELDS),
         links: entries(local[:links], remote[:links], key: method(:url_identity),
                                                       fields: %i[url description], equal: method(:same_link_field?)),
         social_media_accounts: entries(local[:social_media_accounts], remote[:social_media_accounts],
@@ -592,19 +593,21 @@ module VutuvProfile
       local[value] && local[value] == remote[value] ? :same : :candidate
     end
 
-    # Proven: the same organization name, up to case and spacing, and the same
-    # start year. Likely: one name's words inside the other's, legal forms
-    # aside, with the same start year or none on vutuv.
+    # Without an assignment by vutuv_id, organization and start year prove
+    # nothing: both are what the sources correct (#185). Proven is therefore
+    # only an entry that already is the station, every compared field the same,
+    # which a second run finds. Likely is the same organization name, or one
+    # name's words inside the other's, legal forms aside, whatever role and
+    # years: it is to clarify and assigned by vutuv_id, never patched or
+    # created on a guess.
     def station_identity(local, remote)
-      same_year = remote[:start_year] == local[:start_year]
-      return :same if same_year && organization_name(local[:organization]) == organization_name(remote[:organization])
+      return :same if STATION_FIELDS.all? { |field| local[field] == remote[field] }
 
       ours = organization_tokens(local[:organization])
       theirs = organization_tokens(remote[:organization])
       return nil if ours.empty? || theirs.empty?
-      return nil unless ours.subset?(theirs) || theirs.subset?(ours)
 
-      same_year || remote[:start_year].nil? ? :candidate : nil
+      ours.subset?(theirs) || theirs.subset?(ours) ? :candidate : nil
     end
 
     def organization_name(name)

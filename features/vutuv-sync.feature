@@ -124,9 +124,26 @@ Feature: The vutuv headline, links, network accounts, messengers and stations fo
     Then it is created with role, organization, description and years, no month, kind or announcement
 
   Scenario: The description of a station passes the privacy gate
-    Given an assigned station whose description carries a synthetic private phone number
+    Given an assigned station whose description carries a synthetic private phone number, its blocks split by a space, a tab or a narrow no-break space
     When the profile is planned with apply
     Then the run fails naming the category, sends nothing and leaves no plan
+
+  Scenario: An unassigned station is only the entry that already is it
+    Given unassigned source stations and imported entries that share only organization and start year, only role and organization, or are two
+    When the profile is planned with apply
+    Then no station is patched or created, the entry is to clarify, and the run is not a success
+    And an entry that already is the source station in every field is a match, so a second run sends nothing
+
+  Scenario: A station that ends before it starts stops before the first write
+    Given a plan whose headline write is valid, with a new station that ends before it starts, or an assigned one a new start year would make end before it starts
+    When the profile is planned with apply
+    Then the run stops before the first write, the valid headline included
+
+  Scenario: A release is confirmed again right before its delete
+    Given a released station, and a profile edited while the other writes run, so the entry has another title by then
+    When the profile is planned with apply
+    Then the planned writes before it are sent, the DELETE is not
+    And the plan left shows the release to clarify
 
   Scenario: Only released stations confirmed by a fresh read are deleted
     Given three imported stations without a counterpart, two of them released, one released one changed since

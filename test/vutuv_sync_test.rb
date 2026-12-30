@@ -588,18 +588,90 @@ class VutuvSyncTest < Minitest::Test
   end
 
   def test_the_description_of_a_station_passes_the_privacy_gate
-    # Given: an assigned station whose description carries a synthetic private phone number
-    @local[:work_experiences] = [STATION.merge(vutuv_id: 'w1', description: "- Rückruf unter +49 170 5550123")]
-    client = StubVutuv.new(me: me, sections: sections('work_experiences' => [imported]))
+    # Given: an assigned station whose description carries a synthetic private phone number, its blocks split by a space, a tab or a narrow no-break space (#190)
+    ["+49 170 5550123", "+49 170\t5550123", "+49\u202F170\u202F5550123"].each do |phone|
+      @local[:work_experiences] = [STATION.merge(vutuv_id: 'w1', description: "- Rückruf unter #{phone}")]
+      client = StubVutuv.new(me: me, sections: sections('work_experiences' => [imported]))
+
+      # When: the profile is planned with apply
+      error = assert_raises(VutuvProfile::Error, phone.inspect) { sync(client, apply: true) }
+
+      # Then: the run fails naming the category, sends nothing and leaves no plan
+      assert_includes error.message, 'Der Plan enthielte einen privaten Wert (phone'
+      refute_includes error.message, '5550123'
+      assert_empty client.writes
+      refute File.exist?(@plan)
+    end
+  end
+
+  def test_an_unassigned_station_is_only_the_entry_that_already_is_it
+    # Given: unassigned source stations and imported entries that share only organization and start year, only role and organization, or are two
+    cases = {
+      'the same organization and start year, another role' => [STATION, [imported('title' => 'Teamleitung', 'organization' => 'Beispiel GmbH', 'start' => '2016')], 'Kandidat'],
+      'the same role and organization, another start year' => [STATION, [imported('organization' => 'Beispiel GmbH', 'start' => '2012')], 'Kandidat'],
+      'two entries of the organization' => [STATION, [imported('organization' => 'Beispiel GmbH'), imported('id' => 'w2', 'organization' => 'Beispiel GmbH', 'start' => '2019')], 'mehrdeutig']
+    }
+
+    cases.each do |name, (station, remote, label)|
+      @local[:work_experiences] = [station]
+      client = StubVutuv.new(me: me, sections: sections('work_experiences' => remote))
+
+      # When: the profile is planned with apply
+      error = assert_raises(VutuvProfile::Error, name) { sync(client, apply: true) }
+
+      # Then: no station is patched or created, the entry is to clarify, and the run is not a success
+      refute(client.writes.any? { |_, path, _| path.include?('work_experiences') }, name)
+      assert_includes error.message, 'Nicht vollständig abgeglichen', name
+      assert_includes File.read(@plan), "Berufsstationen: #{label}", name
+    end
+
+    # And: an entry that already is the source station in every field is a match, so a second run sends nothing
+    @local[:work_experiences] = [STATION]
+    client = StubVutuv.new(me: me, sections: sections('work_experiences' => [imported('organization' => 'Beispiel GmbH', 'start' => '2016', 'description' => "- Architektur\n- Beratung")]))
+    sync(client, apply: true)
+    refute(client.writes.any? { |_, path, _| path.include?('work_experiences') })
+    assert sync(client, apply: true).converged?
+  end
+
+  def test_a_station_that_ends_before_it_starts_stops_before_the_first_write
+    # Given: a plan whose headline write is valid, with a new station that ends before it starts, or an assigned one a new start year would make end before it starts
+    remote = imported('organization' => 'Beispiel GmbH', 'start' => '2005', 'end' => '2010')
+    cases = {
+      'new' => [STATION.merge(start_year: 2024, end_year: 2020), []],
+      'patched' => [STATION.merge(vutuv_id: 'w1', start_year: 2016, end_year: 2010), [remote]]
+    }
+
+    cases.each do |name, (station, stations)|
+      @local[:work_experiences] = [station]
+      client = StubVutuv.new(me: me, sections: sections('work_experiences' => stations))
+
+      # When: the profile is planned with apply
+      error = assert_raises(VutuvProfile::Error, name) { sync(client, apply: true) }
+
+      # Then: the run stops before the first write, the valid headline included
+      assert_includes error.message, 'der Zeitraum endet vor seinem Beginn', name
+      assert_empty client.writes, name
+    end
+  end
+
+  def test_a_release_is_confirmed_again_right_before_its_delete
+    # Given: a released station, and a profile edited while the other writes run, so the entry has another title by then
+    @local[:work_experiences] = [STATION.merge(vutuv_id: 'w1')]
+    remote = [imported, imported('id' => 'w3', 'title' => 'Beraterin', 'organization' => 'Alt AG')]
+    @config = @config.merge('delete_work_experiences' => [{ 'vutuv_id' => 'w3', 'title' => 'Beraterin', 'organization' => 'Alt AG' }])
+    edit = ->(sections) { sections['work_experiences'].find { |entry| entry['id'] == 'w3' }['title'] = 'Beraterin (neu)' }
+    client = StubVutuv.new(me: me, sections: sections('work_experiences' => remote), after_write: edit)
 
     # When: the profile is planned with apply
     error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
 
-    # Then: the run fails naming the category, sends nothing and leaves no plan
-    assert_includes error.message, 'Der Plan enthielte einen privaten Wert (phone'
-    refute_includes error.message, '5550123'
-    assert_empty client.writes
-    refute File.exist?(@plan)
+    # Then: the planned writes before it are sent, the DELETE is not
+    refute_empty client.writes
+    refute(client.writes.any? { |method, _| method == 'DELETE' })
+    assert_includes error.message, '/me/work_experiences/w3: die Freigabe ist vor dem Löschen nicht mehr bestätigt'
+
+    # And: the plan left shows the release to clarify
+    assert_includes File.read(@plan), 'Berufsstationen: Freigabe zum Löschen zu klären'
   end
 
   def test_only_released_stations_confirmed_by_a_fresh_read_are_deleted

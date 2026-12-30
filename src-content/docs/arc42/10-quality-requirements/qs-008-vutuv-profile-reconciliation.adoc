@@ -61,5 +61,6 @@ ambiguous is written. Specified in `features/vutuv-sync.feature`, bridged to
 
 With https://github.com/dieterbaier/profile/issues/185[#185] the stations are
 written too. The measure holds for them, and a DELETE reaches only an
-entry the owner released by id, title and organization, as a fresh read
-confirms it.
+entry the owner released by id, title and organization, as a read right
+before it confirms it. An unassigned station is written only when no entry of
+its organization is on vutuv.
