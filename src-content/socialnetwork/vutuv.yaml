@@ -18,18 +18,28 @@ keychain_service: vutuv-profile
 # are projected.
 language: de
 
+# The released contact channels of the contact page (ADR-013), each where vutuv
+# can hold it. vutuv names its network providers (Facebook, Twitter, Instagram,
+# YouTube, Snapchat, LinkedIn, XING, GitHub; vutuv.de/developers/data-model,
+# checked 2026-12-30): LinkedIn and GitHub are network accounts, GitLab,
+# Sessionize and the contact page are website links. The fediverse account is
+# the vutuv profile itself. Threema is a messenger on vutuv, and messengers are
+# no section the API documents, so it stays on the website.
+#
 # Website links, by their attribute in profileLinks.adoc. The description is
 # the label vutuv shows next to the link.
 links:
   - attribute: contact_url
     description: Kontakt
+  - attribute: gitlab_url
+    description: GitLab
+  - attribute: sessionize_url
+    description: Sessionize
 
-# Accounts on other networks, by their attribute in profileLinks.adoc and the
-# provider name vutuv uses.
+# Accounts on the networks vutuv names, by their attribute in profileLinks.adoc
+# and the provider name vutuv uses.
 social_media_accounts:
   - attribute: linkedin_url
     provider: LinkedIn
   - attribute: github_url
     provider: GitHub
-  - attribute: gitlab_url
-    provider: GitLab
