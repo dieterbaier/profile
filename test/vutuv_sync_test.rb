@@ -27,6 +27,8 @@ class VutuvSyncTest < Minitest::Test
   # A vutuv profile in memory. It answers reads, applies writes the way vutuv
   # does (a network account's address is the provider's base plus the handle),
   # and can refuse a write or lose its answer.
+  GLOBAL_TAGS = { 'rest-api' => 'rest api' }.freeze
+
   class StubVutuv
     attr_reader :requests
 
@@ -100,6 +102,13 @@ class VutuvSyncTest < Minitest::Test
         station(find('work_experiences', path), body)
       in ['DELETE', %r{\A/me/work_experiences/(.+)\z}]
         @sections['work_experiences'].delete(find('work_experiences', path))
+      # vutuv links a name to the global tag with the same key and shows that
+      # tag's own name; the stub knows one such tag.
+      in ['POST', '/me/tags']
+        name = GLOBAL_TAGS.fetch(VutuvProfile::Compare.tag_key(body['name']), body['name'])
+        @sections['tags'] << { 'id' => id, 'name' => name, 'endorsements' => 0, 'honor' => false }
+      in ['DELETE', %r{\A/me/tags/(.+)\z}]
+        @sections['tags'].delete(find('tags', path))
       end
     end
 
@@ -154,7 +163,7 @@ class VutuvSyncTest < Minitest::Test
       'links' => [],
       'social_media_accounts' => [{ 'id' => 's1', 'provider' => 'GitHub', 'url' => 'https://github.com/erika-alt' }],
       'messengers' => [{ 'id' => 'm1', 'provider' => 'Threema', 'contact' => 'ERIKA123' }],
-      'tags' => [{ 'id' => 't1', 'name' => 'Domain Driven Design' }],
+      'tags' => [{ 'id' => 't1', 'name' => 'Domain Driven Design', 'endorsements' => 0, 'honor' => false }],
       'publications' => []
     }.merge(overrides)
   end
@@ -349,7 +358,7 @@ class VutuvSyncTest < Minitest::Test
       'länger als 45 Zeichen' => plan.call(op.call({ 'value' => 'https://erika.example', 'description' => 'x' * 46 })),
       'provider ist länger als 255 Zeichen' => plan.call(op.call({ 'provider' => 'x' * 256, 'value' => 'erika' },
                                                                  path: '/me/social_media_accounts')),
-      'nicht in der Allowlist' => plan.call(op.call({ 'value' => 'x' }, method: 'POST', path: '/me/tags'))
+      'nicht in der Allowlist' => plan.call(op.call({ 'value' => 'x' }, method: 'POST', path: '/me/qualifications'))
     }
 
     cases.each do |message, invalid|
@@ -841,4 +850,133 @@ class VutuvSyncTest < Minitest::Test
     # Then: the confirmations are unchanged
     assert_equal before, Digest::SHA256.file(confirmations).hexdigest
   end
+  # --- tags (#186) --------------------------------------------------------------
+
+  def remote_tag(id, name, endorsements: 0, honor: false)
+    { 'id' => id, 'name' => name, 'endorsements' => endorsements, 'honor' => honor }
+  end
+
+  def test_a_selected_skill_is_created_as_a_tag_and_a_second_run_changes_nothing
+    # Given: selected skills vutuv does not have, one of them a name vutuv links to a global tag of its own spelling
+    @local[:tags] = [{ skill: 'skill_architecture_1', name: 'Domain Driven Design' }, { skill: 'skill_integration_3', name: 'REST API' }]
+    client = StubVutuv.new(me: me, sections: sections('tags' => []))
+
+    # When: the profile is planned with apply, and again
+    sync(client, apply: true)
+    second = sync(client, apply: true)
+
+    # Then: each is created by its name alone
+    assert_equal [['POST', '/me/tags', { 'name' => 'Domain Driven Design' }], ['POST', '/me/tags', { 'name' => 'REST API' }]],
+                 client.writes.select { |_, path, _| path.include?('tags') }
+
+    # And: the tag vutuv shows as "rest api" is the same tag, so the next run sends nothing
+    assert second.converged?
+    assert_equal 2, client.writes.count { |_, path, _| path.include?('tags') }
+  end
+
+  def test_a_tag_with_endorsements_stays_untouched_while_its_source_is_unchanged
+    # Given: a tag with endorsements that matches its skill, and one only on vutuv with endorsements and no release
+    @local[:tags] = [{ skill: 'skill_architecture_1', name: 'Domain Driven Design' }]
+    remote = [remote_tag('t1', 'domain-driven design', endorsements: 7), remote_tag('t2', 'Kritisches Denken', endorsements: 3)]
+    client = StubVutuv.new(me: me, sections: sections('tags' => remote))
+
+    # When: the profile is planned with apply
+    sync(client, apply: true)
+
+    # Then: neither is deleted, renamed or created again
+    refute(client.writes.any? { |_, path, _| path.include?('tags') })
+    assert_includes File.read(@plan), 'Skills (Tags): vutuv `Kritisches Denken | 3 Endorsement(s) [t2]`'
+  end
+
+  def test_a_tag_that_only_resembles_a_skill_is_clarified_not_created
+    # Given: a skill whose name vutuv holds only with the separators left out
+    @local[:tags] = [{ skill: 'skill_methods_docascode', name: 'Docs as Code' }]
+    client = StubVutuv.new(me: me, sections: sections('tags' => [remote_tag('t1', 'Docsascode')]))
+
+    # When: the profile is planned with apply
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
+
+    # Then: nothing is created or deleted, and the tag is to clarify
+    refute(client.writes.any? { |_, path, _| path.include?('tags') })
+    assert_includes error.message, 'Nicht vollständig abgeglichen: 1'
+    assert_includes File.read(@plan), 'Skills (Tags): Kandidat, Zuordnung zu klären'
+  end
+
+  def test_only_released_tags_are_deleted_before_new_ones_are_created
+    # Given: a full profile of 15 tags, 14 of them released with name and endorsements, one released one endorsed since, and one released honor tag
+    remote = (1..12).map { |n| remote_tag("t#{n}", "Alt #{n}") } +
+             [remote_tag('t13', 'Gewachsen', endorsements: 1), remote_tag('t14', 'Ehrung', honor: true), remote_tag('t15', 'Domain Driven Design')]
+    @config = @config.merge('delete_tags' => (1..14).map do |n|
+      { 'vutuv_id' => "t#{n}", 'name' => { 13 => 'Gewachsen', 14 => 'Ehrung' }.fetch(n, "Alt #{n}"), 'endorsements' => 0 }
+    end)
+    @local[:tags] = [{ skill: 'skill_architecture_1', name: 'Domain Driven Design' },
+                     { skill: 'skill_architecture_2', name: 'Clean Architecture' }]
+    client = StubVutuv.new(me: me, sections: sections('tags' => remote.map(&:dup)))
+
+    # When: the profile is planned with apply
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
+
+    # Then: exactly the 12 confirmed tags are deleted, each before the new tag is created
+    tag_writes = client.writes.select { |_, path, _| path.include?('tags') }
+    assert_equal (1..12).map { |n| ['DELETE', "/me/tags/t#{n}", {}] } + [['POST', '/me/tags', { 'name' => 'Clean Architecture' }]], tag_writes
+
+    # And: the plan named each deletion by id, name and endorsements, and the endorsed and the honor tag are to clarify
+    assert_includes error.message, 'Nicht vollständig abgeglichen: 2'
+    text = File.read(@plan)
+    assert_includes text, 'Skills (Tags): Freigabe zum Löschen zu klären: vutuv `Gewachsen | 1 Endorsement(s) [t13]`'
+    assert_includes text, 'Honor-Tag, nur ein Admin von vutuv kann ihn entfernen'
+    plan = sync(StubVutuv.new(me: me, sections: sections('tags' => remote.map(&:dup))), apply: false)
+    assert_includes VutuvProfile::Sync.render(ACCOUNT, plan), '`DELETE /me/tags/t1` vutuv `Alt 1 | 0 Endorsement(s) [t1]` · vom Owner zum Löschen freigegeben'
+
+    # And: a release of a tag a skill is matched with stops the run before anything is sent
+    @config = @config.merge('delete_tags' => [{ 'vutuv_id' => 't15', 'name' => 'Domain Driven Design', 'endorsements' => 0 }])
+    client = StubVutuv.new(me: me, sections: sections('tags' => remote))
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
+    assert_includes error.message, 'gibt t15 zum Löschen frei, aber ein Skill ist diesem Eintrag zugeordnet'
+    assert_empty client.writes
+  end
+
+  def test_a_plan_with_more_tags_than_vutuv_allows_stops_before_the_first_write
+    # Given: a full profile of 15 tags without a release and a new selected skill
+    remote = (1..15).map { |n| remote_tag("t#{n}", "Alt #{n}") }
+    @local[:tags] = [{ skill: 'skill_architecture_2', name: 'Clean Architecture' }]
+    client = StubVutuv.new(me: me, sections: sections('tags' => remote))
+
+    # When: the profile is planned with apply
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
+
+    # Then: the run stops naming the limit, and nothing is sent
+    assert_includes error.message, 'das Profil hätte danach 16 Tags, vutuv erlaubt höchstens 15'
+    assert_empty client.writes
+  end
+
+  def test_a_tag_release_is_confirmed_again_right_before_its_delete
+    # Given: a released tag that is endorsed while the writes before it run
+    @config = @config.merge('delete_tags' => [{ 'vutuv_id' => 't9', 'name' => 'Alt', 'endorsements' => 0 }])
+    remote = [remote_tag('t1', 'Domain Driven Design'), remote_tag('t9', 'Alt')]
+    endorse = ->(sections) { sections['tags'].find { |tag| tag['id'] == 't9' }['endorsements'] = 1 }
+    client = StubVutuv.new(me: me, sections: sections('tags' => remote), after_write: endorse)
+
+    # When: the profile is planned with apply
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
+
+    # Then: the tag is not deleted, and the run stops naming it
+    refute(client.writes.any? { |method, _| method == 'DELETE' })
+    assert_includes error.message, '/me/tags/t9: die Freigabe ist vor dem Löschen nicht mehr bestätigt'
+  end
+
+  def test_a_missing_skill_source_deletes_no_tag
+    # Given: released tags, and a skills matrix that yields no tag
+    @config = @config.merge('delete_tags' => [{ 'vutuv_id' => 't1', 'name' => 'Domain Driven Design', 'endorsements' => 0 }])
+    @local[:tags] = []
+    client = StubVutuv.new(me: me, sections: sections)
+
+    # When: the profile is planned with apply
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
+
+    # Then: the run stops before anything is sent
+    assert_includes error.message, 'Keine Quelleinträge für tags'
+    assert_empty client.writes
+  end
+
 end

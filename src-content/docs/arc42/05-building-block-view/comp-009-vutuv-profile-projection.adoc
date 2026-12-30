@@ -7,7 +7,7 @@ owner: "Dieter Baier"
 created: '2026-12-30'
 reviewed: false
 generated: false
-summary: "Reads the vutuv.de profile through its API, reports how the managed fields differ from the public profile sources, and writes the headline, the links, the network accounts, the messengers and the stations from them on request."
+summary: "Reads the vutuv.de profile through its API, reports how the managed fields differ from the public profile sources, and writes the headline, the links, the network accounts, the messengers, the stations and the tags from them on request."
 tags:
 - component
 - profile
@@ -62,8 +62,12 @@ It owns:
   vutuv's stored form (8 characters of A-Z and 0-9, upper case); the contact
   page, GitHub, GitLab, Sessionize and the employer's website as website links,
   each an absolute http(s) address;
-  every skill of the skills matrix as a tag, except the groups
-  `excluded_skill_groups` names (the industries, #186); the publications the
+  the skills of the skills matrix as tags, at most 15 because vutuv holds no
+  more per profile: the skills `vutuv.yaml` selects by their attribute, each
+  optionally with the name of its tag on vutuv, otherwise every skill, never
+  one of the groups `excluded_skill_groups` names (the industries); a tag
+  is identified by vutuv's match key (lower case, spaces, `_` and `-` as one
+  `-`), under which vutuv links a name to its global tag (#186); the publications the
   CV selects (`cv_publication_records` of the profile validator, issue #154);
 * comparing by meaning and reporting per section what matches, what is new,
   what changed, what is only on vutuv, what is ambiguous, and what is only a
@@ -73,10 +77,10 @@ It owns:
   compared field, because organization and start year are what the sources
   correct; any other entry of the same organization is a candidate;
 * planning the writes of the headline, the links, the network accounts, the
-  messengers and the stations from a fresh read (`PATCH /me`, `POST`/`PATCH`
-  of `/me/links`, `/me/social_media_accounts`, `/me/messengers` and
-  `/me/work_experiences`; messengers and stations were checked in the vutuv
-  source, e85a67d): a station carries role, organization, description and
+  messengers, the stations and the tags from a fresh read (`PATCH /me`,
+  `POST`/`PATCH` of `/me/links`, `/me/social_media_accounts`, `/me/messengers`
+  and `/me/work_experiences`, `POST /me/tags` with the name alone; messengers,
+  stations and tags were checked in the vutuv source, e85a67d): a station carries role, organization, description and
   years, a month on vutuv is set to null (owner decision, #185), its kind
   stays vutuv's default and no follower is told; with only the
   allowlisted fields (a POST with every field of its endpoint) and within
@@ -88,6 +92,10 @@ It owns:
   title and organization in `vutuv.yaml` (`delete_work_experiences`), a fresh
   read shows it so, and no station claims it, after every other request and
   only when a read right before the DELETE still plans it;
+* deleting a tag on the same terms, released in `delete_tags` with its name
+  and the number of its endorsements, never an honor tag, and before the new
+  tags are created; a plan that would leave more than 15 tags stops before
+  the first write;
 * sending the token to `https://vutuv.de/api/2.0` only; any other configured
   address is refused before the token is looked up;
 * passing the report, the whole rendered plan and every value as it is sent
@@ -108,12 +116,11 @@ description, and publications by title, address and year (#187).
 
 It does not own:
 
-* writing the tags and the publications, which follow in
-  https://github.com/dieterbaier/profile/issues/186[#186] and
+* writing the publications, which follow in
   https://github.com/dieterbaier/profile/issues/187[#187]; the read-only check
   keeps a client with a GET method only;
-* deleting any other entry: a DELETE goes only to a released station, never
-  to a link, an account, a messenger or an unreleased entry only on vutuv;
+* deleting any other entry: a DELETE goes only to a released station or tag,
+  never to a link, an account, a messenger or an unreleased entry only on vutuv;
 * the biographies and the pinned post, which stay manual targets of
   xref:comp-008-social-network-profile-generator[COMP-008];
 * languages and qualifications, which have no source the API accepts yet;

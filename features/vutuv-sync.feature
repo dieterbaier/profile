@@ -1,6 +1,6 @@
 # Living documentation for writing the headline, the links, the network
-# accounts, the messengers and the stations of the vutuv.de profile from the
-# public profile sources.
+# accounts, the messengers, the stations and the tags of the vutuv.de profile
+# from the public profile sources.
 #
 # Bridged to: test/vutuv_sync_test.rb (classic Minitest, no native BDD runner
 # in this repository). Each scenario maps to a test method named after the
@@ -9,10 +9,10 @@
 #
 # The profile sources are leading; vutuv is a one-way projection of them,
 # triggered by hand (ADR-014). Every run reads fresh and plans from that read;
-# only -Papply writes. Issues #184, #185 and #192, parent #181, quality scenarios QS-007 and
+# only -Papply writes. Issues #184, #185, #186 and #192, parent #181, quality scenarios QS-007 and
 # QS-008. The tests run against a stub, never against vutuv.
 
-Feature: The vutuv headline, links, network accounts, messengers and stations follow the profile sources
+Feature: The vutuv headline, links, network accounts, messengers, stations and tags follow the profile sources
   As the owner of the profile
   I want to bring the headline, the links, the network accounts, the messengers and the stations on vutuv in line with my sources
   So that the smallest writing step runs with every safeguard before structured sections follow
@@ -185,3 +185,41 @@ Feature: The vutuv headline, links, network accounts, messengers and stations fo
     Given the confirmations of the manual targets
     When the profile is planned with apply
     Then the confirmations are unchanged
+
+  Scenario: A selected skill is created as a tag and a second run changes nothing
+    Given selected skills vutuv does not have, one of them a name vutuv links to a global tag of its own spelling
+    When the profile is planned with apply, and again
+    Then each is created by its name alone
+    And the tag vutuv shows as "rest api" is the same tag, so the next run sends nothing
+
+  Scenario: A tag with endorsements stays untouched while its source is unchanged
+    Given a tag with endorsements that matches its skill, and one only on vutuv with endorsements and no release
+    When the profile is planned with apply
+    Then neither is deleted, renamed or created again
+
+  Scenario: A tag that only resembles a skill is clarified not created
+    Given a skill whose name vutuv holds only with the separators left out
+    When the profile is planned with apply
+    Then nothing is created or deleted, and the tag is to clarify
+
+  Scenario: Only released tags are deleted before new ones are created
+    Given a full profile of 15 tags, 14 of them released with name and endorsements, one released one endorsed since, and one released honor tag
+    When the profile is planned with apply
+    Then exactly the 12 confirmed tags are deleted, each before the new tag is created
+    And the plan named each deletion by id, name and endorsements, and the endorsed and the honor tag are to clarify
+    And a release of a tag a skill is matched with stops the run before anything is sent
+
+  Scenario: A plan with more tags than vutuv allows stops before the first write
+    Given a full profile of 15 tags without a release and a new selected skill
+    When the profile is planned with apply
+    Then the run stops naming the limit, and nothing is sent
+
+  Scenario: A tag release is confirmed again right before its delete
+    Given a released tag that is endorsed while the writes before it run
+    When the profile is planned with apply
+    Then the tag is not deleted, and the run stops naming it
+
+  Scenario: A missing skill source deletes no tag
+    Given released tags, and a skills matrix that yields no tag
+    When the profile is planned with apply
+    Then the run stops before anything is sent

@@ -95,7 +95,7 @@ module VutuvProfile
   end
 
   module Sync
-    SECTIONS = %i[headline links social_media_accounts messengers work_experiences].freeze
+    SECTIONS = %i[headline links social_media_accounts messengers work_experiences tags].freeze
 
     # The value a field may carry: text up to a length, a year vutuv accepts
     # (1920 up to the current year, Vutuv.ChangesetHelpers.validate_period), a
@@ -129,7 +129,10 @@ module VutuvProfile
       ['PATCH', %r{\A/me/messengers/#{STATION_ID}\z}, { 'provider' => TEXT.call(255), 'value' => TEXT.call(255) }],
       ['POST', %r{\A/me/work_experiences\z}, STATION_FIELDS],
       ['PATCH', %r{\A/me/work_experiences/#{STATION_ID}\z}, STATION_FIELDS.merge('start_month' => NULL, 'end_month' => NULL)],
-      ['DELETE', %r{\A/me/work_experiences/#{STATION_ID}\z}, {}]
+      ['DELETE', %r{\A/me/work_experiences/#{STATION_ID}\z}, {}],
+      # A tag is created or linked by its name alone (VutuvWeb.ApiV2.TagController).
+      ['POST', %r{\A/me/tags\z}, { 'name' => TEXT.call(255) }],
+      ['DELETE', %r{\A/me/tags/#{STATION_ID}\z}, {}]
     ].freeze
 
     Op = Struct.new(:method, :path, :body, :section, :local, :remote, :note, keyword_init: true)
@@ -149,7 +152,7 @@ module VutuvProfile
       local = Sources.require_inventory!(Sources.new(root: root, config: config, publications: publications).read)
       remote = Remote.new(client, config.fetch('account')).read
       comparison = Compare.all(local, remote).slice(*SECTIONS)
-      plan = build(comparison, deletions: deletions(config))
+      plan = build(comparison, deletions: deletions(config), tag_count: remote[:tags].size)
       validate!(plan)
       # The gate reads text. The rendered plan holds the bodies as JSON, where
       # a tab or a line break is an escape and could hide a value; the values
@@ -163,24 +166,38 @@ module VutuvProfile
       plan.ops.flat_map { |op| [op.path, *op.body.values] }.join("\n")
     end
 
-    # The stations the owner released for deletion, each with the title and
-    # organization it had when released (#185).
-    def deletions(config)
-      Array(config['delete_work_experiences']).map do |item|
-        fields = item.is_a?(Hash) ? item.slice('vutuv_id', 'title', 'organization').transform_values { |value| value.to_s.strip } : {}
-        unless fields.size == 3 && fields.values.none?(&:empty?) && fields['vutuv_id'].match?(ID_FORMAT)
-          raise Error, 'vutuv.yaml: jede Freigabe zum Löschen braucht vutuv_id, title und organization.'
-        end
+    # What the owner releases for deletion, per section: the id and what the
+    # entry showed when released, a station its title and organization (#185),
+    # a tag its name and the number of its endorsements (#186), because tags
+    # carry endorsements.
+    RELEASES = {
+      work_experiences: { key: 'delete_work_experiences', fields: %w[title organization], path: '/me/work_experiences',
+                          claimant: 'eine Station' },
+      tags: { key: 'delete_tags', fields: %w[name endorsements], path: '/me/tags', claimant: 'ein Skill' }
+    }.freeze
 
-        fields
+    def deletions(config)
+      RELEASES.flat_map do |section, rule|
+        Array(config[rule[:key]]).map do |item|
+          fields = item.is_a?(Hash) ? item.slice('vutuv_id', *rule[:fields]) : {}
+          fields = fields.transform_values { |value| value.is_a?(Integer) ? value : value.to_s.strip }
+          valid = fields.size == rule[:fields].size + 1 && fields.values.none?('') && fields['vutuv_id'].match?(ID_FORMAT)
+          valid &&= fields['endorsements'].is_a?(Integer) if section == :tags
+          raise Error, "vutuv.yaml: jede Freigabe in #{rule[:key]} braucht vutuv_id, #{rule[:fields].join(' und ')}." unless valid
+
+          fields.merge('section' => section)
+        end
       end
     end
 
     # Requests for what is new or changed, then the released deletions. A
-    # deletion is planned only for a station that a fresh read shows unclaimed
-    # with the released title and organization; one that changed since is to
-    # clarify, one vutuv no longer has needs nothing.
-    def build(comparison, deletions: [])
+    # deletion is planned only for an entry that a fresh read shows unclaimed
+    # with what was released; one that changed since, or an honor tag, is to
+    # clarify, one vutuv no longer has needs nothing. Order: released tags are
+    # deleted before new ones are created, since a profile holds MAX_TAGS at
+    # most; released stations go last. A plan that would leave more tags than
+    # vutuv allows stops here.
+    def build(comparison, deletions: [], tag_count: nil)
       ops = []
       open = []
       untouched = []
@@ -193,24 +210,42 @@ module VutuvProfile
           end
         end
       end
-      rows = comparison.fetch(:work_experiences, [])
-      claimed = rows.flat_map { |row| row.status == :remote_only ? [] : [row.remote&.dig(:id), *row.candidates] }.compact
-      deletions.each do |released|
-        id = released['vutuv_id']
-        raise Error, "vutuv.yaml gibt #{id} zum Löschen frei, aber eine Station ist diesem Eintrag zugeordnet oder ähnlich." if claimed.include?(id)
+      deletions.each { |released| plan_deletion(comparison, released, ops, open, untouched) }
+      check_tag_count!(ops, tag_count) if tag_count
+      order = ->(op) { { ['DELETE', :tags] => 1, ['POST', :tags] => 2, ['DELETE', :work_experiences] => 3 }.fetch([op.method, op.section], 0) }
+      Plan.new(ops: ops.each_with_index.sort_by { |op, index| [order.call(op), index] }.map(&:first), open: open, untouched: untouched)
+    end
 
-        row = untouched.find { |item| item[:section] == :work_experiences && item[:remote][:id] == id }
-        next unless row
-
-        untouched.delete(row)
-        if row[:remote][:title] == released['title'] && row[:remote][:organization] == released['organization']
-          ops << Op.new(method: 'DELETE', path: "/me/work_experiences/#{id}", body: {}, section: :work_experiences,
-                        remote: row[:remote], note: 'vom Owner zum Löschen freigegeben')
-        else
-          open << row.merge(status: :release_changed, note: 'zum Löschen freigegeben, seither auf vutuv verändert')
-        end
+    def plan_deletion(comparison, released, ops, open, untouched)
+      section = released['section']
+      rule = RELEASES.fetch(section)
+      id = released['vutuv_id']
+      claimed = comparison.fetch(section, []).flat_map { |row| row.status == :remote_only ? [] : [row.remote&.dig(:id), *row.candidates] }
+      if claimed.include?(id)
+        raise Error, "vutuv.yaml gibt #{id} zum Löschen frei, aber #{rule[:claimant]} ist diesem Eintrag zugeordnet oder ähnlich."
       end
-      Plan.new(ops: ops.sort_by { |op| op.method == 'DELETE' ? 1 : 0 }, open: open, untouched: untouched)
+
+      row = untouched.find { |item| item[:section] == section && item[:remote][:id] == id }
+      return unless row
+
+      untouched.delete(row)
+      remote = row[:remote]
+      if remote[:honor]
+        open << row.merge(status: :release_changed, note: 'Honor-Tag, nur ein Admin von vutuv kann ihn entfernen')
+      elsif rule[:fields].all? { |field| remote[field.to_sym] == released[field] }
+        ops << Op.new(method: 'DELETE', path: "#{rule[:path]}/#{id}", body: {}, section: section, remote: remote,
+                      note: 'vom Owner zum Löschen freigegeben')
+      else
+        open << row.merge(status: :release_changed, note: 'zum Löschen freigegeben, seither auf vutuv verändert')
+      end
+    end
+
+    def check_tag_count!(ops, tag_count)
+      count = tag_count + ops.count { |op| op.section == :tags && op.method == 'POST' } -
+              ops.count { |op| op.section == :tags && op.method == 'DELETE' }
+      return if count <= MAX_TAGS
+
+      raise Error, "Plan: das Profil hätte danach #{count} Tags, vutuv erlaubt höchstens #{MAX_TAGS}; nichts geschrieben."
     end
 
     def operation(section, row)
@@ -229,6 +264,8 @@ module VutuvProfile
         entry(section, '/me/messengers', row, body, url_field: 'value')
       when :work_experiences
         station(row)
+      when :tags
+        Op.new(method: 'POST', path: '/me/tags', body: { 'name' => row.local[:name] }, section: section, local: row.local)
       end
     end
 
@@ -330,13 +367,13 @@ module VutuvProfile
     end
 
     TITLES = { headline: 'Headline', links: 'Links', social_media_accounts: 'Netzwerkprofile', messengers: 'Messenger',
-               work_experiences: 'Berufsstationen' }.freeze
+               work_experiences: 'Berufsstationen', tags: 'Skills (Tags)' }.freeze
     OPEN_LABELS = STATUS_LABELS.merge(release_changed: 'Freigabe zum Löschen zu klären').freeze
 
     def render(account, plan, heading: 'Plan')
       lines = ["# vutuv-#{heading}: #{account}", '',
                'Erzeugt von `./gradlew syncVutuvProfile`. Ohne `-Papply` wird nichts geschrieben.',
-               'Verwaltet werden Headline, Links, Netzwerkprofile, Messenger und Berufsstationen (`src-content/socialnetwork/vutuv.yaml`).', '',
+               'Verwaltet werden Headline, Links, Netzwerkprofile, Messenger, Berufsstationen und Skills als Tags (`src-content/socialnetwork/vutuv.yaml`).', '',
                "## Requests: #{requests_heading(plan)}"]
       lines += list(plan.ops) { |op| request_line(op) }
       lines += ['', "## Zu klären, kein Request: #{plan.open.size}"]

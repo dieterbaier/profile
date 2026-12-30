@@ -109,6 +109,10 @@ The sources and the configuration:
   named file.
 * `Skill-Gruppe(n) … aus, die die Matrix nicht hat`, `… gehört zu keiner Gruppe`
   – `excluded_skill_groups` and the skills matrix do not fit together.
+* `Tag … nennt keinen Skill der Matrix`, `mehrere Tags führen auf vutuv zum
+  selben Tag`, `wählt … Tags; vutuv erlaubt höchstens 15` – the selection under
+  `tags` in `vutuv.yaml` names an unknown or excluded skill, two names vutuv
+  links to one tag, or more than vutuv holds.
 
 Writing (`syncVutuvProfile -Papply`):
 
@@ -120,13 +124,22 @@ Writing (`syncVutuvProfile -Papply`):
 * `kein Jahr zwischen 1920 und …`, `darf nur entfernt werden` – a station's
   year is outside what vutuv accepts, or a month would be set instead of
   removed; nothing was sent.
+* `der Zeitraum endet vor seinem Beginn` – a station would end before it
+  starts; nothing was sent.
+* `das Profil hätte danach … Tags, vutuv erlaubt höchstens 15` – the plan would
+  leave more tags than vutuv holds; release tags under `delete_tags` or select
+  fewer. Nothing was sent.
+* `die Freigabe ist vor dem Löschen nicht mehr bestätigt` – a released entry
+  changed while the run wrote; nothing more was deleted, and the plan left
+  shows it to clarify.
 * `vutuv.yaml ordnet unbekannte Station(en) zu`, `gibt … zum Löschen frei, aber
-  eine Station ist diesem Eintrag zugeordnet` – an assignment names no station
-  directory, or a release for deletion names an entry a station is; fix
-  `vutuv.yaml`.
+  eine Station` (or `ein Skill`) `ist diesem Eintrag zugeordnet` – an assignment
+  names no station directory, or a release for deletion names an entry a
+  station or a selected skill is; fix `vutuv.yaml`.
 * `Freigabe zum Löschen zu klären` (in the plan) – a released station has
-  another title or organization on vutuv than when it was released; check it
-  and update or drop the release.
+  another title or organization on vutuv than when it was released, or a
+  released tag another name or number of endorsements, or is an honor tag;
+  check it and update or drop the release.
 * `keine absolute http(s)-Adresse`, `Threema-Adresse lässt sich nicht als
   Kontakt abbilden` – a source value vutuv would refuse; fix the attribute in
   `profileLinks.adoc`. A Threema ID has 8 characters of A-Z and 0-9.
