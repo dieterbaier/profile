@@ -50,13 +50,23 @@ It owns:
   the released contact channels from `profileLinks.adoc`, as network accounts
   where vutuv names the provider (LinkedIn, GitHub) and as website links
   otherwise (contact page, GitLab, Sessionize);
-  every skill of the skills matrix as a tag; the publications the CV selects
-  (`cv_publication_records` of the profile validator, issue #154);
+  every skill of the skills matrix as a tag, except the groups
+  `excluded_skill_groups` names (the industries, #186); the publications the
+  CV selects (`cv_publication_records` of the profile validator, issue #154);
 * comparing by meaning and reporting per section what matches, what is new,
-  what changed, what is only on vutuv and what is ambiguous;
+  what changed, what is only on vutuv, what is ambiguous, and what is only a
+  candidate: a likeness that is not a proven identity is never reported as a
+  match or a change;
+* sending the token to `https://vutuv.de/api/2.0` only; any other configured
+  address is refused before the token is looked up;
 * passing the report through the privacy gate before it is written, and
-  failing closed on a wrong account, an incomplete read, an unmappable source or
-  a privacy finding, removing an earlier report.
+  failing closed, with the report of an earlier run removed at the start, on a
+  missing or invalid configuration, a missing token, a wrong account, a read
+  that is incomplete or inconsistent (a missing key, a wrong type, a duplicate
+  id, a repeated cursor), an empty or unmappable source, or a privacy finding.
+
+The read slice compares stations by role, organization and years, without the
+description (#185), and publications by title, address and year (#187).
 
 It does not own:
 
