@@ -55,17 +55,29 @@ module VutuvProfile
   #   :nullable  a string or null, key required
   #   :url       an absolute http(s) address, key required
   #   :date      YYYY or YYYY-MM (vutuv.de/developers/data-model) or null, key required
-  #   :optional_url, :optional_date  as above, but the key may be missing
+  #   :boolean   true, false or null
+  #   :optional_url, :optional_date, :optional_boolean  as above, but the key may be missing
   # Stations come as YYYY-MM or null (checked on the public profile
   # 2026-12-30); a publication's date as YYYY or YYYY-MM, per the data model.
   REQUIRED_FIELDS = {
     'work_experiences' => { 'title' => :string, 'organization' => :string, 'start' => :date, 'end' => :date },
-    'links' => { 'url' => :url, 'description' => :nullable },
-    'social_media_accounts' => { 'provider' => :string, 'url' => :url },
+    'links' => { 'url' => :url, 'description' => :nullable, 'verified' => :optional_boolean },
+    'social_media_accounts' => { 'provider' => :string, 'url' => :url, 'verified' => :optional_boolean },
     'tags' => { 'name' => :string },
     'publications' => { 'title' => :string, 'url' => :optional_url, 'published' => :optional_date }
   }.freeze
   DATE_FORMAT = /\A\d{4}(?:-(?:0[1-9]|1[0-2]))?\z/
+
+  # How vutuv turns a network handle into the address it shows: the fixed base
+  # plus the handle (Vutuv.Profiles.SocialMediaAccount, vutuv e85a67d). A
+  # network account is the provider and its handle; the address is derived.
+  # Only providers the projection uses are listed; another one fails rather
+  # than being guessed.
+  HANDLE_BASES = {
+    'LinkedIn' => 'https://www.linkedin.com/in/',
+    'GitHub' => 'https://github.com/',
+    'XING' => 'https://www.xing.com/profile/'
+  }.freeze
 
   # --- reading vutuv ----------------------------------------------------------
 
@@ -192,6 +204,7 @@ module VutuvProfile
       when :string then value.is_a?(String) && !value.strip.empty?
       when :nullable then value.nil? || value.is_a?(String)
       when :date then value.nil? || (value.is_a?(String) && value.match?(DATE_FORMAT))
+      when :boolean then [true, false, nil].include?(value)
       when :url then (kind.to_s.start_with?('optional_') && value.nil?) || Compare.absolute_url?(value)
       end
     end
@@ -202,9 +215,13 @@ module VutuvProfile
         { id: entry['id'], title: entry['title'].to_s.strip, organization: entry['organization'].to_s.strip,
           start_year: year_of(entry['start']), end_year: year_of(entry['end']) }
       when 'links'
-        { id: entry['id'], url: entry['url'].to_s.strip, description: entry['description'].to_s.strip }
+        { id: entry['id'], url: entry['url'].to_s.strip, description: entry['description'].to_s.strip,
+          verified: entry['verified'] == true }
       when 'social_media_accounts'
-        { id: entry['id'], provider: entry['provider'].to_s.strip, url: entry['url'].to_s.strip }
+        provider = entry['provider'].to_s.strip
+        url = entry['url'].to_s.strip
+        { id: entry['id'], provider: provider, handle: Handle.from_url(provider, url), url: url,
+          verified: entry['verified'] == true }
       when 'tags'
         { id: entry['id'], name: entry['name'].to_s.strip }
       when 'publications'
@@ -232,7 +249,7 @@ module VutuvProfile
         headline: headline,
         work_experiences: work_experiences,
         links: configured_links('links') { |item, url| { url: url, description: item.fetch('description').to_s } },
-        social_media_accounts: configured_links('social_media_accounts') { |item, url| { provider: item.fetch('provider').to_s, url: url } },
+        social_media_accounts: configured_links('social_media_accounts') { |item, url| social_account(item, url) },
         tags: tags,
         publications: publications
       }
@@ -296,14 +313,25 @@ module VutuvProfile
       end
     end
 
+    # An entry may name the vutuv entry it is (vutuv_id): an assignment the
+    # owner confirmed, for a remote entry that only resembles the source.
     def configured_links(key)
       links = profile_links
       Array(@config[key]).map do |item|
         url = links[item.fetch('attribute')].to_s.strip
         raise Error, "profileLinks.adoc setzt #{item['attribute']} nicht." if url.empty?
 
-        yield item, url
+        entry = yield item, url
+        item['vutuv_id'] ? entry.merge(vutuv_id: item['vutuv_id'].to_s) : entry
       end
+    end
+
+    def social_account(item, url)
+      provider = item.fetch('provider').to_s
+      handle = Handle.from_url(provider, url)
+      raise Error, "#{item['attribute']}: #{provider}-Adresse lässt sich nicht als Handle abbilden." unless handle
+
+      { provider: provider, handle: handle, url: url }
     end
 
     def profile_links
@@ -355,6 +383,27 @@ module VutuvProfile
     def relative(path) = Pathname.new(path).relative_path_from(@root).to_s
   end
 
+  # --- network handles --------------------------------------------------------
+
+  module Handle
+    module_function
+
+    # The handle an address stands for, or nil when the provider is not known
+    # or the address is not the base plus one plain segment. Scheme and host
+    # are compared without case, a trailing slash is the same profile.
+    def from_url(provider, url)
+      base = HANDLE_BASES[provider]
+      return nil unless base && Compare.absolute_url?(url)
+
+      key = Compare.url_key(url)
+      prefix = Compare.url_key(base)
+      return nil unless key.start_with?(prefix)
+
+      rest = key.delete_prefix(prefix).chomp('/')
+      rest.match?(%r{\A[^/?#]+\z}) ? rest : nil
+    end
+  end
+
   # --- comparing --------------------------------------------------------------
 
   Row = Struct.new(:status, :local, :remote, :note, keyword_init: true)
@@ -382,7 +431,7 @@ module VutuvProfile
                                                       fields: %i[url description], equal: method(:same_link_field?)),
         social_media_accounts: entries(local[:social_media_accounts], remote[:social_media_accounts],
                                        key: ->(l, r) { l[:provider].casecmp?(r[:provider]) ? :same : nil },
-                                       fields: %i[provider url], equal: method(:same_link_field?)),
+                                       fields: %i[provider handle]),
         tags: entries(local[:tags], remote[:tags], key: ->(l, r) { l[:name].casecmp?(r[:name]) ? :same : nil }, fields: []),
         publications: entries(local[:publications], remote[:publications], key: method(:url_identity),
                                                                          fields: %i[title url published_year], equal: method(:same_link_field?))
@@ -399,7 +448,15 @@ module VutuvProfile
     # more than one local entry claims. Remote entries no one claims are
     # reported as remote-only and left alone.
     def entries(local, remote, key:, fields:, equal: ->(_field, a, b) { a == b })
-      found_with = local.map { |item| remote.filter_map { |other| (kind = key.call(item, other)) && [other, kind] } }
+      ids = remote.map { |other| other[:id] }
+      local.each do |item|
+        next unless item[:vutuv_id] && !ids.include?(item[:vutuv_id])
+
+        raise Error, "Die Zuordnung vutuv_id #{item[:vutuv_id]} nennt keinen Eintrag auf vutuv; die Zuordnung ist veraltet."
+      end
+      # A confirmed assignment is the identity; only an entry without one is matched by its key.
+      assigned = ->(item, other) { item[:vutuv_id] ? (item[:vutuv_id] == other[:id] ? :same : nil) : key.call(item, other) }
+      found_with = local.map { |item| remote.filter_map { |other| (kind = assigned.call(item, other)) && [other, kind] } }
       candidates = found_with.map { |found| found.map(&:first) }
       claims = Hash.new(0)
       candidates.each { |found| found.each { |other| claims[other[:id]] += 1 } }
@@ -531,7 +588,7 @@ module VutuvProfile
     end
 
     def summary(entry)
-      entry.reject { |key, _| key == :id }.values.compact.map(&:to_s).reject(&:empty?).join(' | ')
+      entry.reject { |key, _| %i[id vutuv_id verified].include?(key) }.values.compact.map(&:to_s).reject(&:empty?).join(' | ')
             .then { |text| text.empty? ? '(leer)' : text }
             .then { |text| entry[:id] ? "#{text} [#{entry[:id]}]" : text }
     end
@@ -543,15 +600,15 @@ module VutuvProfile
   module Privacy
     module_function
 
-    def check!(text, env)
+    def check!(text, env, what: 'Der Bericht', consequence: 'kein Bericht geschrieben')
       values, missing = PrivateContactData.load_values(env)
       unless missing.empty?
-        raise Error, "Privacy-Konfiguration ohne #{missing.join(', ')}-Wert (PRIVACY_CHECK_VALUES oder CONTACT_* in .env); kein Bericht."
+        raise Error, "Privacy-Konfiguration ohne #{missing.join(', ')}-Wert (PRIVACY_CHECK_VALUES oder CONTACT_* in .env); #{consequence}."
       end
 
       haystack = PrivateContactData::Haystack.new(text)
       found = values.select { |value| value.found_in?(haystack) }.map(&:label).uniq
-      raise Error, "Der Bericht enthielte einen privaten Wert (#{found.join(', ')}); kein Bericht geschrieben." unless found.empty?
+      raise Error, "#{what} enthielte einen privaten Wert (#{found.join(', ')}); #{consequence}." unless found.empty?
     rescue PrivateContactData::ConfigError => e
       raise Error, "Privacy-Konfiguration unbrauchbar: #{e.message}"
     end
@@ -563,20 +620,25 @@ module VutuvProfile
     module_function
 
     # From VUTUV_TOKEN, otherwise from the macOS keychain. Never an argument.
-    def fetch(env, config)
-      token = env['VUTUV_TOKEN'].to_s.strip
+    # The write token (profile:write) is a token of its own, VUTUV_WRITE_TOKEN
+    # or the keychain item <keychain_service>-write, asked for only by a run
+    # that writes; a plan never reads it.
+    def fetch(env, config, write: false)
+      variable = write ? 'VUTUV_WRITE_TOKEN' : 'VUTUV_TOKEN'
+      token = env[variable].to_s.strip
       return token unless token.empty?
 
       service = config['keychain_service'].to_s
+      service = "#{service}-write" if write && !service.empty?
       unless service.empty?
         out, status = Open3.capture2('security', 'find-generic-password', '-s', service, '-a', config.fetch('account'), '-w',
                                      err: File::NULL)
         return out.strip if status.success? && !out.strip.empty?
       end
-      raise Error, 'Kein Token: VUTUV_TOKEN setzen (Umgebung oder .env) oder im Schlüsselbund ablegen ' \
+      raise Error, "Kein #{write ? 'Schreib-Token' : 'Token'}: #{variable} setzen (Umgebung oder .env) oder im Schlüsselbund ablegen " \
                    "(security add-generic-password -s #{service} -a #{config['account']} -w)."
     rescue Errno::ENOENT
-      raise Error, 'Kein Token: VUTUV_TOKEN setzen (Umgebung oder .env).'
+      raise Error, "Kein #{write ? 'Schreib-Token' : 'Token'}: #{variable} setzen (Umgebung oder .env)."
     end
   end
 

@@ -7,7 +7,7 @@ owner: "Dieter Baier"
 created: '2026-12-30'
 reviewed: false
 generated: false
-summary: "Reads the vutuv.de profile through its API and reports how the managed fields differ from the public profile sources; writing follows in later slices."
+summary: "Reads the vutuv.de profile through its API, reports how the managed fields differ from the public profile sources, and writes the headline, the links and the network accounts from them on request."
 tags:
 - component
 - profile
@@ -38,7 +38,9 @@ metadata_version: '1.0'
 The vutuv Profile Projection treats the vutuv.de profile as a projection of the
 public profile sources (xref:adr-014-one-way-projection-to-vutuv[ADR-014]),
 tracked as https://github.com/dieterbaier/profile/issues/181[#181]. The first
-slice, https://github.com/dieterbaier/profile/issues/183[#183], only reads.
+slice, https://github.com/dieterbaier/profile/issues/183[#183], reads and
+reports; the second, https://github.com/dieterbaier/profile/issues/184[#184],
+writes the headline, the links and the network accounts.
 
 It owns:
 
@@ -48,31 +50,44 @@ It owns:
 * mapping the public German sources onto those fields: the profile slogan as
   headline; the stations of the CV by their `pe-*` attributes, with years only;
   the released contact channels from `profileLinks.adoc`, as network accounts
-  where vutuv names the provider (LinkedIn, GitHub) and as website links
-  otherwise (contact page, GitLab, Sessionize);
+  where vutuv names the provider (LinkedIn, GitHub), compared by provider and
+  handle because vutuv derives the address from the handle, and as website
+  links otherwise (contact page, GitLab, Sessionize);
   every skill of the skills matrix as a tag, except the groups
   `excluded_skill_groups` names (the industries, #186); the publications the
   CV selects (`cv_publication_records` of the profile validator, issue #154);
 * comparing by meaning and reporting per section what matches, what is new,
   what changed, what is only on vutuv, what is ambiguous, and what is only a
   candidate: a likeness that is not a proven identity is never reported as a
-  match or a change;
+  match or a change, unless the owner assigned the entry by its `vutuv_id`;
+* planning the writes of the headline, the links and the network accounts from
+  a fresh read (`PATCH /me`, `POST`/`PATCH` of `/me/links` and
+  `/me/social_media_accounts`), with only the allowlisted fields and within
+  vutuv's limits; sending the plan only with `-Papply`, one request at a time,
+  never repeating one, and reading again afterwards;
 * sending the token to `https://vutuv.de/api/2.0` only; any other configured
   address is refused before the token is looked up;
-* passing the report through the privacy gate before it is written, and
+* passing the report and the whole plan through the privacy gate before the
+  report is written or the first request is sent, and
   failing closed, with the report of an earlier run removed at the start, on a
   missing or invalid configuration, a missing token, a wrong account, a read
   that is incomplete or inconsistent (a missing key, a wrong type, an address
   or date in an unsupported form, a duplicate id, a repeated cursor), an empty
-  or unmappable source, or a privacy finding.
+  or unmappable source, a stale `vutuv_id`, a source address that is no
+  network handle, a plan outside the allowlist or a limit, a refused or
+  uncertain write, or a privacy finding.
 
 The read slice compares stations by role, organization and years, without the
 description (#185), and publications by title, address and year (#187).
 
 It does not own:
 
-* writing to vutuv; its HTTP client has a GET method only. Writing follows in
-  https://github.com/dieterbaier/profile/issues/184[#184] and later slices;
+* writing the stations, the tags and the publications, which follow in
+  https://github.com/dieterbaier/profile/issues/185[#185],
+  https://github.com/dieterbaier/profile/issues/186[#186] and
+  https://github.com/dieterbaier/profile/issues/187[#187]; the read-only check
+  keeps a client with a GET method only;
+* deleting an entry; nothing in the projection sends a DELETE;
 * the biographies and the pinned post, which stay manual targets of
   xref:comp-008-social-network-profile-generator[COMP-008];
 * languages and qualifications, which have no source the API accepts yet;
@@ -85,10 +100,11 @@ It does not own:
 | Kind | Description
 | Input | `src-content/socialnetwork/vutuv.yaml`: account, API base, language, keychain service, managed links and network accounts
 | Input | `profile_headline.adoc`, `professional_experience/*/master.adoc` and `skills/skills_matrix.adoc` under `src-content/profile/includes/i18n/de/`; `profileLinks.adoc`; `src-content/profile/cv/publications.yaml` with the article metadata
-| Input | the token from `VUTUV_TOKEN` (environment or `.env`) or the macOS keychain; never an argument. Set-up: `docs/howto/vutuv-token.adoc`
+| Input | the read token from `VUTUV_TOKEN` (environment or `.env`) or the macOS keychain item `vutuv-profile`; for `-Papply` only, the write token from `VUTUV_WRITE_TOKEN` or `vutuv-profile-write`; never an argument. Set-up: `docs/howto/vutuv-token.adoc`
 | Input | the privacy values of ADR-013 from the environment or `.env`
-| Input | the vutuv API, read only
-| Output | `build/vutuv/report.md`, not deployed
+| Input | the vutuv API
+| Output | `build/vutuv/report.md` and `build/vutuv/plan.md`, not deployed
+| Output | with `-Papply`: the headline, links and network accounts on vutuv
 |===
 
 === Implementation
@@ -96,9 +112,9 @@ It does not own:
 [cols="1,3", options="header"]
 |===
 | Field | Value
-| Script | `scripts/vutuv-profile.rb`
-| Gradle tasks | `checkVutuvProfile` (by hand), `testVutuvProfile`
-| Specification | `features/vutuv-profile.feature`, bridged to `test/vutuv_profile_test.rb` against a stub
+| Script | `scripts/vutuv-profile.rb` (reading, mapping, comparing), `scripts/vutuv-sync.rb` (planning, writing)
+| Gradle tasks | `checkVutuvProfile` and `syncVutuvProfile` (by hand), `testVutuvProfile`, `testVutuvSync`
+| Specification | `features/vutuv-profile.feature` and `features/vutuv-sync.feature`, bridged to `test/vutuv_profile_test.rb` and `test/vutuv_sync_test.rb` against stubs
 |===
 
 The runtime behaviour is described in
@@ -110,23 +126,23 @@ xref:doc-06005-vutuv-profile-projection-runtime[DOC-06005].
 !include <C4/C4_Component>
 LAYOUT_LEFT_RIGHT()
 
-Person(owner, "Profile owner", "Runs the check by hand with an own token")
-System_Ext(vutuv, "vutuv.de", "API /api/2.0, read with profile:read")
+Person(owner, "Profile owner", "Runs the check and the sync by hand with own tokens")
+System_Ext(vutuv, "vutuv.de", "API /api/2.0; profile:read, profile:write only with -Papply")
 
 ContainerDb(sources, "Public profile sources", "AsciiDoc, YAML", "slogan, stations, skills, profile links, CV publication selection")
 ContainerDb(config, "Projection configuration", "YAML", "src-content/socialnetwork/vutuv.yaml")
 
 Container_Boundary(gradle, "Gradle Build Orchestrator") {
-  Component(projection, "vutuv Profile Projection", "Ruby", "scripts/vutuv-profile.rb")
+  Component(projection, "vutuv Profile Projection", "Ruby", "scripts/vutuv-profile.rb, scripts/vutuv-sync.rb")
   Component(gate, "Privacy gate", "Ruby", "scripts/check-private-contact-data.rb (ADR-013)")
 }
-ContainerDb(report, "build/vutuv/report.md", "Markdown", "differences per section; not deployed")
+ContainerDb(report, "build/vutuv/report.md, plan.md", "Markdown", "differences and planned requests; not deployed")
 
-Rel(owner, projection, "runs checkVutuvProfile")
+Rel(owner, projection, "runs checkVutuvProfile, syncVutuvProfile")
 Rel(projection, config, "reads managed fields")
 Rel(projection, sources, "maps onto the managed fields")
-Rel(projection, vutuv, "GET only")
-Rel(projection, gate, "checks the report")
+Rel(projection, vutuv, "GET; POST/PATCH of the plan with -Papply")
+Rel(projection, gate, "checks report and plan")
 Rel(projection, report, "writes when every check passed")
 @enduml
 ----

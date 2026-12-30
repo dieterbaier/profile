@@ -33,17 +33,26 @@ excluded_skill_groups:
 # no section the API documents, so it stays on the website.
 #
 # Website links, by their attribute in profileLinks.adoc. The description is
-# the label vutuv shows next to the link.
+# the label vutuv shows next to the link, at most 45 characters.
+#
+# vutuv_id names the vutuv entry a source entry is, where the two only resemble
+# each other and the owner confirmed the assignment (#184). The contact page
+# came over from the LinkedIn import as http://dieterbaier.eu/contact,
+# "Personal"; the owner decided on 2026-12-30 that the released contact
+# channels are taken over, so that entry becomes the contact link.
 links:
   - attribute: contact_url
     description: Kontakt
+    vutuv_id: 01a2bd60-cf2d-790e-b642-ce86aae7b8a6
   - attribute: gitlab_url
     description: GitLab
   - attribute: sessionize_url
     description: Sessionize
 
 # Accounts on the networks vutuv names, by their attribute in profileLinks.adoc
-# and the provider name vutuv uses.
+# and the provider name vutuv uses. vutuv stores a network account as provider
+# and handle and derives the address from them, so the source address must be
+# the provider's base plus the handle (HANDLE_BASES in scripts/vutuv-profile.rb).
 social_media_accounts:
   - attribute: linkedin_url
     provider: LinkedIn

@@ -63,6 +63,12 @@ released stays visible, and only what is not released is looked for.
   category and number of the value, because the report ends up in a CI log. A
   file or directory name that holds a value is replaced by a numbered
   placeholder.
+* **A payload is checked before it is sent.** A request to an external
+  service built from the profile sources, such as the vutuv projection
+  (xref:adr-014-one-way-projection-to-vutuv[ADR-014]), is a publication too.
+  The whole plan of a run, every request with its fields, is checked before
+  the first request leaves, and so is every plan computed after a failure. A
+  finding or a missing configuration sends nothing.
 * **The push is checked where it starts.** A versioned pre-push hook checks the
   commits about to be pushed: commit metadata, `Co-authored-by` trailers and
   changed files, a merge against each of its parents, and that every commit
@@ -157,3 +163,7 @@ Implemented with #174:
   and, per clone, in `git config profile.allowedCommitEmail`;
 * specified in `features/privacy-gate.feature`, bridged to
   `test/privacy_gate_test.rb` (`testPrivacyGate`).
+
+Extended with https://github.com/dieterbaier/profile/issues/184[#184]: the
+plan of `syncVutuvProfile` and its report pass the gate in
+`scripts/vutuv-sync.rb`, specified in `features/vutuv-sync.feature`.

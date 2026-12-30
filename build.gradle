@@ -769,6 +769,28 @@ tasks.register('checkVutuvProfile') {
     }
 }
 
+tasks.register('syncVutuvProfile') {
+    description = 'Plans the vutuv.de headline, links and network accounts from the public sources into build/vutuv/plan.md; -Papply also writes them.'
+    group = 'documentation'
+    outputs.upToDateWhen { false }
+
+    doLast {
+        def apply = project.hasProperty('apply')
+        def variables = privacyCheckEnvironment()
+        // A plan reads with the read token; only -Papply hands over the write token.
+        def tokenName = apply ? 'VUTUV_WRITE_TOKEN' : 'VUTUV_TOKEN'
+        def token = env(tokenName)
+        if (token) { variables[tokenName] = token }
+        def arguments = ['ruby', 'scripts/vutuv-sync.rb', 'plan',
+                         '--plan', layout.buildDirectory.file('vutuv/plan.md').get().asFile.absolutePath]
+        if (apply) { arguments << '--apply' }
+        execOperations.exec {
+            commandLine arguments
+            environment variables
+        }
+    }
+}
+
 def agentAdapterInputs = {
     inputs.files(fileTree('skills') { include '**/SKILL.md' })
     inputs.files('scripts/build-agent-adapters.js', 'scripts/check-agent-adapters.js')
@@ -1824,6 +1846,20 @@ tasks.register('testVutuvProfile') {
     doLast {
         execOperations.exec {
             commandLine 'ruby', '-Itest', 'test/vutuv_profile_test.rb'
+        }
+    }
+}
+
+tasks.register('testVutuvSync') {
+    description = 'Runs the vutuv profile write behaviour tests against a stub.'
+    group = 'verification'
+    inputs.files('scripts/vutuv-sync.rb', 'scripts/vutuv-profile.rb', 'scripts/check-private-contact-data.rb',
+                 'test/vutuv_sync_test.rb', 'features/vutuv-sync.feature', 'src-content/socialnetwork/vutuv.yaml',
+                 'src-content/socialnetwork/confirmations.yaml')
+
+    doLast {
+        execOperations.exec {
+            commandLine 'ruby', '-Itest', 'test/vutuv_sync_test.rb'
         }
     }
 }

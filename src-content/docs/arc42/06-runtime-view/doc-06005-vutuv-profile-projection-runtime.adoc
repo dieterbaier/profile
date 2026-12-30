@@ -7,7 +7,7 @@ owner: "Dieter Baier"
 created: '2026-12-30'
 reviewed: false
 generated: false
-summary: "Runtime scenarios for the read-only reconciliation of the vutuv.de profile with the public profile sources, and its failure cases."
+summary: "Runtime scenarios for the reconciliation of the vutuv.de profile with the public profile sources, for writing the headline, links and network accounts from them, and their failure cases."
 tags:
 - arc42
 - runtime
@@ -86,9 +86,55 @@ that is missing or matches the report all stop the run before a report is
 written. An error names the status and the path of a request, never the token
 or a response body.
 
+=== Scenario 3: Write the Headline, Links and Network Accounts
+
+[plantuml]
+----
+@startuml
+actor "Profile owner" as Owner
+participant "syncVutuvProfile" as Sync
+participant "vutuv API\n/api/2.0" as Vutuv
+participant "Privacy gate" as Gate
+collections "build/vutuv/plan.md" as Plan
+
+Owner -> Sync : run (read token)
+Sync -> Vutuv : read /me and every section
+Sync -> Sync : compare, plan: allowlist, limits
+Sync -> Gate : whole plan
+Gate --> Sync : no private value
+Sync -> Plan : write
+Owner -> Plan : reads requests, entries to clarify
+Owner -> Sync : run -Papply (write token)
+Sync -> Vutuv : read again, plan again, gate again
+loop each planned request
+  Sync -> Vutuv : POST / PATCH
+end
+Sync -> Vutuv : read again
+Sync -> Plan : state after writing: no request left
+@enduml
+----
+
+Only a proven identity or an assignment the owner made by `vutuv_id` becomes a
+PATCH; a source entry vutuv does not have becomes a POST; a candidate or an
+ambiguous entry gets no request and is listed to clarify; an entry only on
+vutuv gets none at all. A run with unchanged data plans nothing and sends
+nothing.
+
+=== Scenario 4: A Write Fails
+
+A refused write (for example `HTTP 422`) and a write whose answer is lost after
+the request left both stop the run. Nothing is repeated, a POST least of all.
+The profile is read again and the remaining plan is computed and checked by the
+gate; it shows whether an uncertain POST created its entry, so the next run
+does not create it twice. When that read fails as well, no plan is left, and
+the owner runs the plan again once vutuv answers. The task does not report
+success in either case.
+
 === Limits
 
 The report is the state at the time of the run. Whether vutuv recognises the
-website through `rel="me"` is checked on the platform, not here. Writing is the
-subject of https://github.com/dieterbaier/profile/issues/184[#184] and the slices
-after it.
+website through `rel="me"` is checked on the platform, not here; changing the
+address of a verified link drops vutuv's mark, and the plan says so. The
+stations, tags and publications are written by
+https://github.com/dieterbaier/profile/issues/185[#185] to
+https://github.com/dieterbaier/profile/issues/187[#187].
