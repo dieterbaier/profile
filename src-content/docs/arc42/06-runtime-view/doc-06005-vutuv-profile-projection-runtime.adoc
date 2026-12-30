@@ -65,10 +65,11 @@ Owner -> Report : reads differences
 
 A remote entry is matched with a source entry by a proven identity: the same
 organization name and start year, the same address up to the case of scheme and
-host and a trailing slash, the same provider, the same tag name up to case. A
-likeness, such as one organization name inside the other, no start year on
-vutuv, or http against https, makes the entry a candidate to clarify, never a
-match. Several candidates make the entry ambiguous; none makes it new; a remote
+host, a default port and an empty path (userinfo, path, query and fragment stay
+exact), the same provider, the same tag name up to case. A likeness, such as
+one organization name inside the other, no start year on vutuv, http against
+https, or a trailing slash below the root, makes the entry a candidate to
+clarify, never a match. Several candidates make the entry ambiguous; none makes it new; a remote
 entry no source claims is only on vutuv and is left alone.
 
 === Scenario 2: The Check Fails
@@ -76,8 +77,9 @@ entry no source claims is only on vutuv and is left alone.
 The report of an earlier run is removed when a run starts. A missing or invalid
 configuration, an address other than the production API, a missing token, a
 token for another account, a request that fails, a section that is incomplete
-or inconsistent (entries that do not add up to the total, a missing key or a
-wrong type, a duplicate id, a repeated cursor), a managed section without
+or inconsistent (entries that do not add up to the total, a missing key, a
+wrong type, an address or date in an unsupported form, a duplicate id, a
+repeated cursor), a managed section without
 source entries, a source that cannot be mapped (a timeframe without years, a
 missing attribute, a skill outside every group), and a privacy configuration
 that is missing or matches the report all stop the run before a report is

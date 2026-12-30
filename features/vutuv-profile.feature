@@ -40,6 +40,18 @@ Feature: The vutuv profile is reconciled with the profile sources without writin
     Then the check fails naming section, position and key, and no report is left
     And a profile without headline_markdown and a repeated cursor stop it as well
 
+  Scenario: A value in an unsupported form stops the check
+    Given a report of an earlier check and an entry whose address or date has an unsupported form
+    When the profile is checked
+    Then the check fails naming section, position and key, not the value, and no report is left
+    And a publication without address and date is read
+
+  Scenario: An address keeps its fragment and a trailing slash below the root
+    Given source links to two fragments of one page and to a path, vutuv holds one fragment and the path with a trailing slash
+    When the profile is checked
+    Then only the same fragment matches, the other fragment is a different address
+    And a trailing slash below the root is a candidate, at the root it is the same address
+
   Scenario: A run that fails before reading leaves no report
     Given a report of an earlier check and a missing configuration, an invalid one or no token
     When the run starts
