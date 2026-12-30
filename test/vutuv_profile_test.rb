@@ -240,7 +240,8 @@ class VutuvProfileTest < Minitest::Test
       refute station.key?(:start_month), 'a month would be invented'
     end
     assert_equal [{ title: 'Ein Artikel', url: 'https://dieterbaier.eu/articles/a.html', published_year: 2026 }], local[:publications]
-    assert_equal %w[LinkedIn GitHub GitLab], local[:social_media_accounts].map { |account| account[:provider] }
+    assert_equal %w[LinkedIn GitHub], local[:social_media_accounts].map { |account| account[:provider] }
+    assert_equal %w[Kontakt GitLab Sessionize], local[:links].map { |link| link[:description] }
 
     # And: a timeframe that holds no years fails rather than being guessed
     sources = VutuvProfile::Sources.new(root: ROOT, config: config, publications: cv)

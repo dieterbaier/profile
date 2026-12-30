@@ -1,0 +1,64 @@
+= Set up the vutuv token
+
+How to give `checkVutuvProfile` access to the vutuv.de profile. Why the profile
+is a one-way projection of the sources is explained in ADR-014, what the
+component does in COMP-009; this page only covers the steps.
+
+== Create the token
+
+. Sign in at https://vutuv.de/login (a PIN by e-mail, no password).
+. Open https://vutuv.de/access_tokens and create a personal access token.
+. Give it the scope `profile:read` only. Writing (`profile:write`) is needed
+  once a slice writes (#184); no other scope is ever needed.
+. Choose the expiry: 30, 90 (default) or 365 days.
+. Copy the token. It starts with `vutuv_pat_` and is shown exactly once.
+
+== Store it
+
+Either in the macOS keychain, which the task reads when `VUTUV_TOKEN` is not
+set (`-w` without a value prompts for it, so it does not land in the shell
+history):
+
+[source,sh]
+----
+security add-generic-password -s vutuv-profile -a brdietdidi -w
+----
+
+or as a line in the local `.env`, which is not versioned:
+
+[source]
+----
+VUTUV_TOKEN=vutuv_pat_...
+----
+
+A variable set in the environment wins over both. Never pass the token as a
+Gradle property or command line argument: the process list and the Gradle
+daemon would show it. The service name `vutuv-profile` and the account are set
+in `src-content/socialnetwork/vutuv.yaml`.
+
+The token stays local. It is no secret of the repository or of a workflow: no
+build and no CI job reads the vutuv profile.
+
+== Run
+
+[source,sh]
+----
+./gradlew checkVutuvProfile
+----
+
+The report is written to `build/vutuv/report.md`. The task also needs the
+privacy values of `docs/howto/privacy-check.adoc`: without them it fails rather
+than writing a report. When it stops, the message names the reason, never the
+token or a response:
+
+* `Kein Token` – neither `VUTUV_TOKEN` nor the keychain item is set.
+* `HTTP 401` – the token is wrong, expired or revoked.
+* `HTTP 403` – the token lacks the scope `profile:read`.
+* `Das Token gehört nicht zum Konto` – the token belongs to another account.
+
+== Renew or revoke
+
+A token expires after the chosen period; create a new one and replace the
+keychain item (`security delete-generic-password -s vutuv-profile` first) or
+the `.env` line. A token that may have leaked is revoked at
+https://vutuv.de/access_tokens; revocation takes effect with the next request.

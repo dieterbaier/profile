@@ -359,9 +359,10 @@ accounts, the skills and the CV publications, what matches, what is new, what
 changed, what is only on vutuv and what is ambiguous. The managed fields are
 configured in `src-content/socialnetwork/vutuv.yaml`. The token needs the scope
 `profile:read` only and comes from `VUTUV_TOKEN` (environment or `.env`) or the
-macOS keychain (`security add-generic-password -s vutuv-profile -a brdietdidi -w`),
-never from an argument. The report passes the privacy gate (ADR-013) before it
-is written. The task runs by hand only, never in CI.
+macOS keychain, never from an argument; see
+[Set up the vutuv token](docs/howto/vutuv-token.adoc). The report passes the
+privacy gate (ADR-013) before it is written. The task runs by hand only, never
+in CI.
 
 ### Contact page and QR codes
 

@@ -47,7 +47,9 @@ It owns:
   account, and keeping only the managed fields of each response;
 * mapping the public German sources onto those fields: the profile slogan as
   headline; the stations of the CV by their `pe-*` attributes, with years only;
-  the configured website links and network accounts from `profileLinks.adoc`;
+  the released contact channels from `profileLinks.adoc`, as network accounts
+  where vutuv names the provider (LinkedIn, GitHub) and as website links
+  otherwise (contact page, GitLab, Sessionize);
   every skill of the skills matrix as a tag; the publications the CV selects
   (`cv_publication_records` of the profile validator, issue #154);
 * comparing by meaning and reporting per section what matches, what is new,
@@ -72,7 +74,7 @@ It does not own:
 | Kind | Description
 | Input | `src-content/socialnetwork/vutuv.yaml`: account, API base, language, keychain service, managed links and network accounts
 | Input | `profile_headline.adoc`, `professional_experience/*/master.adoc` and `skills/skills_matrix.adoc` under `src-content/profile/includes/i18n/de/`; `profileLinks.adoc`; `src-content/profile/cv/publications.yaml` with the article metadata
-| Input | the token from `VUTUV_TOKEN` (environment or `.env`) or the macOS keychain; never an argument
+| Input | the token from `VUTUV_TOKEN` (environment or `.env`) or the macOS keychain; never an argument. Set-up: `docs/howto/vutuv-token.adoc`
 | Input | the privacy values of ADR-013 from the environment or `.env`
 | Input | the vutuv API, read only
 | Output | `build/vutuv/report.md`, not deployed
