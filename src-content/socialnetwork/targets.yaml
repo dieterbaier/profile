@@ -27,6 +27,8 @@ languages:
 #   matrix, personal commitment, quotes and contact data are not part of it.
 # pinned: a post to pin on the profile (#170): the short profile's lead
 #   sentence, a link to the full profile on the website and hashtags.
+# bio_short, bio_medium: a short and a medium biography (#180), written for
+#   them; the long one is the about text.
 fields:
   headline:
     source: src-content/profile/includes/i18n/{lang}/profile/profile_headline.adoc
@@ -39,9 +41,16 @@ fields:
   pinned:
     sources:
       - src-content/profile/includes/i18n/{lang}/profile/profile_pinned.adoc
+  bio_short:
+    sources:
+      - src-content/profile/includes/i18n/{lang}/profile/profile_bio_short.adoc
+  bio_medium:
+    sources:
+      - src-content/profile/includes/i18n/{lang}/profile/profile_bio_medium.adoc
 
 # max_chars is checked when set; a longer text fails the build rather than being
-# cut. Neither LinkedIn nor Sessionize documents a limit for these fields in its
+# cut. max_words is the same check for a length the profile sets itself, where
+# the platform names a length but documents no limit. Neither LinkedIn nor Sessionize documents a limit for these fields in its
 # help pages (checked 2026-12-18: LinkedIn help a553140 and 2901, Sessionize
 # playbook speaker-dashboard), so none is set there. Add one only with its source. Until then,
 # whether a platform's editor accepts a text is checked by hand when copying it,
@@ -65,23 +74,28 @@ targets:
         label: Tagline
       about:
         label: Biography
-  # Mastodon has one biography and no language variants; hessen.social is a
-  # German instance, so the target carries German only. The biography holds at
-  # most 500 characters (Mastodon source, app/models/account.rb,
-  # NOTE_LENGTH_LIMIT = 500; confirmed in the profile editor 2026-12-20), too
-  # few for the whole profile, so it carries the profile slogan. The pinned
-  # post points to the full profile; a post holds 500 characters by default
-  # (Mastodon source, app/validators/status_length_validator.rb, MAX_CHARS =
-  # 500; an instance may allow more). Mastodon counts a link as 23 characters,
-  # the check here its full length, which is stricter.
-  mastodon:
-    name: Mastodon
-    profile_link_attribute: mastodon_url
-    languages: [de]
+  # The fediverse account lives on vutuv.de (#180), which follows ActivityPub
+  # but is not Mastodon. Its profile has a headline and, in the Media Kit, three
+  # biographies: short (about 50 words), medium (about 150 words) and long (no
+  # length named). vutuv documents no limit for any of them (checked 2026-12-30:
+  # vutuv.de/developers/reference and /llms.txt), so the word counts are the
+  # profile's own and set as max_words; the long one is the about text.
+  # Not documented, to check in the editor on the first copy: whether vutuv
+  # keeps a biography per language, and whether a post can be pinned.
+  vutuv:
+    name: vutuv
+    profile_link_attribute: fediverse_url
+    languages: [de, en]
     fields:
       headline:
-        label: Biografie
-        max_chars: 500
+        label: Headline
+      bio_short:
+        label: Kurzbiografie (Media Kit)
+        max_words: 50
+      bio_medium:
+        label: Mittlere Biografie (Media Kit)
+        max_words: 150
+      about:
+        label: Lange Biografie (Media Kit)
       pinned:
         label: Angehefteter Beitrag
-        max_chars: 500

@@ -1,0 +1,16 @@
+// Mittlere Biografie (#180), höchstens 150 Wörter: die mittlere Fassung der
+// drei Biografien auf vutuv.de. Nur für generateSocialNetworkProfiles; keine
+// Seite bindet sie ein. Die lange Fassung ist der About-Text.
+include::profile_lead.adoc[]
+
+{profile_lead}
+Meine Schwerpunkte sind verteilte, prozessorientierte Anwendungen und nachvollziehbare Architekturentscheidungen.
+KI nutze ich dabei als Assistenten, nicht als Ersatz für Architekturverantwortung: Agenten arbeiten auf einem versionierten Projektkontext, und ihre Ergebnisse werden gegen Anforderungen und Architektur geprüft.
+So bleibt Architekturwissen erhalten, wenn Personen oder Agenten wechseln.
+
+Seit 1989 arbeite ich in der Softwareentwicklung, seit Anfang der 2000er-Jahre als Architekt und Entwickler von Integrationslösungen im Finanz-, Versicherungs- und Verwaltungssektor.
+Seit 2022 bin ich bei envite Softwarearchitekt mit grünem Anspruch: Ressourcenverbrauch ist für mich eine Architekturqualität.
+
+Ich mache mir gern die Finger schmutzig: Was ich mit einem agilen Team entwerfe, setze ich am liebsten auch gemeinsam mit ihm um, in Java und gern mit Kafka.
+
+Mein vollständiges Profil: https://dieterbaier.eu

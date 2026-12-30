@@ -52,8 +52,9 @@ can know.
 `headline` is the profile slogan under the name on the home page; `about` is
 the professional profile from "Profil" to the end of the way of working. Both
 come from the fragments the website renders, so there is one text to maintain.
-`pinned`, the post Mastodon pins to the profile, is composed from the lead
-sentence of the short profile. Each target carries the fields its configuration
+`pinned`, the post pinned to the fediverse profile, is composed from the lead
+sentence of the short profile, as are the short and medium biographies
+`bio_short` and `bio_medium`. Each target carries the fields its configuration
 names; the response measure applies to every carried field the same way.
 
 The comparison basis is the last state confirmed by hand in
@@ -69,9 +70,10 @@ checklist, so nothing stale is offered for copying. A confirmation is recorded
 only while the whole export matches the sources, so the checklist it rewrites
 never refers to a text from an older run.
 
-LinkedIn and Sessionize document no character limit for these fields; Mastodon
-limits its biography and posts to 500 characters, configured for both of its
-fields. Limits are checked only where one is configured with its source; otherwise whether an
+LinkedIn, Sessionize and vutuv document no character limit for these fields.
+vutuv names a length for its short and medium biography (about 50 and 150
+words), configured as a word count the profile sets itself. Limits are checked
+only where one is configured with its source; otherwise whether an
 editor accepts a text is checked by hand when copying, per language. The
 runtime is described in
 xref:doc-06004-social-network-profile-runtime[DOC-06004].

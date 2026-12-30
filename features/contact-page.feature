@@ -15,7 +15,7 @@ Feature: Public contact page with a stable address and a QR code
   Scenario: The contact page lists every released channel by name
     Given the contact page as it renders in German and in English
     When its links are read
-    Then LinkedIn, Mastodon, Threema, GitHub, GitLab and Sessionize are each linked and named in text
+    Then LinkedIn, Fediverse, Threema, GitHub, GitLab and Sessionize are each linked and named in text
 
   Scenario: The contact page carries no unreleased contact data
     Given the contact page as it renders in German and in English

@@ -1,0 +1,16 @@
+// Medium biography (#180), at most 150 words: the medium one of the three
+// biographies on vutuv.de. Only for generateSocialNetworkProfiles; no page
+// includes it. The long one is the about text.
+include::profile_lead.adoc[]
+
+{profile_lead}
+My focus is on distributed, process-oriented applications and traceable architecture decisions.
+I use AI as an assistant, not as a substitute for architectural responsibility: agents work on a versioned project context, and their results are checked against requirements and architecture.
+That way architecture knowledge survives when people or agents change.
+
+I have worked in software development since 1989, and since the early 2000s as an architect and developer of integration solutions in the finance, insurance and public sectors.
+Since 2022 I have been a software architect with a green ambition at envite: resource consumption is an architecture quality to me.
+
+I like to get my hands dirty: what I design with an agile team, I like to build with it as well, in Java and ideally with Kafka.
+
+My full profile: https://dieterbaier.eu/en/

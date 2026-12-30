@@ -7,8 +7,9 @@
 #
 # The "Netzwerk" row of the contact block is shared by the website CV, both CV
 # PDFs and the GitHub profile README. The Sessionize speaker profile stands next
-# to LinkedIn and GitHub in every one of them. Issue #162. Mastodon stands next
-# to LinkedIn on equal terms. Issue #170.
+# to LinkedIn and GitHub in every one of them. Issue #162. The fediverse profile
+# stands next to LinkedIn on equal terms. Issue #170; it moved from Mastodon on
+# hessen.social to vutuv.de and is named after the network since issue #180.
 
 Feature: Sessionize is a network profile like LinkedIn
   As the owner of the profile
@@ -33,30 +34,30 @@ Feature: Sessionize is a network profile like LinkedIn
   Scenario: In the PDF every network icon is named in text
     Given the contact block as both CV PDFs render it
     When the network row is read
-    Then LinkedIn, Mastodon, GitHub, Sessionize and GitLab each appear as a named link
+    Then LinkedIn, Fediverse, GitHub, Sessionize and GitLab each appear as a named link
 
   Scenario: In the PDF every network icon stays on the line of its name
     Given the contact block as both CV PDFs render it
     When the network row wraps
     Then no network icon is separated from its name by a breakable space
 
-  Scenario: Every contact variant that links LinkedIn also links Mastodon
+  Scenario: Every contact variant that links LinkedIn also links the fediverse profile
     Given the contact block as the website CV, both CV PDFs and the README render it
     When each variant is rendered
-    Then each variant that links LinkedIn also links the Mastodon profile
+    Then each variant that links LinkedIn also links the fediverse profile
 
-  Scenario: The Mastodon URL is maintained in one place
+  Scenario: The fediverse URL is maintained in one place
     Given the profile sources outside generated output
-    When they are searched for the Mastodon address
+    When they are searched for the fediverse address
     Then it is written exactly once
 
-  Scenario: The Mastodon link in HTML verifies the website
+  Scenario: The fediverse link in HTML verifies the website
     Given the contact block as the website CV renders it
-    When the Mastodon link is read
-    Then it carries rel="me" and its image names Mastodon
+    When the fediverse link is read
+    Then it carries rel="me" and its image names the fediverse
 
   Scenario: Every site page's head verifies the website and credits the author
     Given a German and an English page rendered with the site's header and head
     When the head is read
-    Then it links the Mastodon profile with rel="me"
-    And it names the Mastodon account as fediverse:creator
+    Then it links the fediverse profile with rel="me"
+    And it names the fediverse account as fediverse:creator

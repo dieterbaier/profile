@@ -7,9 +7,9 @@
 # Traceability is a reviewer-verifiable convention, not a build-enforced link.
 #
 # The profile repository is the source of the headline and about texts that
-# LinkedIn, Sessionize and Mastodon carry. Publishing them stays manual; the build renders
+# LinkedIn, Sessionize and vutuv carry. Publishing them stays manual; the build renders
 # the texts and lists which target fields differ from the last confirmed state.
-# Issue #164, quality scenario QS-006.
+# Issue #164, quality scenario QS-006. vutuv replaced Mastodon in issue #180.
 #
 # headline is the profile slogan: the line under the name on the home page.
 # about is the professional profile as the website shows it, from "Profil" to
@@ -18,7 +18,7 @@
 
 Feature: Social network profiles are generated from the profile sources
   As the owner of the profile
-  I want the LinkedIn, Sessionize and Mastodon texts generated from the public profile sources
+  I want the LinkedIn, Sessionize and vutuv texts generated from the public profile sources
   So that the external profiles do not drift apart from the profile and from each other
 
   Scenario: The headline is the slogan the website shows under the name
@@ -32,12 +32,13 @@ Feature: Social network profiles are generated from the profile sources
     Then each language's about text holds the short profile, the career and the way of working as plain text
     And it holds neither the skills matrix nor the personal commitment nor the quotes
 
-  Scenario: Mastodon carries the German slogan and a pinned post within its limits
+  Scenario: vutuv carries the slogan, three biographies and a pinned post in both languages
     Given the real target configuration
     When the social network profiles are generated
-    Then Mastodon carries two fields, the biography and the pinned post, in German only
-    And the biography is the profile slogan, checked against Mastodon's 500 characters
-    And the pinned post is the lead sentence, a link to the full profile and hashtags, checked against 500 characters
+    Then vutuv carries headline, short, medium and long biography and the pinned post, in German and English
+    And the short and the medium biography open with the lead sentence and stay within 50 and 150 words
+    And the long biography is the about text
+    And the pinned post is the lead sentence, a link to the full profile and hashtags
 
   Scenario: The pinned post keeps its hashtags as typed
     Given the pinned post sources in German and English
@@ -105,6 +106,11 @@ Feature: Social network profiles are generated from the profile sources
     Given a target field with a character limit shorter than its text
     When the profiles are generated
     Then the build fails naming target, language and field, and writes no text
+
+  Scenario: A text over its word count is reported, not cut
+    Given a target field with a word count shorter than its text
+    When the profiles are generated
+    Then the build fails naming target, language, field and the word count, and writes no text
 
   Scenario: A failure after a successful build leaves nothing to copy
     Given the profiles were generated successfully

@@ -1,0 +1,9 @@
+// Kurzbiografie (#180), höchstens 50 Wörter: die kurze Fassung der drei
+// Biografien auf vutuv.de. Nur für generateSocialNetworkProfiles; keine Seite
+// bindet sie ein. Der erste Satz ist der Leitsatz des Kurzprofils.
+include::profile_lead.adoc[]
+
+{profile_lead}
+Meine Schwerpunkte sind verteilte, prozessorientierte Anwendungen und nachvollziehbare Architekturentscheidungen.
+KI nutze ich als Assistenten, nicht als Ersatz für Architekturverantwortung.
+Was ich mit einem Team entwerfe, setze ich am liebsten auch mit ihm um.

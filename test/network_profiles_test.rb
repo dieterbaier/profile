@@ -18,8 +18,8 @@ class NetworkProfilesTest < Minitest::Test
   CONTACT_DIR = File.join(ROOT, 'src-content/profile/includes/i18n/de/contact')
   LINKEDIN = 'https://www.linkedin.com/in/brdietdidi/'
   SESSIONIZE = 'https://sessionize.com/dieter-baier'
-  MASTODON = 'https://hessen.social/@brdietdidi'
-  MASTODON_HANDLE = '@brdietdidi@hessen.social'
+  FEDIVERSE = 'https://vutuv.de/brdietdidi'
+  FEDIVERSE_HANDLE = '@brdietdidi@vutuv.de'
   INCLUDES = File.join(ROOT, 'src-content/profile/includes')
 
   # The variants the build renders, by the attributes that select them.
@@ -115,50 +115,50 @@ class NetworkProfilesTest < Minitest::Test
     # When: the network row is read
     outputs = variants.map { |variant| rendered(variant) }
 
-    # Then: LinkedIn, Mastodon, GitHub, Sessionize and GitLab each appear as a named link
+    # Then: LinkedIn, Fediverse, GitHub, Sessionize and GitLab each appear as a named link
     outputs.each do |output|
-      %w[LinkedIn Mastodon GitHub Sessionize GitLab].each do |name|
+      %w[LinkedIn Fediverse GitHub Sessionize GitLab].each do |name|
         assert_match(/link:\S+\[(&#160;)?#{name}\^\]/, output, "#{name} has no text label in the PDF")
       end
     end
   end
 
-  def test_every_contact_variant_that_links_linkedin_also_links_mastodon
+  def test_every_contact_variant_that_links_linkedin_also_links_the_fediverse_profile
     # Given: the contact block as the website CV, both CV PDFs and the README render it
     variants = VARIANTS.keys
 
     # When: each variant is rendered
     outputs = variants.to_h { |variant| [variant, rendered(variant)] }
 
-    # Then: each variant that links LinkedIn also links the Mastodon profile
+    # Then: each variant that links LinkedIn also links the fediverse profile
     outputs.each do |variant, output|
       assert_includes output, LINKEDIN, "#{variant} no longer shows the network row"
-      assert_includes output, MASTODON, "#{variant} links LinkedIn but not Mastodon"
+      assert_includes output, FEDIVERSE, "#{variant} links LinkedIn but not the fediverse profile"
     end
   end
 
-  def test_the_mastodon_url_is_maintained_in_one_place
+  def test_the_fediverse_url_is_maintained_in_one_place
     # Given: the profile sources outside generated output
     sources = Dir.glob(File.join(ROOT, 'src-content/profile/**/*.adoc')).reject { |path| path.include?('/generated/') }
 
-    # When: they are searched for the Mastodon address
-    count = sources.sum { |path| File.read(path).scan('hessen.social/@brdietdidi').size }
+    # When: they are searched for the fediverse address
+    count = sources.sum { |path| File.read(path).scan('vutuv.de/brdietdidi').size }
 
     # Then: it is written exactly once
     assert_equal 1, count
   end
 
-  def test_the_mastodon_link_in_html_verifies_the_website
+  def test_the_fediverse_link_in_html_verifies_the_website
     # Given: the contact block as the website CV renders it
     output = rendered('website CV')
 
-    # When: the Mastodon link is read
-    link = output[%r{<a href="#{Regexp.escape(MASTODON)}"[^>]*>.*?</a>}m]
+    # When: the fediverse link is read
+    link = output[%r{<a href="#{Regexp.escape(FEDIVERSE)}"[^>]*>.*?</a>}m]
 
-    # Then: it carries rel="me" and its image names Mastodon
-    refute_nil link, 'no anchor with the Mastodon address'
+    # Then: it carries rel="me" and its image names the fediverse
+    refute_nil link, 'no anchor with the fediverse address'
     assert_match(/\A<a [^>]*rel="me"/, link)
-    assert_match(/<img [^>]*alt="Mastodon"/, link)
+    assert_match(/<img [^>]*alt="Fediverse"/, link)
   end
 
   # Prawn wraps a line by pulling the last word of the preceding text fragment
@@ -175,7 +175,7 @@ class NetworkProfilesTest < Minitest::Test
 
     # Then: no network icon is separated from its name by a breakable space
     outputs.each do |output|
-      %w[LinkedIn Mastodon GitHub Sessionize GitLab].each do |name|
+      %w[LinkedIn Fediverse GitHub Sessionize GitLab].each do |name|
         pair = output[/icon:\S+\[[^\]]*\]\s*link:\S+\[\S*#{name}\^\]/]
         refute_nil pair, "#{name}: icon and name not found side by side"
         assert_match(/\[&#160;#{name}\^\]\z/, pair, "#{name}: icon and name may break apart")
@@ -201,11 +201,11 @@ class NetworkProfilesTest < Minitest::Test
       head = site_page_head(language)
       refute_nil head, "#{language} page has no head"
 
-      # Then: it links the Mastodon profile with rel="me"
-      assert_includes head, %(<link rel="me" href="#{MASTODON}">)
+      # Then: it links the fediverse profile with rel="me"
+      assert_includes head, %(<link rel="me" href="#{FEDIVERSE}">)
 
-      # And: it names the Mastodon account as fediverse:creator
-      assert_includes head, %(<meta name="fediverse:creator" content="#{MASTODON_HANDLE}">)
+      # And: it names the fediverse account as fediverse:creator
+      assert_includes head, %(<meta name="fediverse:creator" content="#{FEDIVERSE_HANDLE}">)
     end
   end
 end

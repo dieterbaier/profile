@@ -1,0 +1,20 @@
+ifeval::["{backend}" == "html5"]
+<div class="icon">
+    <a href="{fediverse_url}" target="_blank" rel="me" title="Fediverse">
+        <img src="{iconsdir}/share-alt.png" alt="Fediverse">
+    </a>
+</div>
+endif::[]
+ifeval::["{backend}" != "html5"]
+ifeval::["{type}" == "readme"]
+* {fediverse_url}[Fediverse^]
+endif::[]
+ifeval::["{type}" != "readme"]
+ifeval::["{cvcontact}" == "true"]
+icon:share-alt[link={fediverse_url}, window=_blank,role='fediverse',title=Fediverse]link:{fediverse_url}[{nbsp}Fediverse^]
+endif::[]
+ifeval::["{cvcontact}" != "true"]
+* icon:share-alt[link={fediverse_url}, window=_blank,role='fediverse',title=Fediverse]
+endif::[]
+endif::[]
+endif::[]

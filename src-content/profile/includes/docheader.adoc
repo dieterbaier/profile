@@ -16,8 +16,8 @@ include::{docfile}/../generated/{docname}-ai-assistance.adoc[opts=optional]
 // only, the wording comes from the interface terms above. Absent for every
 // page that is not an article.
 include::{docfile}/../generated/{docname}-reading-time.adoc[opts=optional]
-// The profile links, for the head: every page's head links the Mastodon
-// profile (docinfo/docinfo.html, #170).
+// The profile links, for the head: every page's head links the fediverse
+// profile (docinfo/docinfo.html, #170, #180).
 include::./profileLinks.adoc[]
 :docinfo: shared
 :docinfodir: {includesdir}/docinfo/

@@ -21,7 +21,7 @@ class ContactPageTest < Minitest::Test
   INCLUDES = File.join(ROOT, 'src-content/profile/includes')
   PROFILE_LINKS = File.join(INCLUDES, 'profileLinks.adoc')
   CHANNEL_NAMES = {
-    'linkedin_url' => 'LinkedIn', 'mastodon_url' => 'Mastodon', 'threema_url' => 'Threema',
+    'linkedin_url' => 'LinkedIn', 'fediverse_url' => 'Fediverse', 'threema_url' => 'Threema',
     'github_url' => 'GitHub', 'gitlab_url' => 'GitLab', 'sessionize_url' => 'Sessionize'
   }.freeze
 
@@ -67,14 +67,14 @@ class ContactPageTest < Minitest::Test
       # When: its links are read
       anchors = html.scan(%r{<a href="([^"]+)"[^>]*>(.*?)</a>}m).to_h
 
-      # Then: LinkedIn, Mastodon, Threema, GitHub, GitLab and Sessionize are each linked and named in text
+      # Then: LinkedIn, Fediverse, Threema, GitHub, GitLab and Sessionize are each linked and named in text
       CHANNEL_NAMES.each do |attribute, name|
         url = links.fetch(attribute)
         assert anchors.key?(url), "#{language}: #{name} is not linked"
         assert_includes anchors[url].gsub(/<[^>]+>/, ''), name, "#{language}: the #{name} link does not name it"
       end
       assert_equal 'https://threema.id/T7NKBU29', links.fetch('threema_url')
-      assert_match(/href="#{Regexp.escape(links.fetch('mastodon_url'))}"[^>]*rel="me/, html)
+      assert_match(/href="#{Regexp.escape(links.fetch('fediverse_url'))}"[^>]*rel="me/, html)
       assert_includes anchors.keys, links.fetch('contact_url')
     end
   end
