@@ -379,9 +379,11 @@ listed to clarify, and an entry only on vutuv is left alone. A source entry
 that only resembles a vutuv entry is assigned by `vutuv_id` in `vutuv.yaml`.
 The whole plan passes the privacy gate before the first write. A write that
 fails or whose outcome is unknown stops the run without repeating anything;
-the plan is computed again from a fresh read. The write token (`profile:write`)
+the plan is computed again from a fresh read. While an entry is to clarify, a
+run with `-Papply` does not end as a success. The write token (`profile:write`)
 is a token of its own, `VUTUV_WRITE_TOKEN` or the keychain item
-`vutuv-profile-write`, and only `-Papply` asks for it.
+`vutuv-profile-write`; only `-Papply` uses it, and a plan drops it from its
+environment.
 
 ### Contact page and QR codes
 

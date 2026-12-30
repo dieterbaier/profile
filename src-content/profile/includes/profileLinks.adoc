@@ -28,8 +28,9 @@
 :github_url: https://github.com/dieterbaier
 :gitlab_url: https://gitlab.com/brdietdidi
 //
-// The website of the current employer (#184), the station the CV leads with
-// (professional_experience/envite). vutuv shows it as a website link.
+// The website of the current employer (#184). The envite station of the CV
+// links its company name to it (pe-company-url), and vutuv shows it as a
+// website link.
 :employer_url: https://envite.de
 //
 // Instant messaging (#173), released explicitly: a Threema ID reaches the owner

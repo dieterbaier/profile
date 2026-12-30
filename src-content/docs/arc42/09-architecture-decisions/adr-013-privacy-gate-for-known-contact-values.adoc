@@ -67,7 +67,9 @@ released stays visible, and only what is not released is looked for.
   service built from the profile sources, such as the vutuv projection
   (xref:adr-014-one-way-projection-to-vutuv[ADR-014]), is a publication too.
   The whole plan of a run, every request with its fields, is checked before
-  the first request leaves, and so is every plan computed after a failure. A
+  the first request leaves, and so is every plan computed after a failure:
+  the values as they are sent, and the plan as it is written, because an
+  encoding such as JSON can hide a value the decoded payload still carries. A
   finding or a missing configuration sends nothing.
 * **The push is checked where it starts.** A versioned pre-push hook checks the
   commits about to be pushed: commit metadata, `Co-authored-by` trailers and

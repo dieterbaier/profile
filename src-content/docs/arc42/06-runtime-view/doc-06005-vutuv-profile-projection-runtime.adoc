@@ -66,10 +66,13 @@ Owner -> Report : reads differences
 A remote entry is matched with a source entry by a proven identity: the same
 organization name and start year, the same address up to the case of scheme and
 host, a default port and an empty path (userinfo, path, query and fragment stay
-exact), the same provider, the same tag name up to case. A likeness, such as
-one organization name inside the other, no start year on vutuv, http against
-https, or a trailing slash below the root, makes the entry a candidate to
-clarify, never a match. Several candidates make the entry ambiguous; none makes it new; a remote
+exact), the same provider with the same handle or contact, the same tag name
+up to case. A likeness, such as one organization name inside the other, no
+start year on vutuv, http against https, a trailing slash below the root, or
+the same provider with another handle or contact, makes the entry a candidate
+to clarify, never a match. A proven entry outranks the ones that only resemble
+it; those stay untouched. Several proven entries make the entry ambiguous; none
+makes it new; a remote
 entry no source claims is only on vutuv and is left alone.
 
 === Scenario 2: The Check Fails
@@ -118,12 +121,15 @@ Only a proven identity or an assignment the owner made by `vutuv_id` becomes a
 PATCH; a source entry vutuv does not have becomes a POST; a candidate or an
 ambiguous entry gets no request and is listed to clarify; an entry only on
 vutuv gets none at all. A run with unchanged data plans nothing and sends
-nothing.
+nothing. No request is not the same as reconciled: while an entry is to
+clarify, a run with `-Papply` sends the safe requests, but does not end as a
+success.
 
 === Scenario 4: A Write Fails
 
-A refused write (for example `HTTP 422`) and a write whose answer is lost after
-the request left both stop the run. Nothing is repeated, a POST least of all.
+A refused write (`HTTP 4xx`, which vutuv did not apply) and a write whose
+outcome is unknown (`HTTP 5xx`, a lost answer, an answer that cannot be read,
+or any other error after the request left) both stop the run. Nothing is repeated, a POST least of all.
 The profile is read again and the remaining plan is computed and checked by the
 gate; it shows whether an uncertain POST created its entry, so the next run
 does not create it twice. When that read fails as well, no plan is left, and

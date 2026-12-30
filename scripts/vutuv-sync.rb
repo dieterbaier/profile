@@ -44,9 +44,11 @@ module VutuvProfile
   class WriteClient < ReadOnlyClient
     METHODS = { 'POST' => Net::HTTP::Post, 'PATCH' => Net::HTTP::Patch }.freeze
 
-    # Sends one planned request. A refusal names status and the fields vutuv
-    # objected to, never their values; a lost connection after the request
-    # may have left makes the outcome unknown.
+    # Sends one planned request. A 4xx is a refusal: vutuv changed nothing,
+    # and the message names the status and, of the fields vutuv objected to,
+    # only those the request carried. A 5xx, a lost connection after the
+    # request left, or an answer that cannot be read makes the outcome
+    # unknown: the write may have happened. No message carries a value.
     def write(method, path, body)
       uri = URI("#{@api_base}#{path}")
       request = METHODS.fetch(method).new(uri)
@@ -61,18 +63,30 @@ module VutuvProfile
       end
       return if response.is_a?(Net::HTTPSuccess)
 
-      raise WriteError.new("#{method} #{path}: HTTP #{response.code}#{refused_fields(response)}", unknown: false)
+      code = response.code.to_s
+      if code.start_with?('4')
+        raise WriteError.new("#{method} #{path}: HTTP #{code}#{refused_fields(response, body.keys)}", unknown: false)
+      end
+
+      raise WriteError.new("#{method} #{path}: HTTP #{code}, Ausgang unbekannt", unknown: true)
+    rescue WriteError
+      raise
     rescue Net::OpenTimeout, SocketError, Errno::ECONNREFUSED => e
       raise WriteError.new("#{method} #{path}: nicht gesendet (#{e.class})", unknown: false)
-    rescue Timeout::Error, SystemCallError, IOError, OpenSSL::SSL::SSLError, EOFError => e
+    rescue StandardError => e
       raise WriteError.new("#{method} #{path}: Ausgang unbekannt (#{e.class})", unknown: true)
     end
 
     private
 
-    def refused_fields(response)
-      fields = JSON.parse(response.body.to_s).fetch('errors', {})
-      fields.is_a?(Hash) && !fields.empty? ? " (Felder: #{fields.keys.map(&:to_s).sort.join(', ')})" : ''
+    # The field names of a problem document, as far as the request carried
+    # them; any other key, and any body that is not the documented shape,
+    # adds nothing.
+    def refused_fields(response, sent)
+      errors = JSON.parse(response.body.to_s)
+      errors = errors.is_a?(Hash) ? errors['errors'] : nil
+      named = errors.is_a?(Hash) ? errors.keys.map(&:to_s) & sent : []
+      named.empty? ? '' : " (Felder: #{named.sort.join(', ')})"
     rescue JSON::ParserError
       ''
     end
@@ -103,8 +117,11 @@ module VutuvProfile
     LIMITS = { 'headline' => 255, 'value' => 255, 'description' => 45, 'provider' => 255 }.freeze
 
     Op = Struct.new(:method, :path, :body, :section, :local, :remote, :note, keyword_init: true)
+    # No request is not the same as reconciled: an entry to clarify is still
+    # open, and a run that leaves one does not end as a success.
     Plan = Struct.new(:ops, :open, :untouched, keyword_init: true) do
-      def empty? = ops.empty?
+      def no_requests? = ops.empty?
+      def converged? = ops.empty? && open.empty?
     end
 
     module_function
@@ -118,8 +135,16 @@ module VutuvProfile
       comparison = Compare.all(local, remote).slice(*SECTIONS)
       plan = build(comparison)
       validate!(plan)
+      # The gate reads text. The rendered plan holds the bodies as JSON, where
+      # a tab or a line break is an escape and could hide a value; the values
+      # as they are sent are checked on their own.
+      Privacy.check!(payload_values(plan), env, what: 'Der Plan', consequence: 'nichts geschrieben')
       Privacy.check!(render(config.fetch('account'), plan), env, what: 'Der Plan', consequence: 'nichts geschrieben')
       plan
+    end
+
+    def payload_values(plan)
+      plan.ops.flat_map { |op| [op.path, *op.body.values] }.join("\n")
     end
 
     def build(comparison)
@@ -181,14 +206,22 @@ module VutuvProfile
       { 'description' => remote[:description], 'provider' => remote[:provider] }[field]
     end
 
+    # A request outside the allowlist is named by its method only: its path
+    # may hold an id the allowlist did not vouch for. A POST carries every
+    # field of its endpoint, a PATCH at least one.
     def validate!(plan)
       plan.ops.each do |op|
         allowed = ALLOWED.find { |method, path, _| method == op.method && op.path.match?(path) }
-        raise Error, "Plan: #{op.method} #{op.path} steht nicht in der Allowlist; nichts geschrieben." unless allowed
+        raise Error, "Plan: ein #{op.method} steht nicht in der Allowlist; nichts geschrieben." unless allowed
         raise Error, "Plan: #{op.method} #{op.path} ohne Felder; nichts geschrieben." if op.body.empty?
 
         extra = op.body.keys - allowed[2]
-        raise Error, "Plan: #{op.method} #{op.path} mit nicht erlaubten Feldern #{extra.join(', ')}; nichts geschrieben." unless extra.empty?
+        unless extra.empty?
+          names = extra.map { |field| field.to_s.match?(/\A[a-z_?]{1,40}\z/) ? field : '(unbekannt)' }
+          raise Error, "Plan: #{op.method} #{op.path} mit nicht erlaubten Feldern #{names.join(', ')}; nichts geschrieben."
+        end
+        missing = op.method == 'POST' ? allowed[2] - op.body.keys : []
+        raise Error, "Plan: #{op.method} #{op.path} ohne Pflichtfeld #{missing.join(', ')}; nichts geschrieben." unless missing.empty?
 
         op.body.each do |field, value|
           unless value.is_a?(String) && !value.strip.empty?
@@ -207,7 +240,7 @@ module VutuvProfile
       lines = ["# vutuv-#{heading}: #{account}", '',
                'Erzeugt von `./gradlew syncVutuvProfile`. Ohne `-Papply` wird nichts geschrieben.',
                'Verwaltet werden Headline, Links, Netzwerkprofile und Messenger (`src-content/socialnetwork/vutuv.yaml`).', '',
-               "## Requests: #{plan.ops.empty? ? 'keine, das Profil entspricht den Quellen' : plan.ops.size}"]
+               "## Requests: #{requests_heading(plan)}"]
       lines += list(plan.ops) { |op| "`#{op.method} #{op.path}` #{JSON.generate(op.body)}#{op.note ? " · #{op.note}" : ''}" }
       lines += ['', "## Zu klären, kein Request: #{plan.open.size}"]
       lines += list(plan.open) { |row| "#{TITLES.fetch(row[:section])}: #{STATUS_LABELS.fetch(row[:status])}: #{describe(row)}" }
@@ -216,14 +249,25 @@ module VutuvProfile
       "#{lines.join("\n")}\n"
     end
 
+    def requests_heading(plan)
+      return 'keine, das Profil entspricht den Quellen' if plan.converged?
+      return "keine ausführbaren; #{plan.open.size} Eintrag/Einträge zu klären, nicht vollständig abgeglichen" if plan.no_requests?
+
+      plan.ops.size.to_s
+    end
+
     def list(items, &block) = items.empty? ? [] : [''] + items.map { |item| "- #{block.call(item)}" }
     def describe(row) = Report.describe(Row.new(**row.except(:section)))
   end
 
   # The command line run. The plan of an earlier run is removed first, so a run
-  # that fails at any step leaves none to act on. Only --apply asks for the
-  # write token.
+  # that fails at any step leaves none to act on. Only --apply uses the write
+  # token.
   def self.sync_run(root:, config_path:, plan_path:, env:, apply:)
+    # .env is read as a whole; the token this run does not use is dropped
+    # first, so a plan never holds the write token and an apply never the
+    # read token.
+    env = env.reject { |name, _| name == (apply ? 'VUTUV_TOKEN' : 'VUTUV_WRITE_TOKEN') }
     plan_path = Pathname.new(plan_path)
     plan_path.delete if plan_path.file?
     config = load_config(config_path)
@@ -247,17 +291,26 @@ module VutuvProfile
     end
     plan = replan.call
     write_plan(plan_path, Sync.render(account, plan))
-    return plan unless apply && !plan.empty?
+    return plan unless apply
 
     plan.ops.each_with_index do |op, index|
       client.write(op.method, op.path, op.body)
     rescue WriteError => e
       stop_after_failure(e, index, plan.ops.size, account, plan_path, replan)
+    rescue StandardError => e
+      # Whatever else went wrong, the request may have reached vutuv.
+      uncertain = WriteError.new("#{op.method} #{op.path}: Ausgang unbekannt (#{e.class})", unknown: true)
+      stop_after_failure(uncertain, index, plan.ops.size, account, plan_path, replan)
     end
 
-    after = replan.call
-    write_plan(plan_path, Sync.render(account, after, heading: 'Stand nach dem Schreiben'))
-    raise Error, "Nach dem Schreiben weicht das Profil noch in #{after.ops.size} Request(s) ab; siehe #{plan_path}." unless after.empty?
+    after = plan.no_requests? ? plan : replan.call
+    unless plan.no_requests?
+      write_plan(plan_path, Sync.render(account, after, heading: 'Stand nach dem Schreiben'))
+    end
+    raise Error, "Nach dem Schreiben weicht das Profil noch in #{after.ops.size} Request(s) ab; siehe #{plan_path}." unless after.no_requests?
+    unless after.converged?
+      raise Error, "Nicht vollständig abgeglichen: #{after.open.size} Eintrag/Einträge zu klären, kein Request dafür; siehe #{plan_path}."
+    end
 
     after
   end
@@ -302,7 +355,8 @@ if $PROGRAM_NAME == __FILE__
     if options[:apply]
       puts "vutuv geschrieben; das Profil entspricht den Quellen. Stand: #{options[:plan]}"
     else
-      puts "vutuv-Plan geschrieben: #{options[:plan]} (#{plan.ops.size} Request(s), nichts gesendet; mit -Papply anwenden)"
+      open = plan.open.empty? ? '' : ", #{plan.open.size} zu klären"
+      puts "vutuv-Plan geschrieben: #{options[:plan]} (#{plan.ops.size} Request(s)#{open}, nichts gesendet; mit -Papply anwenden)"
     end
   rescue VutuvProfile::Error => e
     warn "vutuv-Abgleich abgebrochen: #{e.message}"

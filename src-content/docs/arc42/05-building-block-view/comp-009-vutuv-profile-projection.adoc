@@ -51,10 +51,12 @@ It owns:
   headline; the stations of the CV by their `pe-*` attributes, with years only;
   the released contact channels from `profileLinks.adoc`: LinkedIn as the one
   network account, because a network account is a social profile and a code
-  forge is not (owner decision, #184), compared by provider and handle because
-  vutuv derives the address from the handle; Threema as a messenger, compared
-  by provider and contact id; the contact page, GitHub, GitLab, Sessionize and
-  the employer's website as website links;
+  forge is not (owner decision, #184), identified by provider and handle
+  because vutuv derives the address from the handle and holds several accounts
+  per provider; Threema as a messenger, identified by provider and its ID in
+  vutuv's stored form (8 characters of A-Z and 0-9, upper case); the contact
+  page, GitHub, GitLab, Sessionize and the employer's website as website links,
+  each an absolute http(s) address;
   every skill of the skills matrix as a tag, except the groups
   `excluded_skill_groups` names (the industries, #186); the publications the
   CV selects (`cv_publication_records` of the profile validator, issue #154);
@@ -66,20 +68,24 @@ It owns:
   messengers from a fresh read (`PATCH /me`, `POST`/`PATCH` of `/me/links`,
   `/me/social_media_accounts` and `/me/messengers`; the last is not in the API
   reference and was checked in the vutuv source, e85a67d), with only the
-  allowlisted fields and within
+  allowlisted fields (a POST with every field of its endpoint) and within
   vutuv's limits; sending the plan only with `-Papply`, one request at a time,
-  never repeating one, and reading again afterwards;
+  never repeating one, and reading again afterwards; a run that leaves an entry
+  to clarify does not end as a success;
 * sending the token to `https://vutuv.de/api/2.0` only; any other configured
   address is refused before the token is looked up;
-* passing the report and the whole plan through the privacy gate before the
-  report is written or the first request is sent, and
+* passing the report, the whole rendered plan and every value as it is sent
+  through the privacy gate before the report is written or the first request
+  is sent, and
   failing closed, with the report of an earlier run removed at the start, on a
   missing or invalid configuration, a missing token, a wrong account, a read
   that is incomplete or inconsistent (a missing key, a wrong type, an address
   or date in an unsupported form, a duplicate id, a repeated cursor), an empty
   or unmappable source, a stale `vutuv_id`, a source address that is no
-  network handle, a plan outside the allowlist or a limit, a refused or
-  uncertain write, or a privacy finding.
+  network handle or messenger contact, a plan outside the allowlist or a limit,
+  a refused (4xx) or uncertain (5xx, lost or unreadable answer) write, or a
+  privacy finding. Ids from vutuv go into paths and messages only in the form
+  vutuv uses, and an error names only the fields the request carried.
 
 The read slice compares stations by role, organization and years, without the
 description (#185), and publications by title, address and year (#187).

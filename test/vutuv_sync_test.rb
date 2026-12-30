@@ -11,6 +11,7 @@ require 'minitest/autorun'
 require 'minitest/mock'
 require 'digest'
 require 'fileutils'
+require 'socket'
 require 'tmpdir'
 
 require_relative '../scripts/validate-profile-metamodel'
@@ -29,11 +30,12 @@ class VutuvSyncTest < Minitest::Test
   class StubVutuv
     attr_reader :requests
 
-    def initialize(me:, sections:, fail_on: nil, failure: nil, reads_fail_after_failure: false)
+    def initialize(me:, sections:, fail_on: nil, failure: nil, reads_fail_after_failure: false, after_write: nil)
       @me = me
       @sections = sections
       @fail_on = fail_on
       @failure = failure
+      @after_write = after_write
       @reads_fail_after_failure = reads_fail_after_failure
       @requests = []
       @next_id = 0
@@ -57,12 +59,14 @@ class VutuvSyncTest < Minitest::Test
         if @failure == :refused
           raise VutuvProfile::WriteError.new("#{method} #{path}: HTTP 422 (Felder: value)", unknown: false)
         end
+        raise TypeError, 'no implicit conversion' if @failure == :crash
 
         apply(method, path, body)
         @reads_failing = @reads_fail_after_failure
         raise VutuvProfile::WriteError.new("#{method} #{path}: Ausgang unbekannt (Net::ReadTimeout)", unknown: true)
       end
       apply(method, path, body)
+      @after_write&.call(@sections)
     end
 
     private
@@ -73,11 +77,13 @@ class VutuvSyncTest < Minitest::Test
       in ['POST', '/me/links'] then @sections['links'] << { 'id' => id, 'url' => body['value'], 'description' => body['description'] }
       in ['POST', '/me/social_media_accounts']
         @sections['social_media_accounts'] << { 'id' => id, 'provider' => body['provider'], 'url' => address(body) }
-      in ['POST', '/me/messengers'] then @sections['messengers'] << { 'id' => id, 'provider' => body['provider'], 'contact' => body['value'] }
+      # vutuv stores a Threema ID without spaces and in upper case.
+      in ['POST', '/me/messengers']
+        @sections['messengers'] << { 'id' => id, 'provider' => body['provider'], 'contact' => body['value'].delete(' ').upcase }
       in ['PATCH', %r{\A/me/messengers/(.+)\z}]
         entry = find('messengers', path)
         entry['provider'] = body['provider'] if body.key?('provider')
-        entry['contact'] = body['value'] if body.key?('value')
+        entry['contact'] = body['value'].delete(' ').upcase if body.key?('value')
       in ['PATCH', %r{\A/me/links/(.+)\z}]
         entry = find('links', path)
         entry['url'] = body['value'] if body.key?('value')
@@ -106,7 +112,8 @@ class VutuvSyncTest < Minitest::Test
       headline: 'Architektin & Beraterin',
       work_experiences: [{ title: 'Architektin', organization: 'Beispiel', start_year: 2015, end_year: nil }],
       links: [{ url: 'https://erika.example/kontakt', description: 'Kontakt' }],
-      social_media_accounts: [{ provider: 'GitHub', handle: 'erika', url: 'https://github.com/erika' }],
+      # The remote account s1 has another handle; the owner assigned it, so it is patched, not guessed.
+      social_media_accounts: [{ provider: 'GitHub', handle: 'erika', url: 'https://github.com/erika', vutuv_id: 's1' }],
       messengers: [{ provider: 'Threema', contact: 'ERIKA123' }],
       tags: [{ name: 'Domain Driven Design' }],
       publications: [{ title: 'Ein Artikel', url: 'https://erika.example/a.html', published_year: 2026 }]
@@ -173,7 +180,7 @@ class VutuvSyncTest < Minitest::Test
 
     # Then: exactly the planned requests are sent, each with only its allowed fields
     assert_equal expected, client.writes
-    assert after.empty?
+    assert after.converged?
     assert_includes File.read(@plan), 'Stand nach dem Schreiben'
 
     # And: the network account is written as provider and handle
@@ -181,34 +188,70 @@ class VutuvSyncTest < Minitest::Test
 
     # And: a second run with unchanged data sends no request
     written = client.writes.size
-    assert sync(client, apply: true).empty?
+    assert sync(client, apply: true).converged?
     assert_equal written, client.writes.size
   end
 
-  def test_a_messenger_is_written_as_provider_and_contact
-    # Given: a profile without a messenger, and one whose Threema id differs from the source
+  def test_a_messenger_is_written_as_provider_and_its_canonical_contact
+    # Given: a profile without a messenger, and a source Threema address in lower case
     @local[:headline] = '🌱 Architektin'
-    @local[:social_media_accounts] = [{ provider: 'GitHub', handle: 'erika-alt', url: 'https://github.com/erika-alt' }]
-    @local[:links] = []
-    empty = StubVutuv.new(me: me, sections: sections('messengers' => []))
-    other = StubVutuv.new(me: me, sections: sections('messengers' => [{ 'id' => 'm1', 'provider' => 'Threema', 'contact' => 'ALT45678' }]))
-    @local[:links] = [{ url: 'https://erika.example/kontakt', description: 'Kontakt' }]
-    [empty, other].each { |client| client.instance_variable_get(:@sections)['links'] << { 'id' => 'l1', 'url' => 'https://erika.example/kontakt', 'description' => 'Kontakt' } }
+    sources = VutuvProfile::Sources.new(root: ROOT, config: @config)
+    item = { 'attribute' => 'threema_url', 'provider' => 'Threema' }
+    @local[:messengers] = [sources.send(:messenger, item, 'https://threema.id/erika123')]
+    client = StubVutuv.new(me: me, sections: sections('messengers' => []))
+
+    # When: the profile is planned with apply, and again
+    sync(client, apply: true)
+    second = sync(client, apply: true)
+
+    # Then: the messenger is created with provider and the contact in vutuv's stored form
+    assert_includes client.writes, ['POST', '/me/messengers', { 'provider' => 'Threema', 'value' => 'ERIKA123' }]
+
+    # And: after vutuv's normalisation the next run sends nothing
+    assert second.converged?
+    assert_equal 1, client.writes.count { |_, path, _| path == '/me/messengers' }
+
+    # And: a Threema address that is no 8-character id stops the run
+    ['https://threema.example/ERIKA123', 'https://threema.id/abc'].each do |address|
+      error = assert_raises(VutuvProfile::Error, address) { sources.send(:messenger, item, address) }
+      assert_includes error.message, 'threema_url: Threema-Adresse lässt sich nicht als Kontakt abbilden'
+    end
+  end
+
+  def test_the_provider_alone_is_no_identity
+    # Given: a Threema contact and a LinkedIn account in the sources, vutuv holding other values of the same providers
+    @local[:headline] = '🌱 Architektin'
+    @local[:social_media_accounts] = [{ provider: 'LinkedIn', handle: 'erika', url: 'https://www.linkedin.com/in/erika' }]
+    remote = sections('links' => [{ 'id' => 'l1', 'url' => 'https://erika.example/kontakt', 'description' => 'Kontakt' }],
+                      'social_media_accounts' => [{ 'id' => 's7', 'provider' => 'LinkedIn', 'url' => 'https://www.linkedin.com/in/erika-alt', 'verified' => true }],
+                      'messengers' => [{ 'id' => 'm7', 'provider' => 'Threema', 'contact' => 'ALT45678' }])
+    client = StubVutuv.new(me: me, sections: remote)
 
     # When: the profile is planned with apply
-    sync(empty, apply: true)
-    sync(other, apply: true)
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
 
-    # Then: the missing messenger is created and the differing one is patched, each with provider and contact only
-    assert_equal [['POST', '/me/messengers', { 'provider' => 'Threema', 'value' => 'ERIKA123' }]], empty.writes
-    assert_equal [['PATCH', '/me/messengers/m1', { 'value' => 'ERIKA123' }]], other.writes
+    # Then: neither is overwritten; both are candidates to clarify, and the run is not a success
+    assert_empty client.writes
+    assert_includes error.message, 'Nicht vollständig abgeglichen: 2'
+    assert_includes File.read(@plan), 'Netzwerkprofile: Kandidat, Zuordnung zu klären'
 
-    # And: a Threema address that is no contact id stops the run
-    sources = VutuvProfile::Sources.new(root: ROOT, config: @config)
-    error = assert_raises(VutuvProfile::Error) do
-      sources.send(:messenger, { 'attribute' => 'threema_url', 'provider' => 'Threema' }, 'https://threema.example/ERIKA123')
-    end
-    assert_includes error.message, 'threema_url: Threema-Adresse lässt sich nicht als Kontakt abbilden'
+    # And: a confirmed assignment patches exactly that entry
+    @local[:messengers] = [{ provider: 'Threema', contact: 'ERIKA123', vutuv_id: 'm7' }]
+    @local[:social_media_accounts] = [{ provider: 'LinkedIn', handle: 'erika', url: 'https://www.linkedin.com/in/erika', vutuv_id: 's7' }]
+    sync(client, apply: true)
+    assert_equal [['PATCH', '/me/social_media_accounts/s7', { 'value' => 'erika' }], ['PATCH', '/me/messengers/m7', { 'value' => 'ERIKA123' }]],
+                 client.writes
+
+    # And: the exact entry next to a second one of the same provider leaves the second alone
+    @local[:messengers] = [{ provider: 'Threema', contact: 'ERIKA123' }]
+    remote = sections('links' => [{ 'id' => 'l1', 'url' => 'https://erika.example/kontakt', 'description' => 'Kontakt' }],
+                      'messengers' => [{ 'id' => 'm1', 'provider' => 'Threema', 'contact' => 'ERIKA123' },
+                                       { 'id' => 'm2', 'provider' => 'Threema', 'contact' => 'ZZZZ9999' }])
+    @local[:social_media_accounts] = [{ provider: 'GitHub', handle: 'erika-alt', url: 'https://github.com/erika-alt' }]
+    client = StubVutuv.new(me: me, sections: remote)
+    assert sync(client, apply: true).converged?
+    assert_empty client.writes
+    assert_includes File.read(@plan), 'Messenger: vutuv `Threema | ZZZZ9999 [m2]`'
   end
 
   def test_entries_only_on_vutuv_and_entries_to_clarify_get_no_request
@@ -224,12 +267,13 @@ class VutuvSyncTest < Minitest::Test
     client = StubVutuv.new(me: me, sections: remote)
 
     # When: the profile is planned with apply
-    plan = sync(client, apply: true)
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
 
-    # Then: neither gets a request, and the candidate is listed to clarify
+    # Then: neither gets a request, the candidate is listed to clarify, and the run is not a success
     assert_empty client.writes
-    assert plan.empty?
+    assert_includes error.message, 'Nicht vollständig abgeglichen: 1'
     text = File.read(@plan)
+    assert_includes text, 'keine ausführbaren; 1 Eintrag/Einträge zu klären, nicht vollständig abgeglichen'
     assert_includes text, '## Zu klären, kein Request: 1'
     assert_includes text, 'Links: Kandidat, Zuordnung zu klären: Quelle `https://erika.example/kontakt | Kontakt`'
     assert_includes text, '## Nur auf vutuv, wird nicht angetastet: 2'
@@ -348,6 +392,119 @@ class VutuvSyncTest < Minitest::Test
     refute File.exist?(@plan)
   end
 
+  def test_the_privacy_gate_reads_the_values_as_they_are_sent
+    # Given: a valid headline change and a source link whose description holds a synthetic private address split by a tab
+    @local[:links] = [{ url: 'https://erika.example/kontakt', description: "Musterweg\t7" }]
+    client = StubVutuv.new(me: me, sections: sections)
+
+    # When: the profile is planned with apply
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
+
+    # Then: the gate finds it although the rendered JSON escapes the tab, and nothing is sent
+    assert_includes error.message, 'Der Plan enthielte einen privaten Wert (address (value 1))'
+    refute_includes error.message, 'Musterweg'
+    assert_empty client.writes
+    refute File.exist?(@plan)
+  end
+
+  def test_an_unexpected_failure_of_a_write_is_uncertain_and_plans_the_rest_again
+    # Given: a vutuv stub whose second write fails with an error that is no write error
+    client = StubVutuv.new(me: me, sections: sections, fail_on: 2, failure: :crash)
+
+    # When: the profile is planned with apply
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
+
+    # Then: the run stops as uncertain, repeats nothing, and the plan is computed again
+    assert_includes error.message, 'POST /me/links: Ausgang unbekannt (TypeError)'
+    assert_equal 2, client.writes.size
+    assert_includes File.read(@plan), 'Rest-Plan nach Abbruch'
+  end
+
+  def test_the_write_client_classifies_answers_it_does_not_expect
+    # Given: a local server that answers a write with a list, with unknown error fields, or with a server error
+    answers = {
+      '422 []' => ['422 Unprocessable Entity', '[]'],
+      '422 fields' => ['422 Unprocessable Entity', '{"errors":{"value":["is invalid"],"Erika.Privat@example.org":["x"]}}'],
+      '500' => ['500 Internal Server Error', '{"title":"boom"}'],
+      '200 broken' => ['200 OK', 'not json']
+    }
+    results = answers.transform_values do |(status, body)|
+      server = TCPServer.new('127.0.0.1', 0)
+      thread = Thread.new do
+        socket = server.accept
+        length = 0
+        while (line = socket.gets) && line != "\r\n"
+          length = line.split(':', 2).last.to_i if line.downcase.start_with?('content-length:')
+        end
+        socket.read(length)
+        socket.write("HTTP/1.1 #{status}\r\nContent-Type: application/problem+json\r\nContent-Length: #{body.bytesize}\r\nConnection: close\r\n\r\n#{body}")
+        socket.close
+      end
+      client = VutuvProfile::WriteClient.new(api_base: "http://127.0.0.1:#{server.addr[1]}/api/2.0", token: 'vutuv_pat_SYNTHETIC', timeout: 5)
+
+      # When: a link is posted
+      outcome = begin
+        client.write('POST', '/me/links', { 'value' => 'https://erika.example', 'description' => 'Kontakt' })
+        :ok
+      rescue VutuvProfile::WriteError => e
+        e
+      end
+      thread.join
+      server.close
+      outcome
+    end
+
+    # Then: a 4xx is a refusal naming only fields the request carried, a 5xx is uncertain, and no value or token is printed
+    assert_equal 'POST /me/links: HTTP 422', results['422 []'].message
+    refute results['422 []'].unknown?
+    assert_equal 'POST /me/links: HTTP 422 (Felder: value)', results['422 fields'].message
+    assert_equal 'POST /me/links: HTTP 500, Ausgang unbekannt', results['500'].message
+    assert results['500'].unknown?
+    assert_equal :ok, results['200 broken']
+    results.each_value { |outcome| refute_match(/SYNTHETIC|erika\.privat/i, outcome.to_s) }
+  end
+
+  def test_a_write_that_leaves_an_entry_to_clarify_is_no_success
+    # Given: a vutuv stub where a second, identical contact link appears while the run writes
+    appear = ->(sections) { sections['links'] << { 'id' => 'l9', 'url' => 'https://erika.example/kontakt', 'description' => 'Kontakt' } if sections['links'].size == 1 }
+    client = StubVutuv.new(me: me, sections: sections, after_write: appear)
+
+    # When: the profile is planned with apply
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
+
+    # Then: the safe writes are sent, the run is not reported as reconciled, and what is open stays visible
+    assert_includes error.message, 'Nicht vollständig abgeglichen'
+    text = File.read(@plan)
+    assert_includes text, 'Stand nach dem Schreiben'
+    assert_includes text, '## Zu klären, kein Request: 1'
+  end
+
+  def test_a_source_value_vutuv_would_refuse_stops_before_the_first_write
+    # Given: a valid headline change and a source link that is no absolute http(s) address
+    sources = VutuvProfile::Sources.new(root: ROOT, config: { 'links' => [{ 'attribute' => 'contact_url', 'description' => 'Kontakt' }] }.merge(@config))
+    sources.define_singleton_method(:profile_links) { { 'contact_url' => 'ftp://erika.example/kontakt' } }
+    local = @local
+    reading = Object.new
+    reading.define_singleton_method(:read) { local.merge(links: sources.send(:configured_links, 'links') { |item, url| { url: url, description: item['description'] } }) }
+    client = StubVutuv.new(me: me, sections: sections)
+
+    # When: the profile is planned with apply
+    error = VutuvProfile::Sources.stub(:new, reading) do
+      assert_raises(VutuvProfile::Error) do
+        VutuvProfile.sync(root: ROOT, config: @config, client: client, plan_path: @plan, env: PRIVACY_ENV, apply: true)
+      end
+    end
+
+    # Then: the run fails naming the attribute and sends nothing
+    assert_includes error.message, 'contact_url: keine absolute http(s)-Adresse'
+    assert_empty client.writes
+
+    # And: a POST without a field its endpoint needs stops the run as well
+    post = VutuvProfile::Sync::Op.new(method: 'POST', path: '/me/links', body: { 'value' => 'https://erika.example' })
+    error = assert_raises(VutuvProfile::Error) { VutuvProfile::Sync.validate!(VutuvProfile::Sync::Plan.new(ops: [post], open: [], untouched: [])) }
+    assert_includes error.message, 'ohne Pflichtfeld description'
+  end
+
   def test_only_apply_asks_for_the_write_token
     # Given: an environment with only a write token, and one with only a read token
     config_path = File.join(@dir, 'vutuv.yaml')
@@ -361,6 +518,18 @@ class VutuvSyncTest < Minitest::Test
     # Then: the plan does not take the write token, and apply does not take the read token
     assert_includes plan_error.message, 'Kein Token: VUTUV_TOKEN'
     assert_includes apply_error.message, 'Kein Schreib-Token: VUTUV_WRITE_TOKEN'
+
+    # And: the token the run does not use is dropped before anything else sees the environment
+    seen = {}
+    both = { 'VUTUV_TOKEN' => 'vutuv_pat_READ', 'VUTUV_WRITE_TOKEN' => 'vutuv_pat_WRITE' }
+    capture = lambda do |env, _config, write:|
+      seen[write] = env.keys.grep(/TOKEN/)
+      raise VutuvProfile::Error, 'stop'
+    end
+    VutuvProfile::Token.stub(:fetch, capture) do
+      [false, true].each { |apply| assert_raises(VutuvProfile::Error) { run.call(both, apply) } }
+    end
+    assert_equal({ false => ['VUTUV_TOKEN'], true => ['VUTUV_WRITE_TOKEN'] }, seen)
     refute_includes plan_error.message + apply_error.message, 'SYNTHETIC'
   end
 
