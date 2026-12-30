@@ -363,7 +363,7 @@ class VutuvSyncTest < Minitest::Test
 
     # And: every field the allowlist names has a rule, so no field reaches vutuv unchecked
     rules = VutuvProfile::Sync::ALLOWED.flat_map { |_, _, fields| fields.values }
-    assert(rules.all? { |kind, max| %i[year year_or_null null].include?(kind) || (kind == :text && max.is_a?(Integer)) })
+    assert(rules.all? { |kind, max| %i[year year_or_null null].include?(kind) || (%i[text text_or_null].include?(kind) && max.is_a?(Integer)) })
   end
 
   def test_a_refused_write_stops_the_run_and_plans_the_rest_again
@@ -585,6 +585,29 @@ class VutuvSyncTest < Minitest::Test
                                     { 'title' => 'Architektin', 'organization' => 'Beispiel GmbH',
                                       'description' => "- Architektur\n- Beratung", 'start_year' => 2016, 'end_year' => nil }]
     assert second.converged?
+  end
+
+  def test_a_station_without_a_description_is_written_with_none
+    # Given: a source station without a description, new on vutuv, and an assigned one vutuv holds with null (#192)
+    @local[:work_experiences] = [STATION.merge(description: nil)]
+    client = StubVutuv.new(me: me, sections: sections('work_experiences' => []))
+    assigned = StubVutuv.new(me: me, sections: sections('work_experiences' => [imported('organization' => 'Beispiel GmbH', 'start' => '2016-03')]))
+
+    # When: both are planned with apply, and again
+    sync(client, apply: true)
+    second = sync(client, apply: true)
+    @local[:work_experiences] = [STATION.merge(description: nil, vutuv_id: 'w1')]
+    sync(assigned, apply: true)
+
+    # Then: the new one is created with description null, and the next run sends nothing
+    assert_includes client.writes, ['POST', '/me/work_experiences',
+                                    { 'title' => 'Architektin', 'organization' => 'Beispiel GmbH',
+                                      'description' => nil, 'start_year' => 2016, 'end_year' => nil }]
+    assert second.converged?
+
+    # And: the assigned one only loses its month; null is no difference to no description
+    assert_equal [['PATCH', '/me/work_experiences/w1', { 'start_month' => nil }]],
+                 assigned.writes.select { |_, path, _| path.include?('work_experiences') }
   end
 
   def test_the_description_of_a_station_passes_the_privacy_gate

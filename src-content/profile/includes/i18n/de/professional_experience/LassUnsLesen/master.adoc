@@ -1,0 +1,5 @@
+:pe-timeframe: 2020 – 2024
+:pe-company: Buchhandlung Lass uns lesen
+:pe-role: Inhaber (nicht operativ)
+
+include::../professionalExperience.adoc[]

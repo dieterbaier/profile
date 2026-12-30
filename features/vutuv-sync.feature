@@ -9,7 +9,7 @@
 #
 # The profile sources are leading; vutuv is a one-way projection of them,
 # triggered by hand (ADR-014). Every run reads fresh and plans from that read;
-# only -Papply writes. Issues #184 and #185, parent #181, quality scenarios QS-007 and
+# only -Papply writes. Issues #184, #185 and #192, parent #181, quality scenarios QS-007 and
 # QS-008. The tests run against a stub, never against vutuv.
 
 Feature: The vutuv headline, links, network accounts, messengers and stations follow the profile sources
@@ -122,6 +122,12 @@ Feature: The vutuv headline, links, network accounts, messengers and stations fo
     Given a source station vutuv does not have
     When the profile is planned with apply, and again
     Then it is created with role, organization, description and years, no month, kind or announcement
+
+  Scenario: A station without a description is written with none
+    Given a source station without a description, new on vutuv, and an assigned one vutuv holds with null
+    When both are planned with apply, and again
+    Then the new one is created with description null, and the next run sends nothing
+    And the assigned one only loses its month; null is no difference to no description
 
   Scenario: The description of a station passes the privacy gate
     Given an assigned station whose description carries a synthetic private phone number, its blocks split by a space, a tab or a narrow no-break space

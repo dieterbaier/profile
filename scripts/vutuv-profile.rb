@@ -101,9 +101,11 @@ module VutuvProfile
 
   # A station's description in the form both sides are compared in: line
   # breaks as \n, no trailing spaces, no empty lines around it. The sources
-  # hold Markdown lists, which vutuv renders as they are.
+  # hold Markdown lists, which vutuv renders as they are. No description is
+  # nil on both sides, whether vutuv holds null or an empty text (#192).
   def self.station_description(value)
-    value.to_s.gsub("\r\n", "\n").lines.map(&:rstrip).join("\n").strip
+    text = value.to_s.gsub("\r\n", "\n").lines.map(&:rstrip).join("\n").strip
+    text.empty? ? nil : text
   end
 
   def self.messenger_contact(provider, value)
@@ -371,15 +373,17 @@ module VutuvProfile
       end
     end
 
+    # A station without pe-description-file has no description (#192); a
+    # named file that is missing or empty is an error, not an empty text.
     def description(attrs, file)
       name = attrs['pe-description-file'].to_s
-      raise Error, "#{relative(file)}: pe-description-file fehlt." if name.empty?
+      return nil if name.empty?
 
       path = i18n.join('professional_experience', name)
       raise Error, "#{relative(file)}: Beschreibung #{name} fehlt." unless path.file?
 
       text = VutuvProfile.station_description(path.read(encoding: 'UTF-8'))
-      raise Error, "#{relative(file)}: Beschreibung #{name} ist leer." if text.empty?
+      raise Error, "#{relative(file)}: Beschreibung #{name} ist leer." if text.nil?
 
       text
     end

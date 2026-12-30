@@ -99,9 +99,11 @@ module VutuvProfile
 
     # The value a field may carry: text up to a length, a year vutuv accepts
     # (1920 up to the current year, Vutuv.ChangesetHelpers.validate_period), a
-    # year or null for an open end, or null only. A month is only ever
+    # year or null for an open end, text or null for a station without a
+    # description (#192), or null only. A month is only ever
     # removed (owner decision, #185), so null is all it may carry.
     TEXT = ->(max) { [:text, max] }
+    TEXT_OR_NULL = ->(max) { [:text_or_null, max] }
     YEAR = [:year].freeze
     YEAR_OR_NULL = [:year_or_null].freeze
     NULL = [:null].freeze
@@ -115,7 +117,7 @@ module VutuvProfile
     # the first write. A POST carries every field of its endpoint, a PATCH at
     # least one, a DELETE none. Anything else, such as announce_to_followers?
     # or a station's kind, stops the run.
-    STATION_FIELDS = { 'title' => TEXT.call(255), 'organization' => TEXT.call(255), 'description' => TEXT.call(10_000),
+    STATION_FIELDS = { 'title' => TEXT.call(255), 'organization' => TEXT.call(255), 'description' => TEXT_OR_NULL.call(10_000),
                        'start_year' => YEAR, 'end_year' => YEAR_OR_NULL }.freeze
     ALLOWED = [
       ['PATCH', %r{\A/me\z}, { 'headline' => TEXT.call(255) }],
@@ -311,7 +313,9 @@ module VutuvProfile
     def check_value!(op, field, value, (kind, max))
       where = "Plan: #{op.method} #{op.path}: #{field}"
       case kind
-      when :text
+      when :text, :text_or_null
+        return if kind == :text_or_null && value.nil?
+
         raise Error, "#{where} ist leer; nichts geschrieben." unless value.is_a?(String) && !value.strip.empty?
         raise Error, "#{where} ist länger als #{max} Zeichen; nichts geschrieben." if value.length > max
       when :year, :year_or_null

@@ -87,11 +87,13 @@ work_experiences:
     vutuv_id: 01a2c1a3-895c-792b-927f-5481b29c8589
   - station: envite
     vutuv_id: 01a2c1a3-8953-7c72-be53-afe6003c6def
+  - station: LassUnsLesen
+    vutuv_id: 01a2c1a3-8957-707a-9817-be6afd5c3c09
 
 # Imported stations without a counterpart that the owner released for
 # deletion (#185). A DELETE is planned only while a fresh read shows the id
 # with exactly this title and organization and no station claims it; any
-# other entry only on vutuv, such as "Lass uns lesen", is left alone. An id
+# other entry only on vutuv is left alone. An id
 # vutuv no longer has is a no-op and may be removed from this list.
 delete_work_experiences:
   - vutuv_id: 01a2c1a3-896b-7a20-8ac2-8cba7f675c15

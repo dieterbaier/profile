@@ -50,7 +50,8 @@ It owns:
   account, and keeping only the managed fields of each response;
 * mapping the public German sources onto those fields: the profile slogan as
   headline; the stations of the CV by their `pe-*` attributes and their
-  description file (a Markdown list), with years only, each identified by its
+  description file (a Markdown list; a station without one has no description,
+  #192), with years only, each identified by its
   directory and assigned to the imported vutuv entry by `vutuv_id`, so a
   corrected organization or start year patches that entry;
   the released contact channels from `profileLinks.adoc`: LinkedIn as the one

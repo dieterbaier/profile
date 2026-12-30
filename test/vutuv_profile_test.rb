@@ -465,10 +465,14 @@ class VutuvProfileTest < Minitest::Test
       assert(station[:end_year].nil? || station[:end_year].is_a?(Integer))
       assert_nil station[:start_month], 'a month would be invented'
       assert_nil station[:end_month], 'a month would be invented'
+      next if station[:description].nil?
+
       assert station[:description].start_with?('- '), "#{station[:station]}: the description is the station's Markdown list"
     end
-    # And: every station is identified by its directory and assigned to the vutuv entry the owner confirmed (#185)
-    assert_equal %w[Commerzbank Novatec Uniquare e3AG envite], local[:work_experiences].map { |station| station[:station] }
+    # And: a station without a description file has none, as the owner decided for "Lass uns lesen" (#192)
+    assert_nil local[:work_experiences].find { |station| station[:station] == 'LassUnsLesen' }[:description]
+    # And: every station is identified by its directory and assigned to the vutuv entry the owner confirmed (#185, #192)
+    assert_equal %w[Commerzbank LassUnsLesen Novatec Uniquare e3AG envite], local[:work_experiences].map { |station| station[:station] }
     assert(local[:work_experiences].all? { |station| station[:vutuv_id] }, 'every station is assigned by vutuv_id')
     assert_equal [{ title: 'Ein Artikel', url: 'https://dieterbaier.eu/articles/a.html', published_year: 2026 }], local[:publications]
     # And: LinkedIn is the one network account, code forges are website links, Threema is a messenger (owner decision, #184)
@@ -481,5 +485,11 @@ class VutuvProfileTest < Minitest::Test
     sources = VutuvProfile::Sources.new(root: ROOT, config: config, publications: cv)
     error = assert_raises(VutuvProfile::Error) { sources.send(:timeframe, 'Frühjahr bis Herbst', File.join(ROOT, 'x/master.adoc')) }
     assert_includes error.message, 'nicht in Jahre abbilden'
+
+    # And: a description file that is named but missing fails rather than becoming no description
+    error = assert_raises(VutuvProfile::Error) do
+      sources.send(:description, { 'pe-description-file' => 'Fehlt/description.adoc' }, File.join(ROOT, 'x/master.adoc'))
+    end
+    assert_includes error.message, 'Beschreibung Fehlt/description.adoc fehlt'
   end
 end
