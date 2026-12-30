@@ -4,10 +4,19 @@ endif::[]
 // Im PDF bleibt ein Eintrag auf einer Seite (#160); HTML ignoriert die Option.
 [%unbreakable]
 --
+// A station may name the company's website (pe-company-url); the name then
+// links to it (#184).
+ifdef::pe-company-url[]
+[.subtle.larger]#{pe-timeframe}# [.larger]#*link:{pe-company-url}[{pe-company}]*# +
+endif::[]
+ifndef::pe-company-url[]
 [.subtle.larger]#{pe-timeframe}# [.larger]#*{pe-company}*# +
+endif::[]
 *{pe-role}*
 
 ifdef::pe-description-file[]
 include::{pe-description-file}[]
 endif::[]
 --
+// Reset, so the next station does not inherit the link.
+:pe-company-url!:

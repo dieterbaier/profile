@@ -68,6 +68,7 @@ module VutuvProfile
     'publications' => { 'title' => :string, 'url' => :optional_url, 'published' => :optional_date }
   }.freeze
   DATE_FORMAT = /\A\d{4}(?:-(?:0[1-9]|1[0-2]))?\z/
+  ID_FORMAT = /\A[A-Za-z0-9-]{1,64}\z/
 
   # How vutuv turns a network handle into the address it shows: the fixed base
   # plus the handle (Vutuv.Profiles.SocialMediaAccount, vutuv e85a67d). A
@@ -87,6 +88,20 @@ module VutuvProfile
   MESSENGER_BASES = {
     'Threema' => 'https://threema.id/'
   }.freeze
+
+  # The stored form of a messenger contact and the rule vutuv checks it
+  # against (Vutuv.Profiles.Messenger tidy/2 and @handle_rules, e85a67d): a
+  # Threema ID loses its spaces, is upper-cased and has 8 characters of A-Z
+  # and 0-9. Both sides are compared in that form, so vutuv's normalisation
+  # is no difference on the next run.
+  MESSENGER_CONTACTS = {
+    'Threema' => { tidy: ->(value) { value.delete(' ').upcase }, format: /\A[A-Z0-9]{8}\z/ }
+  }.freeze
+
+  def self.messenger_contact(provider, value)
+    rule = MESSENGER_CONTACTS[provider]
+    rule ? rule[:tidy].call(value.to_s) : value.to_s
+  end
 
   # --- reading vutuv ----------------------------------------------------------
 
@@ -198,6 +213,9 @@ module VutuvProfile
       where = "Abschnitt #{section}, Eintrag #{index + 1}"
       raise Error, "#{where}: kein Objekt" unless entry.is_a?(Hash)
       raise Error, "#{where}: id fehlt" unless entry['id'].is_a?(String) && !entry['id'].strip.empty?
+      # Ids go into request paths and messages; vutuv's are UUIDs, so anything
+      # else is refused rather than sent or printed.
+      raise Error, "#{where}: id hat ein unerwartetes Format" unless entry['id'].match?(ID_FORMAT)
 
       REQUIRED_FIELDS.fetch(section).each do |key, kind|
         optional = kind.to_s.start_with?('optional_')
@@ -232,7 +250,8 @@ module VutuvProfile
         { id: entry['id'], provider: provider, handle: Handle.from_url(provider, url), url: url,
           verified: entry['verified'] == true }
       when 'messengers'
-        { id: entry['id'], provider: entry['provider'].to_s.strip, contact: entry['contact'].to_s.strip }
+        provider = entry['provider'].to_s.strip
+        { id: entry['id'], provider: provider, contact: VutuvProfile.messenger_contact(provider, entry['contact'].to_s.strip) }
       when 'tags'
         { id: entry['id'], name: entry['name'].to_s.strip }
       when 'publications'
@@ -332,6 +351,7 @@ module VutuvProfile
       Array(@config[key]).map do |item|
         url = links[item.fetch('attribute')].to_s.strip
         raise Error, "profileLinks.adoc setzt #{item['attribute']} nicht." if url.empty?
+        raise Error, "#{item['attribute']}: keine absolute http(s)-Adresse." unless Compare.absolute_url?(url)
 
         entry = yield item, url
         item['vutuv_id'] ? entry.merge(vutuv_id: item['vutuv_id'].to_s) : entry
@@ -349,7 +369,11 @@ module VutuvProfile
     def messenger(item, url)
       provider = item.fetch('provider').to_s
       contact = Handle.from_url(provider, url, bases: MESSENGER_BASES)
-      raise Error, "#{item['attribute']}: #{provider}-Adresse lässt sich nicht als Kontakt abbilden." unless contact
+      contact = VutuvProfile.messenger_contact(provider, contact) if contact
+      rule = MESSENGER_CONTACTS[provider]
+      unless contact && rule && contact.match?(rule[:format])
+        raise Error, "#{item['attribute']}: #{provider}-Adresse lässt sich nicht als Kontakt abbilden."
+      end
 
       { provider: provider, contact: contact }
     end
@@ -450,10 +474,10 @@ module VutuvProfile
         links: entries(local[:links], remote[:links], key: method(:url_identity),
                                                       fields: %i[url description], equal: method(:same_link_field?)),
         social_media_accounts: entries(local[:social_media_accounts], remote[:social_media_accounts],
-                                       key: ->(l, r) { l[:provider].casecmp?(r[:provider]) ? :same : nil },
+                                       key: ->(l, r) { account_identity(l, r, :handle) },
                                        fields: %i[provider handle]),
         messengers: entries(local[:messengers], remote[:messengers],
-                            key: ->(l, r) { l[:provider].casecmp?(r[:provider]) ? :same : nil },
+                            key: ->(l, r) { account_identity(l, r, :contact) },
                             fields: %i[provider contact]),
         tags: entries(local[:tags], remote[:tags], key: ->(l, r) { l[:name].casecmp?(r[:name]) ? :same : nil }, fields: []),
         publications: entries(local[:publications], remote[:publications], key: method(:url_identity),
@@ -480,6 +504,9 @@ module VutuvProfile
       # A confirmed assignment is the identity; only an entry without one is matched by its key.
       assigned = ->(item, other) { item[:vutuv_id] ? (item[:vutuv_id] == other[:id] ? :same : nil) : key.call(item, other) }
       found_with = local.map { |item| remote.filter_map { |other| (kind = assigned.call(item, other)) && [other, kind] } }
+      # A proven entry outranks the ones that only resemble it; those are then
+      # not claimed and stay untouched.
+      found_with = found_with.map { |found| found.any? { |_, kind| kind == :same } ? found.select { |_, kind| kind == :same } : found }
       candidates = found_with.map { |found| found.map(&:first) }
       claims = Hash.new(0)
       candidates.each { |found| found.each { |other| claims[other[:id]] += 1 } }
@@ -502,6 +529,16 @@ module VutuvProfile
       end
       claimed = candidates.flatten.map { |other| other[:id] }
       rows + remote.reject { |other| claimed.include?(other[:id]) }.map { |other| Row.new(status: :remote_only, remote: other) }
+    end
+
+    # A network account or a messenger is the provider and its value: vutuv
+    # holds several per provider. Proven: the same provider and the same
+    # handle or contact. The same provider with another value is only a
+    # candidate; it is assigned by vutuv_id, never overwritten on a guess.
+    def account_identity(local, remote, value)
+      return nil unless local[:provider].casecmp?(remote[:provider])
+
+      local[value] && local[value] == remote[value] ? :same : :candidate
     end
 
     # Proven: the same organization name, up to case and spacing, and the same
@@ -645,7 +682,8 @@ module VutuvProfile
     # From VUTUV_TOKEN, otherwise from the macOS keychain. Never an argument.
     # The write token (profile:write) is a token of its own, VUTUV_WRITE_TOKEN
     # or the keychain item <keychain_service>-write, asked for only by a run
-    # that writes; a plan never reads it.
+    # that writes. sync_run drops the variable a run does not use from its
+    # environment before anything else sees it.
     def fetch(env, config, write: false)
       variable = write ? 'VUTUV_WRITE_TOKEN' : 'VUTUV_TOKEN'
       token = env[variable].to_s.strip

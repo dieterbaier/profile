@@ -8,7 +8,9 @@ There are two tokens. The read token (`profile:read`) serves
 `checkVutuvProfile` and the plan of `syncVutuvProfile`. The write token
 (`profile:write`, which includes reading) is used only by
 `syncVutuvProfile -Papply`, so a plan can never write, and a write token that
-expires or is revoked leaves the checks working.
+expires or is revoked leaves the checks working. `.env` is read as a whole; a
+plan drops `VUTUV_WRITE_TOKEN` from its environment right away, and `-Papply`
+drops `VUTUV_TOKEN`.
 
 == Create the token
 
@@ -113,10 +115,20 @@ Writing (`syncVutuvProfile -Papply`):
 * `Plan: … steht nicht in der Allowlist`, `mit nicht erlaubten Feldern`, `ist
   länger als … Zeichen` – the plan holds a request vutuv would refuse or the
   projection must not send; nothing was sent.
+* `ohne Pflichtfeld …` – a POST lacks a field its endpoint needs; nothing was
+  sent.
+* `keine absolute http(s)-Adresse`, `Threema-Adresse lässt sich nicht als
+  Kontakt abbilden` – a source value vutuv would refuse; fix the attribute in
+  `profileLinks.adoc`. A Threema ID has 8 characters of A-Z and 0-9.
 * `vutuv_id … nennt keinen Eintrag auf vutuv` – the assignment in `vutuv.yaml`
   is stale; read the report and fix or remove it.
-* `HTTP 422 (Felder: …)` – vutuv refused a write and names the fields. The run
-  stops, repeats nothing and writes the remaining plan from a fresh read.
+* `id hat ein unerwartetes Format` – vutuv returned an id that is no UUID; the
+  run stops before the id is used in a request.
+* `HTTP 4xx (Felder: …)` – vutuv refused a write and names, of the fields the
+  request carried, the ones it objected to. The run stops, repeats nothing and
+  writes the remaining plan from a fresh read.
+* `HTTP 5xx, Ausgang unbekannt` – vutuv failed; the write may have happened.
+  Treated like a lost answer.
 * `Ausgang unbekannt` – the connection was lost after a request left. The run
   stops; the fresh read in the remaining plan shows whether the entry was
   created. Run the plan again, never the request.
@@ -125,6 +137,10 @@ Writing (`syncVutuvProfile -Papply`):
   vutuv answers again.
 * `Nach dem Schreiben weicht das Profil noch … ab` – vutuv stored something
   other than was sent; the plan shows what.
+* `Nicht vollständig abgeglichen: … zu klären` – the safe requests were sent,
+  but an entry is a candidate or ambiguous and got none. Clarify it (a
+  `vutuv_id` in `vutuv.yaml`, or a change on vutuv) and run again. A plan with
+  open entries says so in its first section.
 
 The privacy gate:
 

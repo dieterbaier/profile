@@ -1,5 +1,6 @@
 :pe-timeframe: Seit 2022
 :pe-company: envite Consulting GmbH
+:pe-company-url: {employer_url}
 :pe-role: greenIT Consultant
 :pe-description-file: envite/description.adoc
 
