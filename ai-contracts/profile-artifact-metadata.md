@@ -50,7 +50,9 @@ Optional:
   leaves a translation's digest valid.
 - The curated CV selection `src-content/profile/cv/publications.yaml` for the
   section "Ausgewählte Veröffentlichungen": own articles by ID, external
-  contributions with `title`, `medium`, optional `issue`, `url`, optional
+  contributions with an optional `id` in the form of an artifact ID (the
+  stable identity the vutuv projection assigns them by, #187; never change it
+  once set), `title`, `medium`, optional `issue`, `url`, optional
   `language`, and `published`. Set `published` only once the contribution has
   officially appeared; do not guess the date. The CV fills free places only
   with articles that carry `published` and never shows `created` as their

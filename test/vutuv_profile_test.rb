@@ -54,7 +54,8 @@ class VutuvProfileTest < Minitest::Test
       social_media_accounts: [{ provider: 'GitHub', url: 'https://github.example/erika' }],
       messengers: [{ provider: 'Threema', contact: 'ERIKA123' }],
       tags: [{ name: 'Domain Driven Design' }],
-      publications: [{ title: 'Ein Artikel', url: 'https://erika.example/a.html', published_year: 2026 }]
+      publications: [{ source: 'ART-101-ein-artikel', title: 'Ein Artikel', url: 'https://erika.example/a.html', publisher: 'erika.example',
+                       published_year: 2026, published_month: 2, description: nil }]
     }
   end
 
@@ -69,7 +70,8 @@ class VutuvProfileTest < Minitest::Test
       'social_media_accounts' => [{ 'id' => 's1', 'provider' => 'GitHub', 'url' => 'https://github.example/erika' }],
       'messengers' => [{ 'id' => 'm1', 'provider' => 'Threema', 'contact' => 'ERIKA123' }],
       'tags' => [{ 'id' => 't1', 'name' => 'Domain Driven Design', 'slug' => 'domain_driven_design', 'endorsements' => 2, 'honor' => false }],
-      'publications' => [{ 'id' => 'p1', 'title' => 'Ein Artikel', 'url' => 'https://erika.example/a.html', 'published' => '2026-02' }]
+      'publications' => [{ 'id' => 'p1', 'title' => 'Ein Artikel', 'url' => 'https://erika.example/a.html', 'published' => '2026-02',
+                           'publisher' => 'erika.example', 'description' => nil }]
     }.merge(overrides)
   end
 
@@ -304,7 +306,7 @@ class VutuvProfileTest < Minitest::Test
     end
 
     # And: a publication without address and date is read
-    sections = remote_sections('publications' => [{ 'id' => 'p1', 'title' => 'Ein Artikel' }])
+    sections = remote_sections('publications' => [{ 'id' => 'p1', 'title' => 'Ein Artikel', 'publisher' => nil, 'description' => nil }])
     assert_includes check(StubClient.new(me: me, sections: sections)), 'vutuv `Ein Artikel [p1]`'
   end
 
@@ -448,7 +450,7 @@ class VutuvProfileTest < Minitest::Test
   end
 
   def test_the_publications_are_the_cvs_own_selection
-    # Given: a profile with a published German article, its English translation, a draft, and a selection naming all three
+    # Given: a profile with a published German article, its English translation, a draft, an external contribution, and a selection naming all four
     Dir.mktmpdir('vutuv-cv') do |dir|
       # The real path: the temporary directory sits behind a symbolic link on macOS.
       root = Pathname.new(File.realpath(dir))
@@ -471,9 +473,13 @@ class VutuvProfileTest < Minitest::Test
         metadata = { 'id' => id, 'type' => 'Article', 'title' => slug, 'status' => status, 'owner' => 'Test', 'created' => '2026-01-01',
                      'published' => '2026-02-01', 'language' => language, 'metadata_version' => version, 'source' => "src-content/profile/#{rel}/#{slug}.adoc" }
         metadata['translation_of'] = translation_of if translation_of
+        metadata["summary_#{language}"] = "Zusammenfassung von #{slug}."
         (profile + "#{rel}/#{slug}.profile.yaml").write(metadata.to_yaml)
       end
-      (profile + 'cv/publications.yaml').write({ 'selected' => [{ 'article' => 'ART-102-translation' }, { 'article' => 'ART-103-draft' }] }.to_yaml)
+      external = { 'id' => 'EXT-001-beitrag', 'title' => 'Ein Beitrag', 'medium' => 'Fachmagazin', 'issue' => '2/2026',
+                   'url' => 'https://magazin.example/beitrag', 'language' => 'de', 'published' => '2026-02-01' }
+      selection = ->(item) { (profile + 'cv/publications.yaml').write({ 'selected' => [{ 'article' => 'ART-102-translation' }, { 'article' => 'ART-103-draft' }, item] }.to_yaml) }
+      selection.call({ 'external' => external })
 
       # When: the publications are read for vutuv through the CV's own selection
       config = { 'account' => ACCOUNT, 'api_base' => VutuvProfile::PRODUCTION_API, 'language' => 'de' }
@@ -484,20 +490,37 @@ class VutuvProfileTest < Minitest::Test
       artifacts = validator.validate
       validator.generate_cv_publications(artifacts)
       cv = (profile + 'includes/generated/cv/publications-de.adoc').read.scan(/^\* link:\{cv-publications-base\}\/([^\[]+)\[/).flatten
-      assert_equal cv.map { |path| "https://dieterbaier.eu/#{path}" }, projected.map { |entry| entry[:url] }
-      assert_equal ['https://dieterbaier.eu/articles/original.html'], projected.map { |entry| entry[:url] }
+      assert_equal cv.map { |path| "https://dieterbaier.eu/#{path}" }, projected.map { |entry| entry[:url] }.grep(%r{\Ahttps://dieterbaier\.eu/})
+      assert_equal ['https://dieterbaier.eu/articles/original.html', 'https://magazin.example/beitrag'], projected.map { |entry| entry[:url] }
+
+      # And: each is identified by its source and carries the CV's publisher or medium, year and month, and an article its summary
+      assert_equal [['ART-101-original', 'dieterbaier.eu', 2026, 2, 'Zusammenfassung von original.'],
+                    ['EXT-001-beitrag', 'Fachmagazin 2/2026', 2026, 2, nil]],
+                   projected.map { |entry| entry.values_at(:source, :publisher, :published_year, :published_month, :description) }
+
+      # And: an assignment of a source outside the selection is kept, one of an unknown source and an external contribution without id fail
+      assigned = ->(source) { config.merge('publications' => [{ 'source' => source, 'vutuv_id' => 'p1' }]) }
+      refute(VutuvProfile::Sources.new(root: root, config: assigned.call('ART-103-draft')).send(:publications).any? { |entry| entry[:vutuv_id] })
+      error = assert_raises(VutuvProfile::Error) { VutuvProfile::Sources.new(root: root, config: assigned.call('ART-999-nope')).send(:publications) }
+      assert_includes error.message, 'ordnet unbekannte Veröffentlichung(en) zu: ART-999-nope'
+      selection.call({ 'external' => external.except('id') })
+      error = assert_raises(VutuvProfile::Error) { VutuvProfile::Sources.new(root: root, config: config).send(:publications) }
+      assert_includes error.message, "der externe Beitrag 'Ein Beitrag' hat keine id"
     end
   end
 
   def test_the_public_sources_map_onto_the_managed_fields
     # Given: the public German profile sources
     config = VutuvProfile.load_config(File.join(ROOT, 'src-content/socialnetwork/vutuv.yaml'))
-    cv = ->(_language) { [{ title: 'Ein Artikel', url: 'https://dieterbaier.eu/articles/a.html', published: Date.new(2026, 4, 6) }] }
+    cv = lambda do |_language|
+      [{ source: 'ART-101-ein-artikel', title: 'Ein Artikel', publisher: 'dieterbaier.eu', url: 'https://dieterbaier.eu/articles/a.html',
+         published: Date.new(2026, 4, 6), summary: "Ein Artikel über Beispiele.\n" }]
+    end
 
     # When: they are read for vutuv
     local = VutuvProfile::Sources.new(root: ROOT, config: config, publications: cv).read
 
-    # Then: the headline is the profile slogan, every station has years only, and a publication keeps title, address and year
+    # Then: the headline is the profile slogan, every station has years only, and a publication keeps its source, title, address, publisher, year, month and summary
     slogan = Asciidoctor.load_file(File.join(ROOT, 'src-content/profile/includes/i18n/de/profile/profile_headline.adoc'), safe: :safe)
                         .attr('profile_headline')
     assert_equal CGI.unescapeHTML(slogan), local[:headline]
@@ -519,7 +542,8 @@ class VutuvProfileTest < Minitest::Test
     # And: every station is identified by its directory and assigned to the vutuv entry the owner confirmed (#185, #192)
     assert_equal %w[Commerzbank LassUnsLesen Novatec Uniquare e3AG envite], local[:work_experiences].map { |station| station[:station] }
     assert(local[:work_experiences].all? { |station| station[:vutuv_id] }, 'every station is assigned by vutuv_id')
-    assert_equal [{ title: 'Ein Artikel', url: 'https://dieterbaier.eu/articles/a.html', published_year: 2026 }], local[:publications]
+    assert_equal [{ source: 'ART-101-ein-artikel', title: 'Ein Artikel', url: 'https://dieterbaier.eu/articles/a.html', publisher: 'dieterbaier.eu',
+                    published_year: 2026, published_month: 4, description: 'Ein Artikel über Beispiele.' }], local[:publications]
     # And: LinkedIn is the one network account, code forges are website links, Threema is a messenger (owner decision, #184)
     assert_equal %w[LinkedIn], local[:social_media_accounts].map { |account| account[:provider] }
     assert_equal %w[Kontakt GitLab Sessionize GitHub Arbeitgeber], local[:links].map { |link| link[:description] }

@@ -62,7 +62,11 @@ The report is written to `build/vutuv/report.md`, the plan to
 `build/vutuv/plan.md`. Read the plan before `-Papply`: it lists every request
 with its fields, what is to clarify and what is left alone. A *Kandidat* gets
 no request until it is clarified; when the vutuv entry is the source entry,
-write its id as `vutuv_id` next to the entry in `vutuv.yaml`. The task also needs the
+write its id as `vutuv_id` next to the entry in `vutuv.yaml`. Once a
+publication is on vutuv, assign it the same way under `publications`, by its
+article ID or the `id` of the external contribution (`source`), so a later
+change of its address or title patches that entry instead of asking to be
+clarified. The task also needs the
 privacy values of `docs/howto/privacy-check.adoc`: without them it fails rather
 than writing a report. When it stops, the message names the reason, never the
 token or a response, and a report of an earlier run is removed, so no stale
@@ -114,6 +118,14 @@ The sources and the configuration:
   `tags` in `vutuv.yaml` names an unknown or excluded skill, two names vutuv
   links to one tag (also by the slug one of them gets, as `cpp` for `C++`), or
   more than vutuv holds.
+* `der externe Beitrag … hat keine id` – an external contribution in
+  `src-content/profile/cv/publications.yaml` needs an `id` (such as
+  `EXT-002-medium-thema`) before it can be assigned on vutuv; set it once and
+  never change it.
+* `ordnet unbekannte Veröffentlichung(en) zu`, `jede Zuordnung einer
+  Veröffentlichung braucht source und vutuv_id` – an assignment under
+  `publications` names neither an article ID nor the `id` of an external
+  contribution, or lacks a field.
 * `der Tag-Name von … ist eine Web- oder E-Mail-Adresse`, `hat keine Buchstaben
   oder Ziffern`, `ergibt einen Slug länger als 51 Zeichen` – vutuv would refuse
   the name; choose another under `name`.
@@ -130,6 +142,9 @@ Writing (`syncVutuvProfile -Papply`):
   removed; nothing was sent.
 * `der Zeitraum endet vor seinem Beginn` – a station would end before it
   starts; nothing was sent.
+* `kein Jahr zwischen 1900 und …`, `kein Monat von 1 bis 12`, `ein Monat ohne
+  Jahr` – a publication's date vutuv would refuse; nothing was sent. Fix the
+  date in the article metadata or in `publications.yaml`.
 * `Freigabe(n) in delete_tags zu klären; nichts gesendet` – a released tag has
   another name or number of endorsements on vutuv than when it was released,
   or is an honor tag. Nothing at all is sent while one is (owner decision,

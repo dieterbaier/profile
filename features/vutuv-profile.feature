@@ -9,7 +9,7 @@
 # The profile sources are leading; vutuv is a one-way projection of them,
 # triggered by hand (ADR-014). This slice only reads: it reports how the
 # managed fields differ. Only a proven identity counts as a match; a likeness
-# is a candidate to clarify. Writing follows in #184. Issue #183, parent #181,
+# is a candidate to clarify. Writing is in features/vutuv-sync.feature. Issues #183 and #187, parent #181,
 # quality scenario QS-008. The tests run against a stub, never against vutuv.
 
 Feature: The vutuv profile is reconciled with the profile sources without writing
@@ -103,7 +103,7 @@ Feature: The vutuv profile is reconciled with the profile sources without writin
   Scenario: The public sources map onto the managed fields
     Given the public German profile sources
     When they are read for vutuv
-    Then the headline is the profile slogan, every station has years only, and a publication keeps title, address and year
+    Then the headline is the profile slogan, every station has years only, and a publication keeps its source, title, address, publisher, year, month and summary
     And a station without a description file has none, as the owner decided for "Lass uns lesen"
     And every station is identified by its directory and assigned to the vutuv entry the owner confirmed
     And LinkedIn is the one network account, code forges are website links, Threema is a messenger
@@ -124,6 +124,8 @@ Feature: The vutuv profile is reconciled with the profile sources without writin
     And a selection naming no skill, an excluded one, two names vutuv links to one tag, a name vutuv refuses, or more than vutuv allows fails
 
   Scenario: The publications are the CV's own selection
-    Given a profile with a published German article, its English translation, a draft, and a selection naming all three
+    Given a profile with a published German article, its English translation, a draft, an external contribution, and a selection naming all four
     When the publications are read for vutuv through the CV's own selection
     Then they are what the German CV lists: the German variant once, no draft
+    And each is identified by its source and carries the CV's publisher or medium, year and month, and an article its summary
+    And an assignment of a source outside the selection is kept, one of an unknown source and an external contribution without id fail
