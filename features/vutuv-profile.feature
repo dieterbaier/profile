@@ -95,6 +95,12 @@ Feature: The vutuv profile is reconciled with the profile sources without writin
     Then the check fails naming the category, not the value, and writes no report
     And a missing privacy configuration fails the check as well
 
+  Scenario: A value of the configuration never reaches an error message
+    Given the real sources, with a synthetic private phone number pasted as the vutuv_id of an assignment
+    When the profile is checked
+    Then the check stops before the read, naming the assignment by its key and position, not by its value
+    And any other message that would show a private value names only its category
+
   Scenario: A failed request names status and path, never the token or the body
     Given a server that rejects the token with a body
     When the client reads from it

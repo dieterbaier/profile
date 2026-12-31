@@ -441,21 +441,13 @@ module VutuvProfile
                   end_year: end_year, end_month: nil, description: description(attrs, file) }
         assigned[station] ? entry.merge(vutuv_id: assigned[station]) : entry
       end
-      unknown = assigned.keys - stations.map { |entry| entry[:station] }
-      raise Error, "vutuv.yaml ordnet unbekannte Station(en) zu: #{unknown.join(', ')}." unless unknown.empty?
+      unknown_assignments!(assigned, stations.map { |entry| entry[:station] }, 'work_experiences', 'Station(en)')
 
       stations
     end
 
     def station_assignments
-      pairs = Array(@config['work_experiences']).map do |item|
-        station = item.is_a?(Hash) ? item['station'].to_s : ''
-        id = item.is_a?(Hash) ? item['vutuv_id'].to_s : ''
-        raise Error, 'vutuv.yaml: jede Zuordnung einer Station braucht station und vutuv_id.' if station.empty? || id.empty?
-
-        [station, id]
-      end
-      unique_assignments!(pairs, 'die Station')
+      assignments('work_experiences', 'station', 'einer Station')
     end
 
     # A station without pe-description-file has no description (#192); a
@@ -485,13 +477,13 @@ module VutuvProfile
     # owner confirmed, for a remote entry that only resembles the source.
     def configured_links(key)
       links = profile_links
-      Array(@config[key]).map do |item|
+      Array(@config[key]).map.with_index(1) do |item, position|
         url = links[item.fetch('attribute')].to_s.strip
         raise Error, "profileLinks.adoc setzt #{item['attribute']} nicht." if url.empty?
         raise Error, "#{item['attribute']}: keine absolute http(s)-Adresse." unless Compare.absolute_url?(url)
 
         entry = yield item, url
-        item['vutuv_id'] ? entry.merge(vutuv_id: item['vutuv_id'].to_s) : entry
+        with_vutuv_id(entry, item, key, position)
       end
     end
 
@@ -552,15 +544,26 @@ module VutuvProfile
     end
 
     def selected_tags(skills)
-      Array(@config['tags']).map do |item|
+      Array(@config['tags']).map.with_index(1) do |item, position|
         skill = item.is_a?(Hash) ? item['skill'].to_s : ''
         raise Error, "vutuv.yaml: Tag #{skill.empty? ? 'ohne skill' : skill} nennt keinen Skill der Matrix außerhalb der ausgeschlossenen Gruppen." unless skills.key?(skill)
 
         name = TagName.normalize(item['name'])
         name = TagName.normalize(skills.fetch(skill)) if name.empty?
         tag = { skill: skill, name: name }
-        item['vutuv_id'] ? tag.merge(vutuv_id: item['vutuv_id'].to_s) : tag
+        with_vutuv_id(tag, item, 'tags', position)
       end
+    end
+
+    # An assignment's vutuv_id has the form vutuv gives its ids; a message
+    # names it by its key and position, never by the value (ADR-013).
+    def with_vutuv_id(entry, item, key, position)
+      return entry unless item.key?('vutuv_id')
+
+      id = item['vutuv_id'].to_s
+      raise Error, "vutuv.yaml: die vutuv_id hat nicht die Form von vutuv (#{key}, Eintrag #{position})." unless id.match?(ID_FORMAT)
+
+      entry.merge(vutuv_id: id)
     end
 
     def check_tags!(tags)
@@ -605,34 +608,51 @@ module VutuvProfile
                   description: VutuvProfile.station_description(record[:summary]) }
         source && assigned[source] ? entry.merge(vutuv_id: assigned[source]) : entry
       end
-      unknown = assigned.keys - (known || entries.filter_map { |entry| entry[:source] })
-      raise Error, "vutuv.yaml ordnet unbekannte Veröffentlichung(en) zu: #{unknown.join(', ')}." unless unknown.empty?
+      unknown_assignments!(assigned, known || entries.filter_map { |entry| entry[:source] }, 'publications', 'Veröffentlichung(en)')
 
       inactive = assigned.except(*entries.filter_map { |entry| entry[:source] }).values
       entries.map { |entry| entry[:vutuv_id] || inactive.empty? ? entry : entry.merge(taken: inactive) }
     end
 
     def publication_assignments
-      pairs = Array(@config['publications']).map do |item|
-        source = item.is_a?(Hash) ? item['source'].to_s : ''
-        id = item.is_a?(Hash) ? item['vutuv_id'].to_s : ''
-        raise Error, 'vutuv.yaml: jede Zuordnung einer Veröffentlichung braucht source und vutuv_id.' if source.empty? || id.empty?
-
-        [source, id]
-      end
-      unique_assignments!(pairs, 'die Veröffentlichung')
+      assignments('publications', 'source', 'einer Veröffentlichung')
     end
 
-    # One entry per source and one source per entry: a second assignment
-    # would otherwise silently win, and the wrong entry be patched.
-    def unique_assignments!(pairs, what)
-      sources = pairs.map(&:first).tally.select { |_, count| count > 1 }.keys
-      raise Error, "vutuv.yaml ordnet #{what} #{sources.join(', ')} mehrfach zu." unless sources.empty?
+    # The assignments under key, as {name => vutuv_id}. One entry per source
+    # and one source per entry: a second assignment would otherwise silently
+    # win, and the wrong entry be patched. A vutuv_id has the form vutuv gives
+    # its ids. The values are not checked yet, so a message names the
+    # assignment by its key and position, never by a value (ADR-013).
+    def assignments(key, field, what)
+      pairs = Array(@config[key]).map.with_index(1) do |item, position|
+        name = item.is_a?(Hash) ? item[field].to_s : ''
+        id = item.is_a?(Hash) ? item['vutuv_id'].to_s : ''
+        if name.empty? || !id.match?(ID_FORMAT)
+          raise Error, "vutuv.yaml: jede Zuordnung #{what} braucht #{field} und eine vutuv_id in der Form von vutuv " \
+                       "(#{key}, Zuordnung #{position})."
+        end
 
-      ids = pairs.map(&:last).tally.select { |_, count| count > 1 }.keys
-      raise Error, "vutuv.yaml ordnet die vutuv-ID #{ids.join(', ')} mehreren Einträgen zu." unless ids.empty?
-
+        [name, id]
+      end
+      ['dieselbe Quelle', 'dieselbe vutuv-ID'].each_with_index do |same, index|
+        twice = positions(pairs) { |pair| pair[index] }
+        raise Error, "vutuv.yaml ordnet unter #{key} #{same} mehrfach zu (Zuordnungen #{twice.join(' und ')})." if twice
+      end
       pairs.to_h
+    end
+
+    # The positions of the first value that occurs more than once, or nil.
+    def positions(items)
+      values = items.map { |item| yield item }
+      twice = values.tally.find { |_, count| count > 1 }&.first
+      twice && values.each_index.select { |index| values[index] == twice }.map(&:next)
+    end
+
+    def unknown_assignments!(assigned, known, key, what)
+      unknown = assigned.keys.each_with_index.filter_map { |name, index| index + 1 unless known.include?(name) }
+      return if unknown.empty?
+
+      raise Error, "vutuv.yaml ordnet unbekannte #{what} zu (#{key}, Zuordnung #{unknown.join(', ')})."
     end
 
     # The selection the CV shows, from the same code (issue #154), and every
@@ -727,7 +747,8 @@ module VutuvProfile
       local.each do |item|
         next unless item[:vutuv_id] && !ids.include?(item[:vutuv_id])
 
-        raise Error, "Die Zuordnung vutuv_id #{item[:vutuv_id]} nennt keinen Eintrag auf vutuv; die Zuordnung ist veraltet."
+        name = item[:station] || item[:source] || item[:skill] || item[:url]
+        raise Error, "Die Zuordnung von #{name} per vutuv_id nennt keinen Eintrag auf vutuv; die Zuordnung ist veraltet."
       end
       # A confirmed assignment is the identity; only an entry without one is matched by its key.
       assigned = ->(item, other) { item[:vutuv_id] ? (item[:vutuv_id] == other[:id] ? :same : nil) : key.call(item, other) }
@@ -967,6 +988,22 @@ module VutuvProfile
     rescue PrivateContactData::ConfigError => e
       raise Error, "Privacy-Konfiguration unbrauchbar: #{e.message}"
     end
+
+    # A message as it may be shown: one that would hold a private value names
+    # only its category. Without a usable privacy configuration there is
+    # nothing to compare with, and the message stays as it is.
+    def safe_message(message, env)
+      check!(message, env, what: 'Die Fehlermeldung', consequence: 'ihr Text wird nicht ausgegeben')
+      message
+    rescue Error => e
+      e.message.start_with?('Die Fehlermeldung') ? e.message : message
+    end
+
+    # The same error, its message made safe to show.
+    def safe_error(error, env)
+      message = safe_message(error.message, env)
+      message == error.message ? error : error.exception(message)
+    end
   end
 
   # --- token ------------------------------------------------------------------
@@ -1036,9 +1073,9 @@ module VutuvProfile
     report.dirname.mkpath
     report.write(text, encoding: 'UTF-8')
     text
-  rescue Error
+  rescue Error => e
     report.delete if report.file?
-    raise
+    raise Privacy.safe_error(e, env)
   end
 end
 
@@ -1051,13 +1088,14 @@ if $PROGRAM_NAME == __FILE__
     parser.on('--config FILE') { |value| options[:config] = value }
   end.parse!
 
+  env = nil
   begin
     abort('Usage: vutuv-profile.rb check [--report FILE]') unless command == 'check'
     env = PrivateContactData.env_with_file(ENV, options[:env_file])
     VutuvProfile.run(root: options[:root], config_path: options[:config], report: options[:report], env: env)
     puts "vutuv-Abgleich geschrieben: #{options[:report]} (nur gelesen, nichts geschrieben)"
   rescue VutuvProfile::Error => e
-    warn "vutuv-Abgleich abgebrochen: #{e.message}"
+    warn "vutuv-Abgleich abgebrochen: #{VutuvProfile::Privacy.safe_message(e.message, env || ENV)}"
     exit 1
   end
 end

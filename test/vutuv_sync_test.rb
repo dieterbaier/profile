@@ -351,7 +351,7 @@ class VutuvSyncTest < Minitest::Test
     # And: an assignment to an id vutuv does not have stops the run
     @local[:links] = [{ url: 'https://erika.example/kontakt', description: 'Kontakt', vutuv_id: 'gone' }]
     error = assert_raises(VutuvProfile::Error) { sync(StubVutuv.new(me: me, sections: sections), apply: true) }
-    assert_includes error.message, 'vutuv_id gone nennt keinen Eintrag'
+    assert_includes error.message, 'Die Zuordnung von https://erika.example/kontakt per vutuv_id nennt keinen Eintrag'
     refute File.exist?(@plan)
   end
 
@@ -469,6 +469,23 @@ class VutuvSyncTest < Minitest::Test
     assert_includes error.message, 'fehlt.yaml fehlt'
     refute applied, 'an apply leaves no old report'
     assert_equal "veralteter Bericht\n", File.read(report)
+  end
+
+  def test_a_message_that_would_show_a_private_value_names_only_its_category
+    # Given: a report of an earlier run, and an assignment of a synthetic link that names a private address and no vutuv entry
+    report = File.join(@dir, 'report.md')
+    File.write(report, "veralteter Bericht\n")
+    @local[:links] = [{ url: 'https://erika.example/erika.privat@example.org', description: 'Kontakt', vutuv_id: 'gone' }]
+    client = StubVutuv.new(me: me, sections: sections)
+
+    # When: the profile is planned with apply
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true, report: report) }
+
+    # Then: the run fails naming the category, not the value, writes nothing and leaves no report
+    assert_includes error.message, 'Die Fehlermeldung enthielte einen privaten Wert (email'
+    refute_includes error.message.downcase, 'erika.privat'
+    assert_empty client.writes
+    refute File.exist?(report)
   end
 
   def test_a_failed_apply_still_writes_the_report
@@ -1055,6 +1072,30 @@ class VutuvSyncTest < Minitest::Test
     error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
     assert_includes error.message, 'gibt t15 zum Löschen frei, aber ein Skill ist diesem Eintrag zugeordnet'
     assert_empty client.writes
+  end
+
+  def test_two_releases_of_one_entry_stop_the_run_whatever_their_order
+    # Given: a released tag, released a second time with an endorsement it does not have, and a released station released twice
+    @local[:tags] = [{ skill: 'skill_architecture_1', name: 'Domain Driven Design' }]
+    remote = [remote_tag('t1', 'Domain Driven Design'), remote_tag('t9', 'Alt')]
+    current = { 'vutuv_id' => 't9', 'name' => 'Alt', 'endorsements' => 0 }
+    stale = current.merge('endorsements' => 1)
+    station = { 'vutuv_id' => 'w9', 'title' => 'Alt', 'organization' => 'Früher' }
+    configs = [{ 'delete_tags' => [current, stale] }, { 'delete_tags' => [stale, current] },
+               { 'delete_work_experiences' => [station, station] }]
+
+    configs.each do |releases|
+      @config = @config.merge(releases)
+      client = StubVutuv.new(me: me, sections: sections('tags' => remote.map(&:dup)))
+
+      # When: the profile is planned with apply
+      error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
+
+      # Then: the run stops naming the list and positions, and nothing is sent
+      assert_includes error.message, "gibt in #{releases.keys.first} denselben Eintrag mehrfach frei (Freigaben 1 und 2); nichts gesendet"
+      assert_empty client.writes
+      @config = @config.except(*releases.keys)
+    end
   end
 
   def test_a_tag_release_to_clarify_stops_the_run_before_the_first_write

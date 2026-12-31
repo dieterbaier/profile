@@ -82,7 +82,10 @@ It owns:
   precondition of the CV or the website; an assignment of a source that left
   the selection is kept, and its entry is then taken: another publication
   that matches it is a candidate; a source assigned twice, or an entry
-  assigned to two sources, also for the stations, fails;
+  assigned to two sources, also for the stations, fails; a `vutuv_id` has
+  the form vutuv gives its ids, and a message about an assignment names its
+  list and position, never its value; any message that would still show a
+  private value names only the category (ADR-013);
 * comparing by meaning and reporting per section what matches, what is new,
   what changed, what is only on vutuv, what is ambiguous, and what is only a
   candidate: a likeness that is not a proven identity is never reported as a
@@ -111,7 +114,9 @@ It owns:
 * deleting an imported station only when the owner released its id with its
   title and organization in `vutuv.yaml` (`delete_work_experiences`), a fresh
   read shows it so, and no station claims it, after every other request and
-  only when a read right before the DELETE still plans it;
+  only when a read right before the DELETE still plans it; an entry released
+  twice, in `delete_work_experiences` or `delete_tags`, stops the run before
+  the plan, whatever the order of the releases;
 * deleting a tag on the same terms, released in `delete_tags` with its name
   and the number of its visible endorsements, never an honor tag, and before
   the new tags are created; a released tag to clarify holds back every write

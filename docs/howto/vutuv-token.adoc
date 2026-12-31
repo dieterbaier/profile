@@ -127,9 +127,20 @@ The sources and the configuration:
   Veröffentlichung braucht source und vutuv_id` – an assignment under
   `publications` names neither an article ID nor the `id` of an external
   contribution, or lacks a field.
-* `ordnet die Veröffentlichung … mehrfach zu`, `ordnet die Station … mehrfach
-  zu`, `ordnet die vutuv-ID … mehreren Einträgen zu` – one source has two
-  assignments, or one vutuv entry is assigned twice; keep the right one.
+* `ordnet unter … dieselbe Quelle mehrfach zu`, `ordnet unter … dieselbe
+  vutuv-ID mehrfach zu` – one source has two assignments, or one vutuv entry is
+  assigned twice; keep the right one. The message names the list and the
+  positions, not the values.
+* `die vutuv_id hat nicht die Form von vutuv`, `braucht … eine vutuv_id in der
+  Form von vutuv` – a `vutuv_id` is not an id as vutuv gives it (letters,
+  digits and hyphens); copy it from the report. The message names the list and
+  the position only, so a value pasted by mistake is never shown.
+* `gibt in … denselben Eintrag mehrfach frei` – `delete_tags` or
+  `delete_work_experiences` releases one entry twice; keep one release that
+  matches what vutuv shows. Nothing was sent.
+* `Die Fehlermeldung enthielte einen privaten Wert` – a message of the run
+  would have shown a private value; it names only the category. Look for the
+  value in `vutuv.yaml` or in the sources.
 * `der Tag-Name von … ist eine Web- oder E-Mail-Adresse`, `hat keine Buchstaben
   oder Ziffern`, `ergibt einen Slug länger als 51 Zeichen` – vutuv would refuse
   the name; choose another under `name`.
@@ -174,7 +185,8 @@ Writing (`syncVutuvProfile -Papply`):
 * `keine absolute http(s)-Adresse`, `Threema-Adresse lässt sich nicht als
   Kontakt abbilden` – a source value vutuv would refuse; fix the attribute in
   `profileLinks.adoc`. A Threema ID has 8 characters of A-Z and 0-9.
-* `vutuv_id … nennt keinen Eintrag auf vutuv` – the assignment in `vutuv.yaml`
+* `Die Zuordnung von … per vutuv_id nennt keinen Eintrag auf vutuv` – the
+  assignment of that station, source, skill or link in `vutuv.yaml`
   is stale; read the report and fix or remove it.
 * `id hat ein unerwartetes Format` – vutuv returned an id that is no UUID; the
   run stops before the id is used in a request.

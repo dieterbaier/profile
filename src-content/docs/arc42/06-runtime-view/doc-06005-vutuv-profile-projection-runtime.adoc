@@ -88,7 +88,9 @@ source entries, a source that cannot be mapped (a timeframe without years, a
 missing attribute, a skill outside every group), and a privacy configuration
 that is missing or matches the report all stop the run before a report is
 written. An error names the status and the path of a request, never the token
-or a response body.
+or a response body. A message about an assignment names its list and
+position, not its value, and every message passes the privacy gate before
+it is shown: one that would hold a private value names only the category.
 
 === Scenario 3: Write the Headline, Links, Network Accounts and Messengers
 
@@ -100,6 +102,7 @@ participant "syncVutuvProfile" as Sync
 participant "vutuv API\n/api/2.0" as Vutuv
 participant "Privacy gate" as Gate
 collections "build/vutuv/plan.md" as Plan
+collections "build/vutuv/report.md" as Report
 
 Owner -> Sync : run (read token)
 Sync -> Vutuv : read /me and every section
@@ -109,8 +112,9 @@ Gate --> Sync : no private value
 Sync -> Plan : write
 Owner -> Plan : reads requests, entries to clarify
 Owner -> Sync : run -Papply (write token)
+Sync -> Report : remove the report of an earlier run
 Sync -> Vutuv : read again, plan again, gate again
-loop each planned request, released deletions last
+loop each planned request: other sections, then released tag DELETEs,\ntag POSTs, released station DELETEs last
   opt DELETE
     Sync -> Vutuv : read again, plan again: still released?
   end
@@ -118,6 +122,9 @@ loop each planned request, released deletions last
 end
 Sync -> Vutuv : read again
 Sync -> Plan : state after writing: no request left
+Sync -> Gate : report of the fresh read
+Gate --> Sync : no private value
+Sync -> Report : write afresh, also after a refused write
 @enduml
 ----
 
@@ -152,7 +159,9 @@ profile holds 15 tags at most. A released tag that gained an endorsement
 since, has another name, or is an honor tag is to clarify, and while one is,
 `-Papply` sends nothing at all (owner decision, #186): the plan shows it, and a
 read before a DELETE that finds one stops the run before any further write. A
-plan that would leave more than 15 tags stops before the first write.
+plan that would leave more than 15 tags stops before the first write, as does
+an entry released twice in `delete_tags` or `delete_work_experiences`, in
+whatever order: the second release is never passed over.
 
 A publication of the CV selection is created with title, address, publisher
 or medium, year and month and the article's summary, and no follower is told
