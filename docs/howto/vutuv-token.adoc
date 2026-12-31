@@ -55,12 +55,13 @@ build and no CI job reads the vutuv profile.
 ----
 ./gradlew checkVutuvProfile          # report, reads only
 ./gradlew syncVutuvProfile           # plan, reads only
-./gradlew syncVutuvProfile -Papply   # sends the plan
+./gradlew syncVutuvProfile -Papply   # sends the plan, then writes the report afresh
 ----
 
 The report is written to `build/vutuv/report.md`, the plan to
-`build/vutuv/plan.md`. Only `checkVutuvProfile` writes the report; after
-`-Papply` run it again to see the ids of the entries just created. Read the plan before `-Papply`: it lists every request
+`build/vutuv/plan.md`. A plan leaves the report alone; `-Papply` writes it
+afresh at the end, also when a write failed, so it shows the profile as the run
+left it, with the ids of the entries just created. Read the plan before `-Papply`: it lists every request
 with its fields, what is to clarify and what is left alone. A *Kandidat* gets
 no request until it is clarified; when the vutuv entry is the source entry,
 write its id as `vutuv_id` next to the entry in `vutuv.yaml`. Once a

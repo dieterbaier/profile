@@ -73,6 +73,17 @@ Feature: The vutuv headline, links, network accounts, messengers, stations, tags
     Then the run fails naming status and fields, sends nothing after it, and repeats nothing
     And the plan is computed again from a fresh read and lists the requests still open
 
+  Scenario: Apply writes the report afresh with the ids of the new entries
+    Given a report of an earlier run and a profile that differs from the sources
+    When the profile is planned without apply, then with apply
+    Then the plan leaves the report alone, the apply writes it afresh
+    And it names the entry just created by its vutuv id, as matching the source
+
+  Scenario: A failed apply still writes the report
+    Given a report of an earlier run and a vutuv stub that refuses the second write
+    When the profile is planned with apply
+    Then the run fails as before and says the report was written afresh from the profile as the run left it
+
   Scenario: An uncertain POST is not repeated
     Given a vutuv stub that creates the link but loses the answer
     When the profile is planned with apply

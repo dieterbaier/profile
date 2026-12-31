@@ -783,7 +783,9 @@ tasks.register('syncVutuvProfile') {
         if (token) { variables[tokenName] = token }
         def arguments = ['ruby', 'scripts/vutuv-sync.rb', 'plan',
                          '--plan', layout.buildDirectory.file('vutuv/plan.md').get().asFile.absolutePath]
-        if (apply) { arguments << '--apply' }
+        // After writing, the report of checkVutuvProfile is written afresh from
+        // the profile as the run left it.
+        if (apply) { arguments += ['--apply', '--report', layout.buildDirectory.file('vutuv/report.md').get().asFile.absolutePath] }
         execOperations.exec {
             commandLine arguments
             environment variables
