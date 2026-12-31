@@ -650,5 +650,9 @@ if $PROGRAM_NAME == __FILE__
   rescue VutuvProfile::Error => e
     warn "vutuv-Abgleich abgebrochen: #{VutuvProfile::Privacy.safe_message(e.message, env || ENV)}"
     exit 1
+  rescue StandardError => e
+    # A failure no check of this run foresaw: its text is not checked, so only its class is shown.
+    warn "vutuv-Abgleich abgebrochen: unerwarteter Fehler (#{e.class}); sein Text wird nicht ausgegeben."
+    exit 1
   end
 end

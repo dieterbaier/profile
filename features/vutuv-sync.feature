@@ -88,6 +88,7 @@ Feature: The vutuv headline, links, network accounts, messengers, stations, tags
     Given a report of an earlier run, and an assignment of a synthetic link that names a private address and no vutuv entry
     When the profile is planned with apply
     Then the run fails naming the category, not the value, writes nothing and leaves no report
+    And with a privacy configuration of only some categories, the message is not shown, only the diagnosis of the gate
 
   Scenario: A failed apply still writes the report
     Given a report of an earlier run and a vutuv stub that refuses the second write
