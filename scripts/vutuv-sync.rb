@@ -107,6 +107,7 @@ module VutuvProfile
     YEAR = [:year].freeze
     YEAR_OR_NULL = [:year_or_null].freeze
     NULL = [:null].freeze
+    TAG_NAME = [:tag_name].freeze
     STATION_ID = '[A-Za-z0-9-]+'
 
     # Every request a plan may hold, with exactly the fields it may carry and
@@ -131,16 +132,21 @@ module VutuvProfile
       ['PATCH', %r{\A/me/work_experiences/#{STATION_ID}\z}, STATION_FIELDS.merge('start_month' => NULL, 'end_month' => NULL)],
       ['DELETE', %r{\A/me/work_experiences/#{STATION_ID}\z}, {}],
       # A tag is created or linked by its name alone (VutuvWeb.ApiV2.TagController).
-      ['POST', %r{\A/me/tags\z}, { 'name' => TEXT.call(255) }],
+      ['POST', %r{\A/me/tags\z}, { 'name' => TAG_NAME }],
       ['DELETE', %r{\A/me/tags/#{STATION_ID}\z}, {}]
     ].freeze
 
     Op = Struct.new(:method, :path, :body, :section, :local, :remote, :note, keyword_init: true)
     # No request is not the same as reconciled: an entry to clarify is still
     # open, and a run that leaves one does not end as a success.
+    # A tag release that is to clarify holds back the whole run (owner
+    # decision, #186): the tags are replaced as one set, deleted before they
+    # are created, and a release that no longer holds means the set is not
+    # the one the owner released.
     Plan = Struct.new(:ops, :open, :untouched, keyword_init: true) do
       def no_requests? = ops.empty?
       def converged? = ops.empty? && open.empty?
+      def held_tag_releases = open.select { |row| row[:section] == :tags && row[:status] == :release_changed }
     end
 
     module_function
@@ -363,6 +369,12 @@ module VutuvProfile
         end
       when :null
         raise Error, "#{where} darf nur entfernt werden; nichts geschrieben." unless value.nil?
+      when :tag_name
+        raise Error, "#{where} ist leer; nichts geschrieben." unless value.is_a?(String) && !value.strip.empty?
+        raise Error, "#{where} ist nicht in der Form, die vutuv speichert; nichts geschrieben." unless value == TagName.normalize(value)
+
+        problem = TagName.problem(value)
+        raise Error, "#{where} #{problem}, vutuv lehnt ihn ab; nichts geschrieben." if problem
       end
     end
 
@@ -376,6 +388,9 @@ module VutuvProfile
                'Verwaltet werden Headline, Links, Netzwerkprofile, Messenger, Berufsstationen und Skills als Tags (`src-content/socialnetwork/vutuv.yaml`).', '',
                "## Requests: #{requests_heading(plan)}"]
       lines += list(plan.ops) { |op| request_line(op) }
+      unless plan.held_tag_releases.empty?
+        lines += ['', "Mit `-Papply` wird nichts gesendet, solange eine Freigabe in `delete_tags` zu klären ist (#{plan.held_tag_releases.size})."]
+      end
       lines += ['', "## Zu klären, kein Request: #{plan.open.size}"]
       lines += list(plan.open) { |row| "#{TITLES.fetch(row[:section])}: #{OPEN_LABELS.fetch(row[:status])}: #{describe(row)}" }
       lines += ['', "## Nur auf vutuv, wird nicht angetastet: #{plan.untouched.size}"]
@@ -433,6 +448,11 @@ module VutuvProfile
     write_plan(plan_path, Sync.render(account, plan))
     return plan unless apply
 
+    held = plan.held_tag_releases
+    unless held.empty?
+      raise Error, "#{held.size} Freigabe(n) in delete_tags zu klären; nichts gesendet. Plan in #{plan_path}."
+    end
+
     plan.ops.each_with_index do |op, index|
       confirm_release!(op, index, plan.ops.size, account, plan_path, replan) if op.method == 'DELETE'
       write_one(client, op, index, plan.ops.size, account, plan_path, replan)
@@ -464,13 +484,16 @@ module VutuvProfile
   # before each one the profile is read and planned again; only when that
   # fresh plan still deletes the entry, its release confirmed by title and
   # organization, is it sent. Otherwise the run stops and nothing more is
-  # deleted. What is left is the moment between that read and the DELETE.
+  # deleted. A tag release that is to clarify by then stops the run as well,
+  # before any further write. What is left is the moment between that read
+  # and the DELETE.
   def self.confirm_release!(op, index, total, account, plan_path, replan)
     fresh = replan.call
-    return if fresh.ops.any? { |other| other.method == 'DELETE' && other.path == op.path }
+    return if fresh.held_tag_releases.empty? && fresh.ops.any? { |other| other.method == 'DELETE' && other.path == op.path }
 
     write_plan(plan_path, Sync.render(account, fresh, heading: 'Rest-Plan vor dem Löschen'))
-    raise Error, "#{op.path}: die Freigabe ist vor dem Löschen nicht mehr bestätigt; nach #{index} von #{total} " \
+    reason = fresh.held_tag_releases.empty? ? 'die Freigabe ist' : "#{fresh.held_tag_releases.size} Freigabe(n) in delete_tags sind"
+    raise Error, "#{op.path}: #{reason} vor dem Löschen nicht mehr bestätigt; nach #{index} von #{total} " \
                  "Request(s) abgebrochen, nichts gelöscht. Neu berechneter Rest-Plan in #{plan_path}."
   end
 

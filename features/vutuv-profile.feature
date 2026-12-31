@@ -120,7 +120,8 @@ Feature: The vutuv profile is reconciled with the profile sources without writin
     Given the real skills matrix and the owner's selection in the real configuration
     When the tags are read
     Then they are the 15 selected skills, a compound named as its tag on vutuv, every other by its name in the matrix
-    And a selection naming no skill, an excluded one, two names vutuv links to one tag, or more than vutuv allows fails
+    And a name is read in the form vutuv stores it, without the hashtag sign and with single spaces
+    And a selection naming no skill, an excluded one, two names vutuv links to one tag, a name vutuv refuses, or more than vutuv allows fails
 
   Scenario: The publications are the CV's own selection
     Given a profile with a published German article, its English translation, a draft, and a selection naming all three

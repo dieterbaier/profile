@@ -69,7 +69,7 @@ module VutuvProfile
     'links' => { 'url' => :url, 'description' => :nullable, 'verified' => :optional_boolean },
     'social_media_accounts' => { 'provider' => :string, 'url' => :url, 'verified' => :optional_boolean },
     'messengers' => { 'provider' => :string, 'contact' => :string },
-    'tags' => { 'name' => :string, 'endorsements' => :count, 'honor' => :boolean },
+    'tags' => { 'name' => :string, 'slug' => :string, 'endorsements' => :count, 'honor' => :boolean },
     'publications' => { 'title' => :string, 'url' => :optional_url, 'published' => :optional_date }
   }.freeze
   DATE_FORMAT = /\A\d{4}(?:-(?:0[1-9]|1[0-2]))?\z/
@@ -115,6 +115,75 @@ module VutuvProfile
   def self.messenger_contact(provider, value)
     rule = MESSENGER_CONTACTS[provider]
     rule ? rule[:tidy].call(value.to_s) : value.to_s
+  end
+
+  # What vutuv does with a tag name it is sent (Vutuv.Tags.Tag, MatchKey,
+  # Vutuv.WebAddress and Vutuv.SlugHelpers, e85a67d), so a name it would refuse
+  # stops the run before anything is written, and the key it links a name by
+  # is the key compared here. What depends on vutuv's catalog, such as an
+  # alias, cannot be told from here; it is assigned by vutuv_id.
+  module TagName
+    # A slug runs to 60 characters, and a slug already taken gets "_" and
+    # eight characters more. Whether it is taken is vutuv's to know, so a new
+    # name is kept within the shorter bound.
+    MAX_SLUG = 60 - 9
+    SYMBOL_WORDS = [[/\A\./, 'dot'], [/(?<=[a-z0-9])#/, 'sharp'], [/(?<=[a-z0-9+])\+/, 'p'], [%r{/}, '_']].freeze
+    GERMAN_FOLDS = { 'ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss' }.freeze
+    WEBSITE_TLDS = %w[com de org info biz eu ch at ru cn uk nl fr es it pl br in
+                      tv shop store online site xyz top club casino bet vip].freeze
+    ADDRESSES = [
+      %r{(?u)<a\b[^>]*>[\s\S]*?</\p{L}+>}i,
+      %r{(?u)\[url[^\]]*\][\s\S]*?\[/url\]}i,
+      /(?u)!?\[[^\]]*\]\([^)]*\)/,
+      %r{(?u)</?\p{L}[^>]*>},
+      %r{(?u)\p{L}[\p{L}\p{Nd}+.-]*://\S+},
+      /(?u)\bwww\.\S+/i,
+      /(?u)(?:mailto:)?[\p{L}\p{Nd}._%+'-]+@[\p{L}\p{Nd}.-]+\.\p{L}{2,}/,
+      %r{(?u)\b[\p{L}\p{Nd}][\p{L}\p{Nd}-]*(?:\.[\p{L}\p{Nd}-]+)+/\S*},
+      %r{(?u)\b[\p{L}\p{Nd}][\p{L}\p{Nd}-]*(?:\.[\p{L}\p{Nd}-]+)*\.(?:#{WEBSITE_TLDS.join('|')})\b/?}i
+    ].freeze
+
+    module_function
+
+    # Tag.normalize_value: trimmed, every leading "#" dropped, white space
+    # collapsed. vutuv stores and links the name in this form.
+    def normalize(name)
+      name.to_s.strip.sub(/\A[[:space:]#]*#/, '').gsub(/[[:space:]]+/, ' ').strip
+    end
+
+    # MatchKey.normalize: zero-width characters dropped, lower case, every run
+    # of white space, "_" and "-" one "-"; no key without a letter or digit.
+    def key(name)
+      key = name.to_s.gsub(/[\u0000​‌‍﻿]/, '').downcase.gsub(/[[:space:]_-]+/, '-').gsub(/\A-+|-+\z/, '')
+      key.match?(/[a-z0-9]/) ? key : nil
+    end
+
+    # WebAddress.link_only?: nothing but addresses and punctuation.
+    def link_only?(name)
+      text = name.to_s.strip
+      return false if text.empty?
+
+      stripped = ADDRESSES.reduce(text) { |acc, pattern| acc.gsub(pattern, ' ') }
+      stripped != text && !stripped.match?(/[\p{L}\p{N}]/)
+    end
+
+    # SlugHelpers.tagify: the slug a new tag of this name gets.
+    def slug(name)
+      text = SYMBOL_WORDS.reduce(name.to_s.downcase.strip) { |acc, (pattern, word)| acc.gsub(pattern, word) }
+      text = text.gsub(Regexp.union(GERMAN_FOLDS.keys), GERMAN_FOLDS)
+      text.unicode_normalize(:nfd).gsub(/\p{Mn}/, '').gsub(/[^a-z0-9[:space:]_-]/, '')
+          .gsub(/[[:space:]-]+/, '_').gsub(/_+/, '_').gsub(/\A_+|_+\z/, '')
+    end
+
+    # Why vutuv would refuse the name, or nil.
+    def problem(name)
+      return 'hat keine Buchstaben oder Ziffern' unless key(name)
+      return 'ist eine Web- oder E-Mail-Adresse' if link_only?(name)
+      return 'ist länger als 255 Zeichen' if name.length > 255
+      return "ergibt einen Slug länger als #{MAX_SLUG} Zeichen" if slug(name).length > MAX_SLUG
+
+      nil
+    end
   end
 
   # --- reading vutuv ----------------------------------------------------------
@@ -270,7 +339,8 @@ module VutuvProfile
         provider = entry['provider'].to_s.strip
         { id: entry['id'], provider: provider, contact: VutuvProfile.messenger_contact(provider, entry['contact'].to_s.strip) }
       when 'tags'
-        { id: entry['id'], name: entry['name'].to_s.strip, endorsements: entry['endorsements'], honor: entry['honor'] == true }
+        { id: entry['id'], name: entry['name'].to_s.strip, slug: entry['slug'].to_s.strip, endorsements: entry['endorsements'],
+          honor: entry['honor'] == true }
       when 'publications'
         { id: entry['id'], title: entry['title'].to_s.strip, url: entry['url'].to_s.strip,
           published_year: year_of(entry['published']) }
@@ -467,7 +537,7 @@ module VutuvProfile
 
                       [name, value.to_s.strip]
                     end.to_h
-      selected = @config.key?('tags') ? selected_tags(skills) : skills.map { |skill, name| { skill: skill, name: name } }
+      selected = @config.key?('tags') ? selected_tags(skills) : skills.map { |skill, name| { skill: skill, name: TagName.normalize(name) } }
       check_tags!(selected)
     end
 
@@ -476,17 +546,25 @@ module VutuvProfile
         skill = item.is_a?(Hash) ? item['skill'].to_s : ''
         raise Error, "vutuv.yaml: Tag #{skill.empty? ? 'ohne skill' : skill} nennt keinen Skill der Matrix außerhalb der ausgeschlossenen Gruppen." unless skills.key?(skill)
 
-        name = item['name'].to_s.strip
-        tag = { skill: skill, name: name.empty? ? skills.fetch(skill) : name }
+        name = TagName.normalize(item['name'])
+        name = TagName.normalize(skills.fetch(skill)) if name.empty?
+        tag = { skill: skill, name: name }
         item['vutuv_id'] ? tag.merge(vutuv_id: item['vutuv_id'].to_s) : tag
       end
     end
 
     def check_tags!(tags)
-      keys = tags.map { |tag| Compare.tag_key(tag[:name]) }
-      raise Error, "vutuv.yaml: Tag-Name ohne Buchstaben oder Ziffern (#{tags[keys.index(nil)][:skill]})." if keys.include?(nil)
-
-      twice = keys.tally.select { |_, count| count > 1 }.keys
+      tags.each do |tag|
+        problem = TagName.problem(tag[:name])
+        raise Error, "vutuv.yaml: der Tag-Name von #{tag[:skill]} #{problem}; vutuv lehnt ihn ab." if problem
+      end
+      # Two names are one tag on vutuv when their keys are the same, or when
+      # one's key is the slug the other's tag gets, as "cpp" for "C++".
+      keys = tags.map { |tag| TagName.key(tag[:name]) }
+      slugs = tags.map { |tag| TagName.key(TagName.slug(tag[:name])) }
+      twice = keys.each_with_index.select do |key, index|
+        keys.each_index.any? { |other| other != index && (keys[other] == key || slugs[other] == key) }
+      end.map(&:first).uniq
       raise Error, "vutuv.yaml: mehrere Tags führen auf vutuv zum selben Tag (#{twice.join(', ')})." unless twice.empty?
       raise Error, "vutuv.yaml wählt #{tags.size} Tags; vutuv erlaubt höchstens #{MAX_TAGS}." if @config.key?('tags') && tags.size > MAX_TAGS
 
@@ -649,24 +727,22 @@ module VutuvProfile
       ours.subset?(theirs) || theirs.subset?(ours) ? :candidate : nil
     end
 
-    # A tag is the global tag vutuv links a name to: Vutuv.Tags.MatchKey
-    # (e85a67d) drops zero-width characters, lower-cases, and turns every run of
-    # white space, "_" and "-" into one "-". The same key is the same tag, which
-    # is also why vutuv shows the global tag's name, not the one sent; the same
-    # letters with the separators left out, such as "Docsascode" against
-    # "Docs as Code", is only likely.
+    # A tag is the global tag vutuv links a name to: Tag.find_by_value
+    # (e85a67d) looks the name's match key up in the name and in the slug of
+    # every global tag (TagName.key), so "cpp" is the tag "C++" with the slug
+    # cpp. The same key in either is the same tag, which is also why vutuv
+    # shows the global tag's name, not the one sent; a name matching one tag
+    # by its name and another by its slug is ambiguous. The same letters with
+    # the separators left out, such as "Docsascode" against "Docs as Code", is
+    # only likely. An alias vutuv resolves to another tag is not in the
+    # profile's data; it is assigned by vutuv_id.
     def tag_identity(local, remote)
-      ours = tag_key(local[:name])
-      theirs = tag_key(remote[:name])
-      return nil if ours.nil? || theirs.nil?
-      return :same if ours == theirs
+      ours = TagName.key(local[:name])
+      theirs = [remote[:name], remote[:slug]].filter_map { |value| TagName.key(value) }
+      return nil if ours.nil? || theirs.empty?
+      return :same if theirs.include?(ours)
 
-      ours.delete('-') == theirs.delete('-') ? :candidate : nil
-    end
-
-    def tag_key(name)
-      key = name.to_s.gsub(/[\u0000\u200B\u200C\u200D\uFEFF]/, '').downcase.gsub(/[\s_-]+/, '-').gsub(/\A-+|-+\z/, '')
-      key.match?(/[a-z0-9]/) ? key : nil
+      theirs.any? { |key| key.delete('-') == ours.delete('-') } ? :candidate : nil
     end
 
     def organization_name(name)
