@@ -79,6 +79,11 @@ Feature: The vutuv headline, links, network accounts, messengers, stations, tags
     Then the plan leaves the report alone, the apply writes it afresh
     And it names the entry just created by its vutuv id, as matching the source
 
+  Scenario: An apply that stops before reading leaves no old report
+    Given a report of an earlier run and a configuration that is missing
+    When the profile is planned with apply, and without
+    Then the apply stops on the configuration and has removed the report, a plan leaves it alone
+
   Scenario: A failed apply still writes the report
     Given a report of an earlier run and a vutuv stub that refuses the second write
     When the profile is planned with apply
@@ -277,6 +282,11 @@ Feature: The vutuv headline, links, network accounts, messengers, stations, tags
     Given two vutuv entries under the address of one source publication
     When the profile is planned with apply
     Then neither is patched, nothing is created, and the entry is ambiguous
+
+  Scenario: An entry assigned to a publication that left the selection is not taken over
+    Given the entry p1 still assigned to a source the CV no longer selects, and a new publication under its address
+    When the profile is planned with apply
+    Then p1 is neither patched nor is a second entry created, and the new publication is to clarify
 
   Scenario: A publication that left the CV selection stays on vutuv
     Given a vutuv entry of a publication the CV no longer selects

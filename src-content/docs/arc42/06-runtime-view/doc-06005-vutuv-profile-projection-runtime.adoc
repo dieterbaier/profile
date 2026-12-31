@@ -161,14 +161,17 @@ also when its address or title changed; one without an assignment is the
 vutuv entry under the same address only. The same title under another
 address, or several entries under one address, is to clarify and gets no
 request. A publication that left the CV selection stays on vutuv as an entry
-only there. A month without a year, or a year vutuv does not accept, stops
+only there, and while its assignment stays in `vutuv.yaml` no other
+publication takes the entry over: one that matches it is to clarify. A
+source assigned twice, or an entry assigned to two sources, stops the run
+before the read. A month without a year, or a year vutuv does not accept, stops
 the plan before the first write.
 
 At the end of a run with `-Papply` the report of `checkVutuvProfile` is
 written afresh from another read, so it shows the profile as the run left
 it, with the ids of the entries just created; the report of an earlier run
-is removed when the run starts. A plan without `-Papply` leaves the report
-alone.
+is removed when the run starts, before the configuration is read. A plan
+without `-Papply` leaves the report alone.
 
 === Scenario 4: A Write Fails
 

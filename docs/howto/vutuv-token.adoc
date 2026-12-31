@@ -64,7 +64,10 @@ afresh at the end, also when a write failed, so it shows the profile as the run
 left it, with the ids of the entries just created. Read the plan before `-Papply`: it lists every request
 with its fields, what is to clarify and what is left alone. A *Kandidat* gets
 no request until it is clarified; when the vutuv entry is the source entry,
-write its id as `vutuv_id` next to the entry in `vutuv.yaml`. Once a
+write its id as `vutuv_id` next to the entry in `vutuv.yaml`. Nothing on
+vutuv is a precondition for the website: a new station or publication needs
+no assignment, and an external contribution without an `id` is matched by
+its address only until it gets one. Once a
 publication is on vutuv, assign it the same way under `publications`, by its
 article ID or the `id` of the external contribution (`source`), so a later
 change of its address or title patches that entry instead of asking to be
@@ -120,14 +123,13 @@ The sources and the configuration:
   `tags` in `vutuv.yaml` names an unknown or excluded skill, two names vutuv
   links to one tag (also by the slug one of them gets, as `cpp` for `C++`), or
   more than vutuv holds.
-* `der externe Beitrag … hat keine id` – an external contribution in
-  `src-content/profile/cv/publications.yaml` needs an `id` (such as
-  `EXT-002-medium-thema`) before it can be assigned on vutuv; set it once and
-  never change it.
 * `ordnet unbekannte Veröffentlichung(en) zu`, `jede Zuordnung einer
   Veröffentlichung braucht source und vutuv_id` – an assignment under
   `publications` names neither an article ID nor the `id` of an external
   contribution, or lacks a field.
+* `ordnet die Veröffentlichung … mehrfach zu`, `ordnet die Station … mehrfach
+  zu`, `ordnet die vutuv-ID … mehreren Einträgen zu` – one source has two
+  assignments, or one vutuv entry is assigned twice; keep the right one.
 * `der Tag-Name von … ist eine Web- oder E-Mail-Adresse`, `hat keine Buchstaben
   oder Ziffern`, `ergibt einen Slug länger als 51 Zeichen` – vutuv would refuse
   the name; choose another under `name`.

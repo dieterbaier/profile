@@ -448,13 +448,14 @@ module VutuvProfile
     end
 
     def station_assignments
-      Array(@config['work_experiences']).to_h do |item|
+      pairs = Array(@config['work_experiences']).map do |item|
         station = item.is_a?(Hash) ? item['station'].to_s : ''
         id = item.is_a?(Hash) ? item['vutuv_id'].to_s : ''
         raise Error, 'vutuv.yaml: jede Zuordnung einer Station braucht station und vutuv_id.' if station.empty? || id.empty?
 
         [station, id]
       end
+      unique_assignments!(pairs, 'die Station')
     end
 
     # A station without pe-description-file has no description (#192); a
@@ -586,35 +587,52 @@ module VutuvProfile
     # ID or the 'id' of an external contribution, and assigned to its vutuv
     # entry by vutuv_id (publications: [{source:, vutuv_id:}]). An assignment
     # of a source that left the selection is kept, and its entry stays on
-    # vutuv; one that names no source at all is an error.
+    # vutuv: no other publication may take it over, so one that would is to
+    # clarify (taken). An assignment that names no source at all, a source
+    # assigned twice and an entry assigned to two sources are errors.
     def publications
       records, known = @publications ? [@publications.call(language), nil] : cv_publications
       assigned = publication_assignments
+      # An external contribution without an id is still projected, matched by
+      # its address only; it cannot be assigned until it has one. The CV, and
+      # so the website, never depends on vutuv.
       entries = records.map do |record|
-        source = record[:source].to_s
-        raise Error, "publications.yaml: der externe Beitrag '#{record[:title]}' hat keine id; ohne sie lässt er sich auf vutuv nicht zuordnen." if source.empty?
-
+        source = record[:source].to_s.empty? ? nil : record[:source].to_s
         published = record[:published]
         entry = { source: source, title: record[:title].to_s, url: record[:url].to_s,
                   publisher: VutuvProfile.text_or_nil(record[:publisher]),
                   published_year: published&.year, published_month: published&.month,
                   description: VutuvProfile.station_description(record[:summary]) }
-        assigned[source] ? entry.merge(vutuv_id: assigned[source]) : entry
+        source && assigned[source] ? entry.merge(vutuv_id: assigned[source]) : entry
       end
-      unknown = assigned.keys - (known || entries.map { |entry| entry[:source] })
+      unknown = assigned.keys - (known || entries.filter_map { |entry| entry[:source] })
       raise Error, "vutuv.yaml ordnet unbekannte Veröffentlichung(en) zu: #{unknown.join(', ')}." unless unknown.empty?
 
-      entries
+      inactive = assigned.except(*entries.filter_map { |entry| entry[:source] }).values
+      entries.map { |entry| entry[:vutuv_id] || inactive.empty? ? entry : entry.merge(taken: inactive) }
     end
 
     def publication_assignments
-      Array(@config['publications']).to_h do |item|
+      pairs = Array(@config['publications']).map do |item|
         source = item.is_a?(Hash) ? item['source'].to_s : ''
         id = item.is_a?(Hash) ? item['vutuv_id'].to_s : ''
         raise Error, 'vutuv.yaml: jede Zuordnung einer Veröffentlichung braucht source und vutuv_id.' if source.empty? || id.empty?
 
         [source, id]
       end
+      unique_assignments!(pairs, 'die Veröffentlichung')
+    end
+
+    # One entry per source and one source per entry: a second assignment
+    # would otherwise silently win, and the wrong entry be patched.
+    def unique_assignments!(pairs, what)
+      sources = pairs.map(&:first).tally.select { |_, count| count > 1 }.keys
+      raise Error, "vutuv.yaml ordnet #{what} #{sources.join(', ')} mehrfach zu." unless sources.empty?
+
+      ids = pairs.map(&:last).tally.select { |_, count| count > 1 }.keys
+      raise Error, "vutuv.yaml ordnet die vutuv-ID #{ids.join(', ')} mehreren Einträgen zu." unless ids.empty?
+
+      pairs.to_h
     end
 
     # The selection the CV shows, from the same code (issue #154), and every
@@ -843,12 +861,13 @@ module VutuvProfile
     # another address (case and surrounding space aside, as vutuv's own
     # Publication.dedup_key has it) is only likely, and so is an address that
     # only resembles it. Either is to clarify and assigned by vutuv_id (#187).
+    # An entry assigned to a source that left the selection is taken: matched
+    # by another publication it is only a candidate, never patched.
     def publication_identity(local, remote)
-      by_url = url_identity(local, remote)
-      return by_url if by_url
-
       title = ->(entry) { entry[:title].to_s.strip.downcase }
-      !title.call(local).empty? && title.call(local) == title.call(remote) ? :candidate : nil
+      found = url_identity(local, remote) ||
+              (!title.call(local).empty? && title.call(local) == title.call(remote) ? :candidate : nil)
+      found && Array(local[:taken]).include?(remote[:id]) ? :candidate : found
     end
 
     def same_link_field?(field, ours, theirs)
@@ -898,7 +917,7 @@ module VutuvProfile
       entry = station_summary(entry) if entry.key?(:start_year)
       entry = tag_summary(entry) if entry.key?(:endorsements)
       entry = publication_summary(entry) if entry.key?(:published_year)
-      entry.reject { |key, _| %i[id vutuv_id verified].include?(key) }.values.compact.map(&:to_s).reject(&:empty?).join(' | ')
+      entry.reject { |key, _| %i[id vutuv_id verified taken].include?(key) }.values.compact.map(&:to_s).reject(&:empty?).join(' | ')
             .then { |text| text.empty? ? '(leer)' : text }
             .then { |text| entry[:id] ? "#{text} [#{entry[:id]}]" : text }
     end

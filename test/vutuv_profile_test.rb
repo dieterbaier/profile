@@ -498,14 +498,30 @@ class VutuvProfileTest < Minitest::Test
                     ['EXT-001-beitrag', 'Fachmagazin 2/2026', 2026, 2, nil]],
                    projected.map { |entry| entry.values_at(:source, :publisher, :published_year, :published_month, :description) }
 
-      # And: an assignment of a source outside the selection is kept, one of an unknown source and an external contribution without id fail
-      assigned = ->(source) { config.merge('publications' => [{ 'source' => source, 'vutuv_id' => 'p1' }]) }
-      refute(VutuvProfile::Sources.new(root: root, config: assigned.call('ART-103-draft')).send(:publications).any? { |entry| entry[:vutuv_id] })
-      error = assert_raises(VutuvProfile::Error) { VutuvProfile::Sources.new(root: root, config: assigned.call('ART-999-nope')).send(:publications) }
-      assert_includes error.message, 'ordnet unbekannte Veröffentlichung(en) zu: ART-999-nope'
+      # And: one publication assigned, the newly selected one without an assignment, is read as it is, without anything on vutuv
+      assigned = ->(*pairs) { config.merge('publications' => pairs.map { |source, id| { 'source' => source, 'vutuv_id' => id } }) }
+      read = ->(cfg) { VutuvProfile::Sources.new(root: root, config: cfg).send(:publications) }
+      assert_equal [['ART-101-original', 'p1'], ['EXT-001-beitrag', nil]],
+                   read.call(assigned.call(%w[ART-101-original p1])).map { |entry| entry.values_at(:source, :vutuv_id) }
+
+      # And: an assignment of a source outside the selection is kept, and its entry is taken for every other publication
+      kept = read.call(assigned.call(%w[ART-103-draft p9]))
+      refute(kept.any? { |entry| entry[:vutuv_id] })
+      assert(kept.all? { |entry| entry[:taken] == ['p9'] })
+
+      # And: an unknown source, a source assigned twice and an entry assigned twice fail
+      {
+        'ordnet unbekannte Veröffentlichung(en) zu: ART-999-nope' => assigned.call(%w[ART-999-nope p1]),
+        'ordnet die Veröffentlichung ART-101-original mehrfach zu' => assigned.call(%w[ART-101-original p1], %w[ART-101-original p2]),
+        'ordnet die vutuv-ID p1 mehreren Einträgen zu' => assigned.call(%w[ART-101-original p1], %w[EXT-001-beitrag p1])
+      }.each do |message, invalid|
+        error = assert_raises(VutuvProfile::Error, message) { read.call(invalid) }
+        assert_includes error.message, message
+      end
+
+      # And: an external contribution without an id is still read, by its address only and without a source
       selection.call({ 'external' => external.except('id') })
-      error = assert_raises(VutuvProfile::Error) { VutuvProfile::Sources.new(root: root, config: config).send(:publications) }
-      assert_includes error.message, "der externe Beitrag 'Ein Beitrag' hat keine id"
+      assert_equal [nil, 'https://magazin.example/beitrag'], read.call(config).last.values_at(:source, :url)
     end
   end
 
@@ -539,15 +555,21 @@ class VutuvProfileTest < Minitest::Test
     assert_nil bookshop[:description]
     assert_equal ['Inhaber (nicht operativ)', 2020, 2024, '01a2c1a3-8957-707a-9817-be6afd5c3c09'],
                  bookshop.values_at(:title, :start_year, :end_year, :vutuv_id)
-    # And: every station is identified by its directory and assigned to the vutuv entry the owner confirmed (#185, #192)
-    assert_equal %w[Commerzbank LassUnsLesen Novatec Uniquare e3AG envite], local[:work_experiences].map { |station| station[:station] }
-    assert(local[:work_experiences].all? { |station| station[:vutuv_id] }, 'every station is assigned by vutuv_id')
+    # And: every station is identified by its directory, and an assignment names one vutuv entry, a station assigned twice fails; a new station needs none
+    directories = Dir.glob(File.join(ROOT, 'src-content/profile/includes/i18n/de/professional_experience/*/master.adoc')).map { |file| File.basename(File.dirname(file)) }
+    assert_equal directories.sort, local[:work_experiences].map { |station| station[:station] }
+    ids = local[:work_experiences].filter_map { |station| station[:vutuv_id] }
+    assert_equal ids.uniq, ids
+    twice = config.except('publications').merge('work_experiences' => [{ 'station' => 'Novatec', 'vutuv_id' => 'w1' }, { 'station' => 'Novatec', 'vutuv_id' => 'w2' }])
+    error = assert_raises(VutuvProfile::Error) { VutuvProfile::Sources.new(root: ROOT, config: twice, publications: cv).read }
+    assert_includes error.message, 'ordnet die Station Novatec mehrfach zu'
     assert_equal [{ source: 'ART-101-ein-artikel', title: 'Ein Artikel', url: 'https://dieterbaier.eu/articles/a.html', publisher: 'dieterbaier.eu',
                     published_year: 2026, published_month: 4, description: 'Ein Artikel über Beispiele.' }], local[:publications]
-    # And: every publication of the real CV selection is assigned to its vutuv entry by vutuv_id (#187)
+    # And: the real CV selection is read with the real assignments, each naming one vutuv entry; a new publication needs none
     real = VutuvProfile::Sources.new(root: ROOT, config: config).send(:publications)
     refute_empty real
-    assert(real.all? { |publication| publication[:vutuv_id] }, 'every selected publication is assigned by vutuv_id')
+    ids = real.filter_map { |publication| publication[:vutuv_id] }
+    assert_equal ids.uniq, ids
     # And: LinkedIn is the one network account, code forges are website links, Threema is a messenger (owner decision, #184)
     assert_equal %w[LinkedIn], local[:social_media_accounts].map { |account| account[:provider] }
     assert_equal %w[Kontakt GitLab Sessionize GitHub Arbeitgeber], local[:links].map { |link| link[:description] }
