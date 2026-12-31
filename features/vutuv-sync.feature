@@ -84,6 +84,11 @@ Feature: The vutuv headline, links, network accounts, messengers, stations, tags
     When the profile is planned with apply, and without
     Then the apply stops on the configuration and has removed the report, a plan leaves it alone
 
+  Scenario: A message that would show a private value names only its category
+    Given a report of an earlier run, and an assignment of a synthetic link that names a private address and no vutuv entry
+    When the profile is planned with apply
+    Then the run fails naming the category, not the value, writes nothing and leaves no report
+
   Scenario: A failed apply still writes the report
     Given a report of an earlier run and a vutuv stub that refuses the second write
     When the profile is planned with apply
@@ -235,6 +240,11 @@ Feature: The vutuv headline, links, network accounts, messengers, stations, tags
     Then the 14 released tags are deleted, each before the new tag is created
     And the plan named each deletion by id, name and endorsements
     And a release of a tag a skill is matched with stops the run before anything is sent
+
+  Scenario: Two releases of one entry stop the run whatever their order
+    Given a released tag, released a second time with an endorsement it does not have, and a released station released twice
+    When the profile is planned with apply
+    Then the run stops naming the list and positions, and nothing is sent
 
   Scenario: A tag release to clarify stops the run before the first write
     Given released tags, one endorsed since its release and one an honor tag, and a new selected skill

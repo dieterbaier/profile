@@ -193,17 +193,27 @@ module VutuvProfile
       tags: { key: 'delete_tags', fields: %w[name endorsements], path: '/me/tags', claimant: 'ein Skill' }
     }.freeze
 
+    # One release per entry: of two for the same id the first would be
+    # planned and the second, maybe no longer true, never looked at, so a
+    # second release stops the run whatever their order.
     def deletions(config)
       RELEASES.flat_map do |section, rule|
-        Array(config[rule[:key]]).map do |item|
+        released = Array(config[rule[:key]]).map do |item|
           fields = item.is_a?(Hash) ? item.slice('vutuv_id', *rule[:fields]) : {}
           fields = fields.transform_values { |value| value.is_a?(Integer) ? value : value.to_s.strip }
-          valid = fields.size == rule[:fields].size + 1 && fields.values.none?('') && fields['vutuv_id'].match?(ID_FORMAT)
+          valid = fields.size == rule[:fields].size + 1 && fields.values.none?('') && fields['vutuv_id'].to_s.match?(ID_FORMAT)
           valid &&= fields['endorsements'].is_a?(Integer) if section == :tags
           raise Error, "vutuv.yaml: jede Freigabe in #{rule[:key]} braucht vutuv_id, #{rule[:fields].join(' und ')}." unless valid
 
           fields.merge('section' => section)
         end
+        ids = released.map { |fields| fields['vutuv_id'] }
+        twice = ids.tally.find { |_, count| count > 1 }&.first
+        if twice
+          at = ids.each_index.select { |index| ids[index] == twice }.map(&:next)
+          raise Error, "vutuv.yaml gibt in #{rule[:key]} denselben Eintrag mehrfach frei (Freigaben #{at.join(' und ')}); nichts gesendet."
+        end
+        released
       end
     end
 
@@ -491,6 +501,14 @@ module VutuvProfile
   # with the ids of the entries just created; the report of an earlier run is
   # removed first, so a run that stops early leaves none that is stale.
   def self.sync(root:, config:, client:, plan_path:, env:, apply:, publications: nil, report: nil)
+    sync_and_report(root: root, config: config, client: client, plan_path: plan_path, env: env, apply: apply,
+                    publications: publications, report: report)
+  rescue Error => e
+    # No message of the run shows a private value, whatever its source.
+    raise Privacy.safe_error(e, env)
+  end
+
+  def self.sync_and_report(root:, config:, client:, plan_path:, env:, apply:, publications:, report:)
     report = report && apply ? Pathname.new(report) : nil
     report&.delete if report&.file?
     refresh = -> { check(root: root, config: config, client: client, report: report, env: env, publications: publications) }
@@ -616,6 +634,7 @@ if $PROGRAM_NAME == __FILE__
 
   # An apply leaves no report of an earlier run, whatever stops it.
   File.delete(options[:report]) if options[:apply] && options[:report] && File.file?(options[:report])
+  env = nil
   begin
     abort(usage) unless command == 'plan'
     env = PrivateContactData.env_with_file(ENV, options[:env_file])
@@ -629,7 +648,7 @@ if $PROGRAM_NAME == __FILE__
       puts "vutuv-Plan geschrieben: #{options[:plan]} (#{plan.ops.size} Request(s)#{open}, nichts gesendet; mit -Papply anwenden)"
     end
   rescue VutuvProfile::Error => e
-    warn "vutuv-Abgleich abgebrochen: #{e.message}"
+    warn "vutuv-Abgleich abgebrochen: #{VutuvProfile::Privacy.safe_message(e.message, env || ENV)}"
     exit 1
   end
 end

@@ -201,6 +201,29 @@ class VutuvProfileTest < Minitest::Test
     refute File.exist?(@report)
   end
 
+  def test_a_value_of_the_configuration_never_reaches_an_error_message
+    # Given: the real sources, with a synthetic private phone number pasted as the vutuv_id of an assignment
+    config = VutuvProfile.load_config(File.join(ROOT, 'src-content/socialnetwork/vutuv.yaml'))
+    phone = config.merge('publications' => [{ 'source' => 'ART-002-smarter-cicd', 'vutuv_id' => '+49 170 5550123' }])
+    client = StubClient.new(me: me, sections: remote_sections)
+    run = ->(cfg) { assert_raises(VutuvProfile::Error) { VutuvProfile.check(root: ROOT, config: cfg, client: client, report: @report, env: PRIVACY_ENV) } }
+
+    # When: the profile is checked
+    error = run.call(phone)
+
+    # Then: the check stops before the read, naming the assignment by its key and position, not by its value
+    assert_includes error.message, 'in der Form von vutuv (publications, Zuordnung 1)'
+    refute_includes error.message, '5550123'
+    assert_empty client.requests
+    refute File.exist?(@report)
+
+    # And: any other message that would show a private value names only its category
+    error = run.call(config.merge('tags' => [{ 'skill' => 'erika.privat@example.org' }]))
+    assert_includes error.message, 'Die Fehlermeldung enthielte einen privaten Wert (email'
+    refute_includes error.message.downcase, 'erika.privat'
+    refute File.exist?(@report)
+  end
+
   def test_a_failed_request_names_status_and_path_never_the_token_or_the_body
     # Given: a server that rejects the token with a body
     server = TCPServer.new('127.0.0.1', 0)
@@ -511,9 +534,9 @@ class VutuvProfileTest < Minitest::Test
 
       # And: an unknown source, a source assigned twice and an entry assigned twice fail
       {
-        'ordnet unbekannte Veröffentlichung(en) zu: ART-999-nope' => assigned.call(%w[ART-999-nope p1]),
-        'ordnet die Veröffentlichung ART-101-original mehrfach zu' => assigned.call(%w[ART-101-original p1], %w[ART-101-original p2]),
-        'ordnet die vutuv-ID p1 mehreren Einträgen zu' => assigned.call(%w[ART-101-original p1], %w[EXT-001-beitrag p1])
+        'ordnet unbekannte Veröffentlichung(en) zu (publications, Zuordnung 2)' => assigned.call(%w[ART-101-original p1], %w[ART-999-nope p2]),
+        'ordnet unter publications dieselbe Quelle mehrfach zu (Zuordnungen 1 und 2)' => assigned.call(%w[ART-101-original p1], %w[ART-101-original p2]),
+        'ordnet unter publications dieselbe vutuv-ID mehrfach zu (Zuordnungen 1 und 2)' => assigned.call(%w[ART-101-original p1], %w[EXT-001-beitrag p1])
       }.each do |message, invalid|
         error = assert_raises(VutuvProfile::Error, message) { read.call(invalid) }
         assert_includes error.message, message
@@ -562,7 +585,7 @@ class VutuvProfileTest < Minitest::Test
     assert_equal ids.uniq, ids
     twice = config.except('publications').merge('work_experiences' => [{ 'station' => 'Novatec', 'vutuv_id' => 'w1' }, { 'station' => 'Novatec', 'vutuv_id' => 'w2' }])
     error = assert_raises(VutuvProfile::Error) { VutuvProfile::Sources.new(root: ROOT, config: twice, publications: cv).read }
-    assert_includes error.message, 'ordnet die Station Novatec mehrfach zu'
+    assert_includes error.message, 'ordnet unter work_experiences dieselbe Quelle mehrfach zu (Zuordnungen 1 und 2)'
     assert_equal [{ source: 'ART-101-ein-artikel', title: 'Ein Artikel', url: 'https://dieterbaier.eu/articles/a.html', publisher: 'dieterbaier.eu',
                     published_year: 2026, published_month: 4, description: 'Ein Artikel über Beispiele.' }], local[:publications]
     # And: the real CV selection is read with the real assignments, each naming one vutuv entry; a new publication needs none
