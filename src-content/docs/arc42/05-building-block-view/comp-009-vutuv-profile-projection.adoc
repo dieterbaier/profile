@@ -85,7 +85,8 @@ It owns:
   assigned to two sources, also for the stations, fails; a `vutuv_id` has
   the form vutuv gives its ids, and a message about an assignment names its
   list and position, never its value; any message that would still show a
-  private value names only the category (ADR-013);
+  private value names only the category, and without a complete privacy
+  configuration only the diagnosis of the gate is shown (ADR-013);
 * comparing by meaning and reporting per section what matches, what is new,
   what changed, what is only on vutuv, what is ambiguous, and what is only a
   candidate: a likeness that is not a proven identity is never reported as a

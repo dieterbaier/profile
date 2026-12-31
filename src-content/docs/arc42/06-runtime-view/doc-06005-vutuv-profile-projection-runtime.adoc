@@ -91,6 +91,10 @@ written. An error names the status and the path of a request, never the token
 or a response body. A message about an assignment names its list and
 position, not its value, and every message passes the privacy gate before
 it is shown: one that would hold a private value names only the category.
+The check fails closed: without a complete, usable privacy configuration the
+message is not shown, only the diagnosis of the gate, and a failure no check
+foresaw shows its class, not its text. A managed link, account or messenger
+that is no mapping with its fields stops the run by its list and position.
 
 === Scenario 3: Write the Headline, Links, Network Accounts and Messengers
 

@@ -141,6 +141,14 @@ The sources and the configuration:
 * `Die Fehlermeldung enthielte einen privaten Wert` – a message of the run
   would have shown a private value; it names only the category. Look for the
   value in `vutuv.yaml` or in the sources.
+* `Privacy-Konfiguration ohne …-Wert …; ihr Text wird nicht ausgegeben` – the
+  run stopped, and without a complete privacy configuration its message
+  cannot be checked, so it is withheld; complete `PRIVACY_CHECK_VALUES` or
+  `CONTACT_*` in `.env` and run again to see it.
+* `jeder Eintrag unter … braucht … (Eintrag …)` – an entry under `links`,
+  `social_media_accounts` or `messengers` is no mapping with its fields.
+* `unerwarteter Fehler (…); sein Text wird nicht ausgegeben` – a failure no
+  check foresaw; its text is withheld because it was not checked.
 * `der Tag-Name von … ist eine Web- oder E-Mail-Adresse`, `hat keine Buchstaben
   oder Ziffern`, `ergibt einen Slug länger als 51 Zeichen` – vutuv would refuse
   the name; choose another under `name`.

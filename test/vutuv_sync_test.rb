@@ -486,6 +486,17 @@ class VutuvSyncTest < Minitest::Test
     refute_includes error.message.downcase, 'erika.privat'
     assert_empty client.writes
     refute File.exist?(report)
+
+    # And: with a privacy configuration of only some categories, the message is not shown, only the diagnosis of the gate
+    File.write(report, "veralteter Bericht\n")
+    error = assert_raises(VutuvProfile::Error) do
+      sync(client, apply: true, report: report, env: { 'PRIVACY_CHECK_VALUES' => 'email: erika.privat@example.org' })
+    end
+    assert_includes error.message, 'Privacy-Konfiguration ohne'
+    refute_includes error.message.downcase, 'erika.privat'
+    assert_empty client.writes
+    refute File.exist?(report)
+    refute File.exist?(@plan)
   end
 
   def test_a_failed_apply_still_writes_the_report

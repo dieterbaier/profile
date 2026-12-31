@@ -100,6 +100,8 @@ Feature: The vutuv profile is reconciled with the profile sources without writin
     When the profile is checked
     Then the check stops before the read, naming the assignment by its key and position, not by its value
     And any other message that would show a private value names only its category
+    And with a privacy configuration of only some categories, the message is not shown, only the diagnosis of the gate
+    And a managed link that is no mapping stops the run by its key and position, not by its value
 
   Scenario: A failed request names status and path, never the token or the body
     Given a server that rejects the token with a body

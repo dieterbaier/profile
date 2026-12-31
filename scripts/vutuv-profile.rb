@@ -477,8 +477,13 @@ module VutuvProfile
     # owner confirmed, for a remote entry that only resembles the source.
     def configured_links(key)
       links = profile_links
+      required = key == 'links' ? %w[attribute description] : %w[attribute provider]
       Array(@config[key]).map.with_index(1) do |item, position|
-        url = links[item.fetch('attribute')].to_s.strip
+        unless item.is_a?(Hash) && required.all? { |field| item[field].is_a?(String) && !item[field].strip.empty? }
+          raise Error, "vutuv.yaml: jeder Eintrag unter #{key} braucht #{required.join(' und ')} (Eintrag #{position})."
+        end
+
+        url = links[item['attribute']].to_s.strip
         raise Error, "profileLinks.adoc setzt #{item['attribute']} nicht." if url.empty?
         raise Error, "#{item['attribute']}: keine absolute http(s)-Adresse." unless Compare.absolute_url?(url)
 
@@ -990,13 +995,14 @@ module VutuvProfile
     end
 
     # A message as it may be shown: one that would hold a private value names
-    # only its category. Without a usable privacy configuration there is
-    # nothing to compare with, and the message stays as it is.
+    # only its category. Fail-closed: without a complete, usable privacy
+    # configuration the message cannot be checked, so the diagnosis of the
+    # gate is shown instead, which names categories and lines, never a value.
     def safe_message(message, env)
       check!(message, env, what: 'Die Fehlermeldung', consequence: 'ihr Text wird nicht ausgegeben')
       message
     rescue Error => e
-      e.message.start_with?('Die Fehlermeldung') ? e.message : message
+      e.message
     end
 
     # The same error, its message made safe to show.
@@ -1096,6 +1102,10 @@ if $PROGRAM_NAME == __FILE__
     puts "vutuv-Abgleich geschrieben: #{options[:report]} (nur gelesen, nichts geschrieben)"
   rescue VutuvProfile::Error => e
     warn "vutuv-Abgleich abgebrochen: #{VutuvProfile::Privacy.safe_message(e.message, env || ENV)}"
+    exit 1
+  rescue StandardError => e
+    # A failure no check of this run foresaw: its text is not checked, so only its class is shown.
+    warn "vutuv-Abgleich abgebrochen: unerwarteter Fehler (#{e.class}); sein Text wird nicht ausgegeben."
     exit 1
   end
 end

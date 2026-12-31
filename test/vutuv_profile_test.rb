@@ -222,6 +222,24 @@ class VutuvProfileTest < Minitest::Test
     assert_includes error.message, 'Die Fehlermeldung enthielte einen privaten Wert (email'
     refute_includes error.message.downcase, 'erika.privat'
     refute File.exist?(@report)
+
+    # And: with a privacy configuration of only some categories, the message is not shown, only the diagnosis of the gate
+    partial = { 'PRIVACY_CHECK_VALUES' => 'email: erika.privat@example.org' }
+    error = assert_raises(VutuvProfile::Error) do
+      VutuvProfile.check(root: ROOT, config: config.merge('tags' => [{ 'skill' => 'erika.privat@example.org' }]), client: client,
+                         report: @report, env: partial)
+    end
+    assert_includes error.message, 'Privacy-Konfiguration ohne'
+    assert_includes error.message, 'ihr Text wird nicht ausgegeben'
+    refute_includes error.message.downcase, 'erika.privat'
+    refute File.exist?(@report)
+
+    # And: a managed link that is no mapping stops the run by its key and position, not by its value
+    error = run.call(config.merge('links' => ['erika.privat@example.org']))
+    assert_includes error.message, 'jeder Eintrag unter links braucht attribute und description (Eintrag 1)'
+    refute_includes error.message.downcase, 'erika.privat'
+    assert_empty client.requests
+    refute File.exist?(@report)
   end
 
   def test_a_failed_request_names_status_and_path_never_the_token_or_the_body
