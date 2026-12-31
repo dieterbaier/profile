@@ -874,7 +874,7 @@ module VutuvProfile
                'Verglichen werden die verwalteten Felder (`src-content/socialnetwork/vutuv.yaml`) mit den öffentlichen deutschen Quellen.',
                'Biografien und angehefteter Beitrag sind nicht Teil davon; sie laufen über `generateSocialNetworkProfiles`.',
                'Berufsstationen mit Rolle, Organisation, Jahren und Beschreibung; ein Monat auf vutuv ist eine Abweichung (#185).',
-               'Grenzen dieses Abgleichs: Veröffentlichungen nur mit Titel, Adresse und Jahr (#187).',
+               'Veröffentlichungen mit Titel, Adresse, Verlag, Jahr, Monat und Beschreibung, je Quelle per vutuv_id zuzuordnen (#187).',
                'Ein Kandidat ist nur ähnlich und wird erst nach Klärung zugeordnet.']
       comparison.each do |section, rows|
         counts = STATUS_LABELS.keys.filter_map { |status| (n = rows.count { |row| row.status == status }).positive? ? "#{n} #{STATUS_LABELS[status]}" : nil }

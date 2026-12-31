@@ -199,4 +199,14 @@ delete_work_experiences:
 # entry, and the same title under another address is to clarify. An
 # assignment of a source that left the CV selection may stay; its entry stays
 # on vutuv.
-publications: []
+publications:
+  - source: EXT-001-it-spektrum-spec-driven
+    vutuv_id: 01a2cb5f-689e-7056-b034-954529eca9cb
+  - source: ART-006-ai-harness
+    vutuv_id: 01a2cb5f-6922-7f06-86aa-1d1d221a6493
+  - source: ART-005-ai-als-assistent
+    vutuv_id: 01a2cb5f-698f-70ac-bb6e-467b27f559b2
+  - source: ART-003-doc-as-code
+    vutuv_id: 01a2cb5f-6a08-7b47-960f-cc8e2985b1d9
+  - source: ART-002-smarter-cicd
+    vutuv_id: 01a2cb5f-6a70-7bc6-bccd-bf67e6972ec4
