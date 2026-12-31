@@ -335,3 +335,15 @@ lokalen Prüfung genau dieser Vertrag.
 
 Auslöser wäre der nächste Eingriff in den privaten Checkout oder ein Fehlschlag
 in CI.
+
+=== COMP-009, DOC-06005 und QS-008 stehen noch auf `proposed` (2026-12-31)
+
+Mit #181 ist die vutuv-Projektion vollständig integriert, ADR-014 ist
+angenommen. Die drei Artefakte, die sie beschreiben, haben weiterhin
+`status: proposed`. Der Convergence Check hat sie bewusst nicht als angenommen
+gewertet, weil die Annahme beim Owner liegt. Nach der Arbeitsvereinbarung vom
+23. Dezember steht eine Annahme am Issue oder PR, bevor ein Artefakt auf
+`accepted` geht.
+
+Der Faden lebt über das geschlossene Epic hinaus. Auslöser ist die nächste
+Änderung an der Projektion, oder eine Durchsicht, die die Annahme festhält.

@@ -1,0 +1,63 @@
+== Day 24 — 31 December 2026: Was nach dem Apply gilt
+
+Am 31. Dezember wurde #181 abgeschlossen: Das vutuv-Profil wird jetzt per API
+aus den Profilquellen gepflegt. Der 30. Dezember hat keinen eigenen Eintrag,
+weil die Sitzung über den Tageswechsel lief und erst heute endet. Seine Commits
+stehen auf `main`: #180, #183, #184, #185, #190 und #192, dazu der erste Commit
+von #186 (`7eec417`). Heute kamen der zweite Commit von #186 (`53c28a1`, PR #195)
+und #187 mit PR #196 (`945b80b` bis `73727cc`) dazu. Nach einem unabhängigen
+Convergence Check über das ganze Epic folgte noch PR #197 (`2cdfd74`,
+`cf34e89`). Ich habe mit `-Papply` die fünf ausgewählten Veröffentlichungen auf
+vutuv angelegt, und ein Plan danach war leer. #181 ist geschlossen.
+
+=== Der Bericht nach dem Apply war der vom Vortag
+
+Nach dem Apply erschienen die Veröffentlichungen auf vutuv.de. In
+`build/vutuv/report.md` fand ich aber keine ihrer IDs, dafür alte Einträge bei
+den Stationen. Der Bericht stammte von einem Lauf am Vortag. Nur
+`checkVutuvProfile` schreibt ihn, `syncVutuvProfile` schreibt `plan.md`.
+
+Plausibel war die Annahme, weil beide Tasks nach `build/vutuv/` schreiben und
+der Apply am Ende vutuv ohnehin neu liest. Gesagt hatte mir das der Assistent
+nicht. Ich hatte nach dem Unterschied der beiden Tasks gefragt und
+entschieden, dass `-Papply` den Bericht mit erneuert, weil er danach ja aktuell
+sein sollte. Seit `c338240` entfernt ein Apply den alten Bericht zu Beginn und
+schreibt ihn am Ende neu, auch nach einem abgelehnten Write.
+
+=== Der Test verlangte einen Write auf vutuv
+
+Der Test gegen die echten Quellen prüfte, dass jede Veröffentlichung im CV eine
+`vutuv_id` hat. Am Tag des Apply stimmte das. Das Review von PR #196 zeigte die
+Folge: Mit dem nächsten veröffentlichten Artikel wäre `testAll` rot geworden,
+bis jemand auf vutuv geschrieben hätte. Derselbe Fehler steckte seit #185 im
+Test der Stationen, mit fester Liste und Pflicht-ID je Station. Ein externer
+Beitrag ohne `id` brach zudem den Abgleich ab.
+
+Plausibel war der Test, weil er den Zustand nach dem Apply festhielt, also
+genau das, was an diesem Tag zu prüfen war. Ein Test im Repository prüft aber
+jeden künftigen Stand. Meine Vorgabe dazu war: vutuv darf keine Voraussetzung
+für die Veröffentlichung auf meiner Webseite werden. Seit `73727cc` prüfen die
+Tests nur, dass die Zuordnungen widerspruchsfrei sind. Ein Beitrag ohne `id`
+wird über seine Adresse abgeglichen.
+
+=== Dieselbe Regel galt für eine Liste und nicht für die daneben
+
+In PR #196 wurden doppelte Zuordnungen eindeutig gemacht. Die Löschfreigaben
+in `delete_tags` und `delete_work_experiences` haben dieselbe Form, eine
+`vutuv_id` je Eintrag, und blieben ohne Prüfung. Bei zwei Freigaben derselben
+ID wurde nur die erste angesehen. Der Convergence Check fand das als F1.
+Gefunden hat es erst der Blick über das ganze Epic, nicht das Review des
+einzelnen PRs. Behoben ist es in `2cdfd74`.
+
+=== Die Sicherung, die bei fehlender Konfiguration aufging
+
+Für F2 durchläuft jede Fehlermeldung vor der Ausgabe das Privacy-Gate. Die
+erste Fassung in `2cdfd74` gab bei unvollständiger Privacy-Konfiguration den
+Originaltext aus. Ihr Kommentar begründete das so: Ohne Werte gebe es nichts zu
+vergleichen. Plausibel war das, weil der Lauf in diesem Fall ohnehin abbricht.
+Das Review von PR #197 zeigte den Fall, in dem es falsch ist: Ist nur die
+E-Mail-Adresse konfiguriert und steht sie in einer Meldung, bricht das Gate
+wegen der fehlenden Kategorien ab, und die Meldung geht mit dem Wert hinaus.
+Seit `cf34e89` erscheint dann nur die Diagnose des Gates.
+
+Der Tag ist geschlossen.

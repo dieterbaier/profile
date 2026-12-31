@@ -209,3 +209,10 @@ Befehle stehen nicht in einer Kette ohne Prüfung.:: Kosten: Nach dem
 gescheiterten Merge von PR #176 setzte der folgende Befehl `issue_172` auf ein
 `main` ohne #176 und lief in einen Konflikt. Das Rebase wurde abgebrochen,
 bevor etwas gepusht war (23. Dezember 2026).
+
+Ein Test gegen die echten Quellen prüft, dass Zuordnungen zu einem fremden
+System widerspruchsfrei sind, nie dass sie vollständig sind.:: Kosten: Der
+Test aus PR #196 verlangte für jede Veröffentlichung im CV eine `vutuv_id`,
+der Test der Stationen seit #185 ebenso. Der nächste veröffentlichte Artikel
+hätte `testAll` rot gemacht, bis jemand auf vutuv geschrieben hätte
+(31. Dezember 2026, `73727cc`).

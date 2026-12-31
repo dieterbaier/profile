@@ -69,6 +69,8 @@ include::2026-12-23-was-der-bericht-verriet.adoc[]
 
 include::2026-12-24-was-die-suche-nicht-fand.adoc[]
 
+include::2026-12-31-was-nach-dem-apply-gilt.adoc[]
+
 include::toolkit-validation.adoc[]
 
 include::working-agreements.adoc[]
