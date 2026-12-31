@@ -183,12 +183,12 @@ class VutuvSyncTest < Minitest::Test
     }.merge(overrides)
   end
 
-  def sync(client, apply:, env: PRIVACY_ENV)
+  def sync(client, apply:, env: PRIVACY_ENV, report: nil)
     local = @local
     sources = Object.new
     sources.define_singleton_method(:read) { local }
     VutuvProfile::Sources.stub(:new, sources) do
-      VutuvProfile.sync(root: ROOT, config: @config, client: client, plan_path: @plan, env: env, apply: apply)
+      VutuvProfile.sync(root: ROOT, config: @config, client: client, plan_path: @plan, env: env, apply: apply, report: report)
     end
   end
 
@@ -426,6 +426,44 @@ class VutuvSyncTest < Minitest::Test
     assert_includes text, '`POST /me/links`'
     assert_includes text, '`PATCH /me/social_media_accounts/s1`'
     refute_includes text, '`PATCH /me` '
+  end
+
+  def test_apply_writes_the_report_afresh_with_the_ids_of_the_new_entries
+    # Given: a report of an earlier run and a profile that differs from the sources
+    report = File.join(@dir, 'report.md')
+    File.write(report, "veralteter Bericht\n")
+    client = StubVutuv.new(me: me, sections: sections)
+
+    # When: the profile is planned without apply, then with apply
+    sync(client, apply: false, report: report)
+    untouched = File.read(report)
+    sync(client, apply: true, report: report)
+
+    # Then: the plan leaves the report alone, the apply writes it afresh
+    assert_equal "veralteter Bericht\n", untouched
+    text = File.read(report)
+    refute_includes text, 'veralteter Bericht'
+    assert_includes text, 'Erzeugt von `./gradlew checkVutuvProfile`'
+
+    # And: it names the entry just created by its vutuv id, as matching the source
+    assert_includes text, 'übereinstimmend: Quelle `https://erika.example/kontakt | Kontakt` · vutuv `https://erika.example/kontakt | Kontakt [n1]`'
+  end
+
+  def test_a_failed_apply_still_writes_the_report
+    # Given: a report of an earlier run and a vutuv stub that refuses the second write
+    report = File.join(@dir, 'report.md')
+    File.write(report, "veralteter Bericht\n")
+    client = StubVutuv.new(me: me, sections: sections, fail_on: 2, failure: :refused)
+
+    # When: the profile is planned with apply
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true, report: report) }
+
+    # Then: the run fails as before and says the report was written afresh from the profile as the run left it
+    assert_includes error.message, 'POST /me/links: HTTP 422 (Felder: value)'
+    assert_includes error.message, "Bericht erneuert: #{report}"
+    text = File.read(report)
+    assert_includes text, 'Links: 1 neu (nur in den Quellen)'
+    refute_includes text, 'veralteter Bericht'
   end
 
   def test_an_uncertain_post_is_not_repeated

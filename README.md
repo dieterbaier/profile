@@ -381,7 +381,7 @@ stays on vutuv (#187). Every run reads the profile fresh and plans from that rea
 
 ```bash
 ./gradlew syncVutuvProfile           # build/vutuv/plan.md, sends nothing
-./gradlew syncVutuvProfile -Papply   # sends the plan with the write token
+./gradlew syncVutuvProfile -Papply   # sends the plan with the write token, then writes the report afresh
 ```
 
 Only proven identities are written; a candidate or an ambiguous entry is

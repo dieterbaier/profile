@@ -467,7 +467,7 @@ module VutuvProfile
   # The command line run. The plan of an earlier run is removed first, so a run
   # that fails at any step leaves none to act on. Only --apply uses the write
   # token.
-  def self.sync_run(root:, config_path:, plan_path:, env:, apply:)
+  def self.sync_run(root:, config_path:, plan_path:, env:, apply:, report: nil)
     # .env is read as a whole; the token this run does not use is dropped
     # first, so a plan never holds the write token and an apply never the
     # read token.
@@ -477,13 +477,45 @@ module VutuvProfile
     config = load_config(config_path)
     client_class = apply ? WriteClient : ReadOnlyClient
     client = client_class.production(api_base: config.fetch('api_base')) { Token.fetch(env, config, write: apply) }
-    sync(root: root, config: config, client: client, plan_path: plan_path, env: env, apply: apply)
+    sync(root: root, config: config, client: client, plan_path: plan_path, env: env, apply: apply, report: report)
   end
 
   # Plans and, with apply, writes. Returns the plan that was written to
   # plan_path: the plan of this run, or after a successful apply the plan of
-  # the read that follows it, which is empty.
-  def self.sync(root:, config:, client:, plan_path:, env:, apply:, publications: nil)
+  # the read that follows it, which is empty. With apply and a report path,
+  # the report of checkVutuvProfile is written afresh at the end, whether the
+  # writes succeeded or not, so it shows the profile as the run left it,
+  # with the ids of the entries just created; the report of an earlier run is
+  # removed first, so a run that stops early leaves none that is stale.
+  def self.sync(root:, config:, client:, plan_path:, env:, apply:, publications: nil, report: nil)
+    report = report && apply ? Pathname.new(report) : nil
+    report&.delete if report&.file?
+    refresh = -> { check(root: root, config: config, client: client, report: report, env: env, publications: publications) }
+    begin
+      after = send_plan(root: root, config: config, client: client, plan_path: plan_path, env: env, apply: apply,
+                        publications: publications)
+    rescue Error => e
+      raise unless report
+
+      note = begin
+        refresh.call
+        " Bericht erneuert: #{report}."
+      rescue Error => r
+        " Der Bericht wurde nicht erneuert (#{r.message})."
+      end
+      raise Error, "#{e.message}#{note}"
+    end
+    return after unless report
+
+    begin
+      refresh.call
+    rescue Error => e
+      raise Error, "vutuv geschrieben, aber der Bericht wurde nicht erneuert: #{e.message}"
+    end
+    after
+  end
+
+  def self.send_plan(root:, config:, client:, plan_path:, env:, apply:, publications:)
     plan_path = Pathname.new(plan_path)
     plan_path.delete if plan_path.file?
     account = config.fetch('account')
@@ -570,21 +602,23 @@ if $PROGRAM_NAME == __FILE__
   command = ARGV.shift
   options = { root: Dir.pwd, config: 'src-content/socialnetwork/vutuv.yaml', plan: 'build/vutuv/plan.md', env_file: '.env',
               apply: false }
-  usage = 'Usage: vutuv-sync.rb plan [--apply] [--plan FILE]'
+  usage = 'Usage: vutuv-sync.rb plan [--apply] [--plan FILE] [--report FILE]'
   OptionParser.new do |parser|
     parser.banner = usage
     parser.on('--plan FILE') { |value| options[:plan] = value }
     parser.on('--config FILE') { |value| options[:config] = value }
     parser.on('--apply') { options[:apply] = true }
+    parser.on('--report FILE') { |value| options[:report] = value }
   end.parse!
 
   begin
     abort(usage) unless command == 'plan'
     env = PrivateContactData.env_with_file(ENV, options[:env_file])
     plan = VutuvProfile.sync_run(root: options[:root], config_path: options[:config], plan_path: options[:plan], env: env,
-                                 apply: options[:apply])
+                                 apply: options[:apply], report: options[:report])
     if options[:apply]
-      puts "vutuv geschrieben; das Profil entspricht den Quellen. Stand: #{options[:plan]}"
+      report = options[:report] ? ", Bericht: #{options[:report]}" : ''
+      puts "vutuv geschrieben; das Profil entspricht den Quellen. Stand: #{options[:plan]}#{report}"
     else
       open = plan.open.empty? ? '' : ", #{plan.open.size} zu klären"
       puts "vutuv-Plan geschrieben: #{options[:plan]} (#{plan.ops.size} Request(s)#{open}, nichts gesendet; mit -Papply anwenden)"

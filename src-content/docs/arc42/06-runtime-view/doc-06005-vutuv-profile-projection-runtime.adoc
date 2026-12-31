@@ -164,6 +164,12 @@ request. A publication that left the CV selection stays on vutuv as an entry
 only there. A month without a year, or a year vutuv does not accept, stops
 the plan before the first write.
 
+At the end of a run with `-Papply` the report of `checkVutuvProfile` is
+written afresh from another read, so it shows the profile as the run left
+it, with the ids of the entries just created; the report of an earlier run
+is removed when the run starts. A plan without `-Papply` leaves the report
+alone.
+
 === Scenario 4: A Write Fails
 
 A refused write (`HTTP 4xx`, which vutuv did not apply) and a write whose
@@ -172,8 +178,9 @@ or any other error after the request left) both stop the run. Nothing is repeate
 The profile is read again and the remaining plan is computed and checked by the
 gate; it shows whether an uncertain POST created its entry, so the next run
 does not create it twice. When that read fails as well, no plan is left, and
-the owner runs the plan again once vutuv answers. The task does not report
-success in either case.
+the owner runs the plan again once vutuv answers. The report is written
+afresh in either case, and the message says whether it was. The task does not
+report success in either case.
 
 === Limits
 

@@ -100,7 +100,8 @@ It owns:
   vutuv's limits, a station's period included (no end before the start, as
   the entry has it once patched) and a publication's date (a year from 1900
   to the next one, a month only with a year); sending the plan only with `-Papply`, one request at a time,
-  never repeating one, and reading again afterwards; a run that leaves an entry
+  never repeating one, and reading again afterwards, the report then written
+  afresh from that read, also after a failed write; a run that leaves an entry
   to clarify does not end as a success;
 * deleting an imported station only when the owner released its id with its
   title and organization in `vutuv.yaml` (`delete_work_experiences`), a fresh
@@ -154,7 +155,7 @@ It does not own:
 | Input | the read token from `VUTUV_TOKEN` (environment or `.env`) or the macOS keychain item `vutuv-profile`; for `-Papply` only, the write token from `VUTUV_WRITE_TOKEN` or `vutuv-profile-write`; never an argument. Set-up: `docs/howto/vutuv-token.adoc`
 | Input | the privacy values of ADR-013 from the environment or `.env`
 | Input | the vutuv API
-| Output | `build/vutuv/report.md` and `build/vutuv/plan.md`, not deployed
+| Output | `build/vutuv/report.md` (by `checkVutuvProfile`, and afresh at the end of `-Papply`) and `build/vutuv/plan.md`, not deployed
 | Output | with `-Papply`: the headline, links, network accounts, messengers, stations, tags and publications on vutuv; released stations and tags deleted
 |===
 
