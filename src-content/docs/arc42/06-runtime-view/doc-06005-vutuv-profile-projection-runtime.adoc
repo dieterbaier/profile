@@ -67,8 +67,8 @@ A remote entry is matched with a source entry by a proven identity: for a
 station without an assignment, an entry that already is it in every compared
 field; the same address up to the case of scheme and
 host, a default port and an empty path (userinfo, path, query and fragment stay
-exact), the same provider with the same handle or contact, the same tag name
-up to case. A likeness, such as a station entry of the same organization or
+exact), the same provider with the same handle or contact, a tag whose name or slug
+has the match key of the selected name. A likeness, such as a station entry of the same organization or
 one organization name inside the other, whatever role and years, http against https, a trailing slash below the root, or
 the same provider with another handle or contact, makes the entry a candidate
 to clarify, never a match. A proven entry outranks the ones that only resemble
@@ -140,13 +140,19 @@ the run stops and nothing more is deleted. A station that would end before it
 starts, as vutuv would have it once patched, stops the plan before the first
 write.
 
-A tag is created by its name alone; vutuv links it to the global tag with the
-same match key and shows that tag's name, which is therefore the same tag on
-the next run. A tag the owner released by id, name and number of endorsements
-is deleted on the same terms as a station, but before the new tags are
-created, because a profile holds 15 tags at most; one that gained an
-endorsement since, and an honor tag, are to clarify. A plan that would leave
-more than 15 tags stops before the first write.
+A tag is created by its name alone, in the form vutuv stores it (no leading
+`#`, single spaces); vutuv links it to the global tag whose name or slug has
+the same match key and shows that tag's name, which is therefore the same tag
+on the next run. A name vutuv refuses (no letter or digit, nothing but a web
+or e-mail address, longer than 255 characters, a slug longer than 51) stops
+the run before the first write, as do two names vutuv would link to one tag.
+A tag the owner released by id, name and number of endorsements is deleted on
+the same terms as a station, but before the new tags are created, because a
+profile holds 15 tags at most. A released tag that gained an endorsement
+since, has another name, or is an honor tag is to clarify, and while one is,
+`-Papply` sends nothing at all (owner decision, #186): the plan shows it, and a
+read before a DELETE that finds one stops the run before any further write. A
+plan that would leave more than 15 tags stops before the first write.
 
 === Scenario 4: A Write Fails
 
@@ -166,5 +172,8 @@ website through `rel="me"` is checked on the platform, not here; changing the
 address of a verified link drops vutuv's mark, and the plan says so. A
 deleted station cannot be restored by the projection, and an edit made on
 vutuv between the last read and a DELETE is not seen; its release in
-`vutuv.yaml` is the owner's decision. The publications are written by
+`vutuv.yaml` is the owner's decision. The endorsements of a tag are those
+vutuv counts as visible; one by a hidden or unconfirmed account is not in the
+number the release is confirmed by. An alias vutuv resolves a name to is not
+in the profile's data either; such a tag is assigned by `vutuv_id`. The publications are written by
 https://github.com/dieterbaier/profile/issues/187[#187].

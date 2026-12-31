@@ -112,7 +112,11 @@ The sources and the configuration:
 * `Tag … nennt keinen Skill der Matrix`, `mehrere Tags führen auf vutuv zum
   selben Tag`, `wählt … Tags; vutuv erlaubt höchstens 15` – the selection under
   `tags` in `vutuv.yaml` names an unknown or excluded skill, two names vutuv
-  links to one tag, or more than vutuv holds.
+  links to one tag (also by the slug one of them gets, as `cpp` for `C++`), or
+  more than vutuv holds.
+* `der Tag-Name von … ist eine Web- oder E-Mail-Adresse`, `hat keine Buchstaben
+  oder Ziffern`, `ergibt einen Slug länger als 51 Zeichen` – vutuv would refuse
+  the name; choose another under `name`.
 
 Writing (`syncVutuvProfile -Papply`):
 
@@ -126,10 +130,17 @@ Writing (`syncVutuvProfile -Papply`):
   removed; nothing was sent.
 * `der Zeitraum endet vor seinem Beginn` – a station would end before it
   starts; nothing was sent.
+* `Freigabe(n) in delete_tags zu klären; nichts gesendet` – a released tag has
+  another name or number of endorsements on vutuv than when it was released,
+  or is an honor tag. Nothing at all is sent while one is (owner decision,
+  #186); update or drop the release and plan again.
+* `POST /me/tags: name … vutuv lehnt ihn ab`, `ist nicht in der Form, die vutuv
+  speichert` – a tag name in the plan vutuv would refuse or store differently;
+  nothing was sent.
 * `das Profil hätte danach … Tags, vutuv erlaubt höchstens 15` – the plan would
   leave more tags than vutuv holds; release tags under `delete_tags` or select
   fewer. Nothing was sent.
-* `die Freigabe ist vor dem Löschen nicht mehr bestätigt` – a released entry
+* `vor dem Löschen nicht mehr bestätigt` – a released entry
   changed while the run wrote; nothing more was deleted, and the plan left
   shows it to clarify.
 * `vutuv.yaml ordnet unbekannte Station(en) zu`, `gibt … zum Löschen frei, aber
@@ -139,7 +150,8 @@ Writing (`syncVutuvProfile -Papply`):
 * `Freigabe zum Löschen zu klären` (in the plan) – a released station has
   another title or organization on vutuv than when it was released, or a
   released tag another name or number of endorsements, or is an honor tag;
-  check it and update or drop the release.
+  check it and update or drop the release. For a tag, `-Papply` sends nothing
+  until then.
 * `keine absolute http(s)-Adresse`, `Threema-Adresse lässt sich nicht als
   Kontakt abbilden` – a source value vutuv would refuse; fix the attribute in
   `profileLinks.adoc`. A Threema ID has 8 characters of A-Z and 0-9.

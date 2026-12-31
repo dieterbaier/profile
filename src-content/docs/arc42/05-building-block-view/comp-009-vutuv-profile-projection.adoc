@@ -65,9 +65,11 @@ It owns:
   the skills of the skills matrix as tags, at most 15 because vutuv holds no
   more per profile: the skills `vutuv.yaml` selects by their attribute, each
   optionally with the name of its tag on vutuv, otherwise every skill, never
-  one of the groups `excluded_skill_groups` names (the industries); a tag
-  is identified by vutuv's match key (lower case, spaces, `_` and `-` as one
-  `-`), under which vutuv links a name to its global tag (#186); the publications the
+  one of the groups `excluded_skill_groups` names (the industries); a name in
+  the form vutuv stores it (no leading `#`, single spaces); a tag is
+  identified by vutuv's match key (lower case, spaces, `_` and `-` as one
+  `-`) of its name or its slug, under which vutuv links a name to its global
+  tag, and two names vutuv would link to one tag fail (#186); the publications the
   CV selects (`cv_publication_records` of the profile validator, issue #154);
 * comparing by meaning and reporting per section what matches, what is new,
   what changed, what is only on vutuv, what is ambiguous, and what is only a
@@ -93,9 +95,12 @@ It owns:
   read shows it so, and no station claims it, after every other request and
   only when a read right before the DELETE still plans it;
 * deleting a tag on the same terms, released in `delete_tags` with its name
-  and the number of its endorsements, never an honor tag, and before the new
-  tags are created; a plan that would leave more than 15 tags stops before
-  the first write;
+  and the number of its visible endorsements, never an honor tag, and before
+  the new tags are created; a released tag to clarify holds back every write
+  of the run, and a read before a DELETE that finds one stops it (owner
+  decision, #186); a name vutuv would refuse (no letter or digit, nothing but
+  a web or e-mail address, a slug longer than 51 characters) and a plan that
+  would leave more than 15 tags stop before the first write;
 * sending the token to `https://vutuv.de/api/2.0` only; any other configured
   address is refused before the token is looked up;
 * passing the report, the whole rendered plan and every value as it is sent
@@ -131,13 +136,13 @@ It does not own:
 [cols="1,3", options="header"]
 |===
 | Kind | Description
-| Input | `src-content/socialnetwork/vutuv.yaml`: account, API base, language, keychain service, managed links, network accounts and messengers, assignments by `vutuv_id` (also of the stations), stations released for deletion
+| Input | `src-content/socialnetwork/vutuv.yaml`: account, API base, language, keychain service, managed links, network accounts and messengers, the selected skills, assignments by `vutuv_id` (also of the stations and tags), stations and tags released for deletion
 | Input | `profile_headline.adoc`, `professional_experience/*/master.adoc` with their `description.adoc` and `skills/skills_matrix.adoc` under `src-content/profile/includes/i18n/de/`; `profileLinks.adoc`; `src-content/profile/cv/publications.yaml` with the article metadata
 | Input | the read token from `VUTUV_TOKEN` (environment or `.env`) or the macOS keychain item `vutuv-profile`; for `-Papply` only, the write token from `VUTUV_WRITE_TOKEN` or `vutuv-profile-write`; never an argument. Set-up: `docs/howto/vutuv-token.adoc`
 | Input | the privacy values of ADR-013 from the environment or `.env`
 | Input | the vutuv API
 | Output | `build/vutuv/report.md` and `build/vutuv/plan.md`, not deployed
-| Output | with `-Papply`: the headline, links, network accounts, messengers and stations on vutuv; released stations deleted
+| Output | with `-Papply`: the headline, links, network accounts, messengers, stations and tags on vutuv; released stations and tags deleted
 |===
 
 === Implementation

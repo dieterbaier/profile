@@ -67,6 +67,10 @@ its organization is on vutuv.
 
 With https://github.com/dieterbaier/profile/issues/186[#186] the tags follow
 the skills the owner selected. A tag with endorsements is never touched while
-its skill is unchanged, a DELETE reaches only a tag released with its name and
-number of endorsements, as a read right before it confirms them, and no plan
-leaves more tags than vutuv allows.
+its skill is unchanged, a tag is the selected skill when its name or its slug
+has the skill's match key, a DELETE reaches only a tag released with its name
+and number of visible endorsements, as a read right before it confirms them,
+and a release to clarify or a name vutuv would refuse stops the run before the
+first write. No plan leaves more tags than vutuv allows. The measure covers
+what the profile API shows: endorsements vutuv does not count as visible, and
+aliases in vutuv's catalog, are outside it.

@@ -62,7 +62,7 @@ Feature: The vutuv headline, links, network accounts, messengers, stations and t
     Then the run fails naming the category, not the value, sends no request, and leaves no plan
 
   Scenario: A plan outside the allowlist or the limits stops before the first write
-    Given a request with a field the allowlist does not name, and a description longer than vutuv accepts
+    Given a request with a field the allowlist does not name, a value longer than vutuv accepts, and a tag name vutuv would store otherwise or refuse
     When the plan is validated
     Then both stop the run naming request and field
     And every field the allowlist names has a rule, so no field reaches vutuv unchecked
@@ -202,12 +202,34 @@ Feature: The vutuv headline, links, network accounts, messengers, stations and t
     When the profile is planned with apply
     Then nothing is created or deleted, and the tag is to clarify
 
-  Scenario: Only released tags are deleted before new ones are created
-    Given a full profile of 15 tags, 14 of them released with name and endorsements, one released one endorsed since, and one released honor tag
+  Scenario: A tag vutuv links by its slug is the selected skill
+    Given a selected skill named as the slug of an endorsed tag vutuv shows by another name
     When the profile is planned with apply
-    Then exactly the 12 confirmed tags are deleted, each before the new tag is created
-    And the plan named each deletion by id, name and endorsements, and the endorsed and the honor tag are to clarify
+    Then it is the same tag, nothing is created or deleted
+    And a release of that tag stops the run before anything is sent
+
+  Scenario: A skill matching one tag by name and another by slug is ambiguous
+    Given a selected skill whose key is the name of one tag and the slug of another
+    When the profile is planned with apply
+    Then nothing is created or deleted, and the skill is to clarify
+
+  Scenario: Only released tags are deleted before new ones are created
+    Given a full profile of 15 tags, 14 of them released with name and endorsements
+    When the profile is planned with apply
+    Then the 14 released tags are deleted, each before the new tag is created
+    And the plan named each deletion by id, name and endorsements
     And a release of a tag a skill is matched with stops the run before anything is sent
+
+  Scenario: A tag release to clarify stops the run before the first write
+    Given released tags, one endorsed since its release and one an honor tag, and a new selected skill
+    When the profile is planned with apply
+    Then nothing is sent, not even a request of another section
+    And the plan shows both releases to clarify and that apply sends nothing
+
+  Scenario: A tag name vutuv refuses stops the run before a released tag is deleted
+    Given a released tag and a selected skill named as a web address
+    When the profile is planned with apply
+    Then the run stops naming the field, and nothing is deleted or created
 
   Scenario: A plan with more tags than vutuv allows stops before the first write
     Given a full profile of 15 tags without a release and a new selected skill
@@ -217,7 +239,7 @@ Feature: The vutuv headline, links, network accounts, messengers, stations and t
   Scenario: A tag release is confirmed again right before its delete
     Given a released tag that is endorsed while the writes before it run
     When the profile is planned with apply
-    Then the tag is not deleted, and the run stops naming it
+    Then the tag is not deleted, no tag is created, and the run stops naming it
 
   Scenario: A missing skill source deletes no tag
     Given released tags, and a skills matrix that yields no tag
