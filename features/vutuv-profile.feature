@@ -102,10 +102,11 @@ Feature: The vutuv profile is reconciled with the profile sources without writin
 
   Scenario: The public sources map onto the managed fields
     Given the public German profile sources
-    When they are read for vutuv
+    When they are read for vutuv, the CV selection replaced by one publication and its assignments left out
     Then the headline is the profile slogan, every station has years only, and a publication keeps its source, title, address, publisher, year, month and summary
     And a station without a description file has none, as the owner decided for "Lass uns lesen"
     And every station is identified by its directory and assigned to the vutuv entry the owner confirmed
+    And every publication of the real CV selection is assigned to its vutuv entry by vutuv_id
     And LinkedIn is the one network account, code forges are website links, Threema is a messenger
     And a timeframe that holds no years fails rather than being guessed
     And a description file that is named but missing fails rather than becoming no description

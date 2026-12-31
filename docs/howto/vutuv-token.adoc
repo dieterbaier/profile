@@ -59,7 +59,8 @@ build and no CI job reads the vutuv profile.
 ----
 
 The report is written to `build/vutuv/report.md`, the plan to
-`build/vutuv/plan.md`. Read the plan before `-Papply`: it lists every request
+`build/vutuv/plan.md`. Only `checkVutuvProfile` writes the report; after
+`-Papply` run it again to see the ids of the entries just created. Read the plan before `-Papply`: it lists every request
 with its fields, what is to clarify and what is left alone. A *Kandidat* gets
 no request until it is clarified; when the vutuv entry is the source entry,
 write its id as `vutuv_id` next to the entry in `vutuv.yaml`. Once a

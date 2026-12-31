@@ -517,8 +517,8 @@ class VutuvProfileTest < Minitest::Test
          published: Date.new(2026, 4, 6), summary: "Ein Artikel über Beispiele.\n" }]
     end
 
-    # When: they are read for vutuv
-    local = VutuvProfile::Sources.new(root: ROOT, config: config, publications: cv).read
+    # When: they are read for vutuv, the CV selection replaced by one publication and its assignments left out
+    local = VutuvProfile::Sources.new(root: ROOT, config: config.except('publications'), publications: cv).read
 
     # Then: the headline is the profile slogan, every station has years only, and a publication keeps its source, title, address, publisher, year, month and summary
     slogan = Asciidoctor.load_file(File.join(ROOT, 'src-content/profile/includes/i18n/de/profile/profile_headline.adoc'), safe: :safe)
@@ -544,6 +544,10 @@ class VutuvProfileTest < Minitest::Test
     assert(local[:work_experiences].all? { |station| station[:vutuv_id] }, 'every station is assigned by vutuv_id')
     assert_equal [{ source: 'ART-101-ein-artikel', title: 'Ein Artikel', url: 'https://dieterbaier.eu/articles/a.html', publisher: 'dieterbaier.eu',
                     published_year: 2026, published_month: 4, description: 'Ein Artikel über Beispiele.' }], local[:publications]
+    # And: every publication of the real CV selection is assigned to its vutuv entry by vutuv_id (#187)
+    real = VutuvProfile::Sources.new(root: ROOT, config: config).send(:publications)
+    refute_empty real
+    assert(real.all? { |publication| publication[:vutuv_id] }, 'every selected publication is assigned by vutuv_id')
     # And: LinkedIn is the one network account, code forges are website links, Threema is a messenger (owner decision, #184)
     assert_equal %w[LinkedIn], local[:social_media_accounts].map { |account| account[:provider] }
     assert_equal %w[Kontakt GitLab Sessionize GitHub Arbeitgeber], local[:links].map { |link| link[:description] }
@@ -551,7 +555,7 @@ class VutuvProfileTest < Minitest::Test
     refute_empty local[:messengers].first[:contact]
 
     # And: a timeframe that holds no years fails rather than being guessed
-    sources = VutuvProfile::Sources.new(root: ROOT, config: config, publications: cv)
+    sources = VutuvProfile::Sources.new(root: ROOT, config: config.except('publications'), publications: cv)
     error = assert_raises(VutuvProfile::Error) { sources.send(:timeframe, 'Frühjahr bis Herbst', File.join(ROOT, 'x/master.adoc')) }
     assert_includes error.message, 'nicht in Jahre abbilden'
 
