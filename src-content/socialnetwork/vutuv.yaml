@@ -190,3 +190,13 @@ delete_work_experiences:
   - vutuv_id: 01a2c1a3-8961-7bba-a419-33c052babab0
     title: IT-Berater
     organization: TRIA IT-Consulting
+
+# The publications of the CV selection (src-content/profile/cv/publications.yaml),
+# by their source: the article ID, or the 'id' of an external contribution.
+# Each is assigned to the vutuv entry it is once vutuv holds it (owner
+# decisions of 2026-12-31, #187). An assigned entry is patched when title or
+# address change; without an assignment only the same address proves the
+# entry, and the same title under another address is to clarify. An
+# assignment of a source that left the CV selection may stay; its entry stays
+# on vutuv.
+publications: []

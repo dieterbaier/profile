@@ -95,7 +95,7 @@ module VutuvProfile
   end
 
   module Sync
-    SECTIONS = %i[headline links social_media_accounts messengers work_experiences tags].freeze
+    SECTIONS = %i[headline links social_media_accounts messengers work_experiences tags publications].freeze
 
     # The value a field may carry: text up to a length, a year vutuv accepts
     # (1920 up to the current year, Vutuv.ChangesetHelpers.validate_period), a
@@ -108,6 +108,11 @@ module VutuvProfile
     YEAR_OR_NULL = [:year_or_null].freeze
     NULL = [:null].freeze
     TAG_NAME = [:tag_name].freeze
+    # A publication's year runs one ahead ("in press"), from 1900; its month
+    # is 1 to 12 or null, and only with a year (Vutuv.Profiles.Publication).
+    PUBLISHED_YEAR = [:published_year].freeze
+    MONTH_OR_NULL = [:month_or_null].freeze
+    ADDRESS = ->(max) { [:address, max] }
     STATION_ID = '[A-Za-z0-9-]+'
 
     # Every request a plan may hold, with exactly the fields it may carry and
@@ -120,6 +125,10 @@ module VutuvProfile
     # or a station's kind, stops the run.
     STATION_FIELDS = { 'title' => TEXT.call(255), 'organization' => TEXT.call(255), 'description' => TEXT_OR_NULL.call(10_000),
                        'start_year' => YEAR, 'end_year' => YEAR_OR_NULL }.freeze
+    # Authors stay empty (owner decision, #187); announce_to_followers? is never sent.
+    PUBLICATION_FIELDS = { 'title' => TEXT.call(255), 'url' => ADDRESS.call(2048), 'publisher' => TEXT_OR_NULL.call(255),
+                           'published_year' => PUBLISHED_YEAR, 'published_month' => MONTH_OR_NULL,
+                           'description' => TEXT_OR_NULL.call(10_000) }.freeze
     ALLOWED = [
       ['PATCH', %r{\A/me\z}, { 'headline' => TEXT.call(255) }],
       ['POST', %r{\A/me/links\z}, { 'value' => TEXT.call(255), 'description' => TEXT.call(45) }],
@@ -133,7 +142,9 @@ module VutuvProfile
       ['DELETE', %r{\A/me/work_experiences/#{STATION_ID}\z}, {}],
       # A tag is created or linked by its name alone (VutuvWeb.ApiV2.TagController).
       ['POST', %r{\A/me/tags\z}, { 'name' => TAG_NAME }],
-      ['DELETE', %r{\A/me/tags/#{STATION_ID}\z}, {}]
+      ['DELETE', %r{\A/me/tags/#{STATION_ID}\z}, {}],
+      ['POST', %r{\A/me/publications\z}, PUBLICATION_FIELDS],
+      ['PATCH', %r{\A/me/publications/#{STATION_ID}\z}, PUBLICATION_FIELDS]
     ].freeze
 
     Op = Struct.new(:method, :path, :body, :section, :local, :remote, :note, keyword_init: true)
@@ -272,6 +283,8 @@ module VutuvProfile
         station(row)
       when :tags
         Op.new(method: 'POST', path: '/me/tags', body: { 'name' => row.local[:name] }, section: section, local: row.local)
+      when :publications
+        publication(row)
       end
     end
 
@@ -291,6 +304,21 @@ module VutuvProfile
       body = body.merge('start_month' => nil, 'end_month' => nil).reject { |field, value| remote[field.to_sym] == value }
       Op.new(method: 'PATCH', path: "/me/work_experiences/#{remote[:id]}", body: body, section: :work_experiences,
              local: local, remote: remote)
+    end
+
+    # A new publication carries title, address, publisher, year, month and
+    # description, and no follower is told; a changed one is patched with the
+    # fields that differ, the address compared as a link is.
+    def publication(row)
+      local = row.local
+      body = { 'title' => local[:title], 'url' => local[:url], 'publisher' => local[:publisher],
+               'published_year' => local[:published_year], 'published_month' => local[:published_month],
+               'description' => local[:description] }
+      return Op.new(method: 'POST', path: '/me/publications', body: body, section: :publications, local: local) if row.status == :new
+
+      remote = row.remote
+      body = body.reject { |field, value| Compare.same_link_field?(field.to_sym, value, remote[field.to_sym]) }
+      Op.new(method: 'PATCH', path: "/me/publications/#{remote[:id]}", body: body, section: :publications, local: local, remote: remote)
     end
 
     # A new entry is created with all its fields; a changed one is patched
@@ -338,6 +366,7 @@ module VutuvProfile
 
         op.body.each { |field, value| check_value!(op, field, value, allowed[2].fetch(field)) }
         check_period!(op) if op.section == :work_experiences && op.method != 'DELETE'
+        check_published!(op) if op.path.start_with?('/me/publications')
       end
     end
 
@@ -351,6 +380,17 @@ module VutuvProfile
       return if start_year.nil? || end_year.nil? || start_year <= end_year
 
       raise Error, "Plan: #{op.method} #{op.path}: der Zeitraum endet vor seinem Beginn; nichts geschrieben."
+    end
+
+    # vutuv refuses a month without a year (Publication.validate_dates). A
+    # PATCH carries only what changes, so the date checked is the one the
+    # entry has once the patch is applied.
+    def check_published!(op)
+      year = op.body.key?('published_year') ? op.body['published_year'] : op.remote&.fetch(:published_year, nil)
+      month = op.body.key?('published_month') ? op.body['published_month'] : op.remote&.fetch(:published_month, nil)
+      return if month.nil? || year
+
+      raise Error, "Plan: #{op.method} #{op.path}: ein Monat ohne Jahr; nichts geschrieben."
     end
 
     def check_value!(op, field, value, (kind, max))
@@ -369,6 +409,15 @@ module VutuvProfile
         end
       when :null
         raise Error, "#{where} darf nur entfernt werden; nichts geschrieben." unless value.nil?
+      when :published_year
+        unless value.is_a?(Integer) && value.between?(1900, Time.now.year + 1)
+          raise Error, "#{where} ist kein Jahr zwischen 1900 und #{Time.now.year + 1}; nichts geschrieben."
+        end
+      when :month_or_null
+        raise Error, "#{where} ist kein Monat von 1 bis 12; nichts geschrieben." unless value.nil? || (value.is_a?(Integer) && value.between?(1, 12))
+      when :address
+        raise Error, "#{where} ist keine absolute http(s)-Adresse; nichts geschrieben." unless value.is_a?(String) && Compare.absolute_url?(value)
+        raise Error, "#{where} ist länger als #{max} Zeichen; nichts geschrieben." if value.length > max
       when :tag_name
         raise Error, "#{where} ist leer; nichts geschrieben." unless value.is_a?(String) && !value.strip.empty?
         raise Error, "#{where} ist nicht in der Form, die vutuv speichert; nichts geschrieben." unless value == TagName.normalize(value)
@@ -379,13 +428,13 @@ module VutuvProfile
     end
 
     TITLES = { headline: 'Headline', links: 'Links', social_media_accounts: 'Netzwerkprofile', messengers: 'Messenger',
-               work_experiences: 'Berufsstationen', tags: 'Skills (Tags)' }.freeze
+               work_experiences: 'Berufsstationen', tags: 'Skills (Tags)', publications: 'Veröffentlichungen' }.freeze
     OPEN_LABELS = STATUS_LABELS.merge(release_changed: 'Freigabe zum Löschen zu klären').freeze
 
     def render(account, plan, heading: 'Plan')
       lines = ["# vutuv-#{heading}: #{account}", '',
                'Erzeugt von `./gradlew syncVutuvProfile`. Ohne `-Papply` wird nichts geschrieben.',
-               'Verwaltet werden Headline, Links, Netzwerkprofile, Messenger, Berufsstationen und Skills als Tags (`src-content/socialnetwork/vutuv.yaml`).', '',
+               'Verwaltet werden Headline, Links, Netzwerkprofile, Messenger, Berufsstationen, Skills als Tags und Veröffentlichungen (`src-content/socialnetwork/vutuv.yaml`).', '',
                "## Requests: #{requests_heading(plan)}"]
       lines += list(plan.ops) { |op| request_line(op) }
       unless plan.held_tag_releases.empty?

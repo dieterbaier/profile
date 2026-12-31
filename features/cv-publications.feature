@@ -70,9 +70,9 @@ Feature: Selected publications in the CV
     Then they are left out before and the dated one is listed from its date on
 
   Scenario: An invalid selection is reported by validation
-    Given a selection with an unknown article ID and an external entry without a URL
+    Given a selection with an unknown article ID, an external entry without a URL, and external ids that are malformed or taken
     When the profile metadata is validated
-    Then validation reports both entries
+    Then validation reports each of these entries
 
   Scenario: Nothing to show writes no section
     Given no selection and no published article

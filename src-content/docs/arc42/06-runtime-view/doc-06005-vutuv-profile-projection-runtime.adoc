@@ -7,7 +7,7 @@ owner: "Dieter Baier"
 created: '2026-12-30'
 reviewed: false
 generated: false
-summary: "Runtime scenarios for the reconciliation of the vutuv.de profile with the public profile sources, for writing the headline, links, network accounts, messengers, stations and tags from them, and their failure cases."
+summary: "Runtime scenarios for the reconciliation of the vutuv.de profile with the public profile sources, for writing the headline, links, network accounts, messengers, stations, tags and publications from them, and their failure cases."
 tags:
 - arc42
 - runtime
@@ -154,6 +154,16 @@ since, has another name, or is an honor tag is to clarify, and while one is,
 read before a DELETE that finds one stops the run before any further write. A
 plan that would leave more than 15 tags stops before the first write.
 
+A publication of the CV selection is created with title, address, publisher
+or medium, year and month and the article's summary, and no follower is told
+(#187). One assigned by `vutuv_id` is patched with the fields that differ,
+also when its address or title changed; one without an assignment is the
+vutuv entry under the same address only. The same title under another
+address, or several entries under one address, is to clarify and gets no
+request. A publication that left the CV selection stays on vutuv as an entry
+only there. A month without a year, or a year vutuv does not accept, stops
+the plan before the first write.
+
 === Scenario 4: A Write Fails
 
 A refused write (`HTTP 4xx`, which vutuv did not apply) and a write whose
@@ -175,5 +185,6 @@ vutuv between the last read and a DELETE is not seen; its release in
 `vutuv.yaml` is the owner's decision. The endorsements of a tag are those
 vutuv counts as visible; one by a hidden or unconfirmed account is not in the
 number the release is confirmed by. An alias vutuv resolves a name to is not
-in the profile's data either; such a tag is assigned by `vutuv_id`. The publications are written by
-https://github.com/dieterbaier/profile/issues/187[#187].
+in the profile's data either; such a tag is assigned by `vutuv_id`. A
+publication's summary is the article's own; the projection does not shorten or
+rewrite it.

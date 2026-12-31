@@ -373,7 +373,11 @@ removed, and an imported station without a counterpart is deleted only when
 `vutuv.yaml` releases its id (#185). The skills `vutuv.yaml` selects from the
 skills matrix become tags, at most the 15 vutuv allows; a tag only on vutuv is
 deleted only when `vutuv.yaml` releases it with its name and number of
-endorsements, and before new tags are created (#186). Every run reads the profile fresh and plans from that read:
+endorsements, and before new tags are created (#186). The publications the CV
+selects follow with title, address, publisher or medium, year and month, and
+an article's summary as description; each is assigned by its article ID or
+the `id` of an external contribution, and one that leaves the CV selection
+stays on vutuv (#187). Every run reads the profile fresh and plans from that read:
 
 ```bash
 ./gradlew syncVutuvProfile           # build/vutuv/plan.md, sends nothing

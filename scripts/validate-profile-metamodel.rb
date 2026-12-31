@@ -89,7 +89,7 @@ class ProfileArtifactValidator
   # Total number of entries the CV section shows, curated and filled together.
   CV_PUBLICATIONS_LIMIT = 5
   CV_PUBLICATION_KEYS = %w[article external].freeze
-  CV_EXTERNAL_KEYS = %w[title medium issue url language published].freeze
+  CV_EXTERNAL_KEYS = %w[id title medium issue url language published].freeze
   # How the CV names and links this website's own articles. The PDF needs an
   # absolute link; the HTML CV links relative to the site root like every page.
   CV_PUBLICATIONS_SITE_NAME = 'dieterbaier.eu'
@@ -1358,7 +1358,7 @@ class ProfileArtifactValidator
         next if url.empty? || used_urls.include?(url)
 
         used_urls << url
-        entries << { kind: :external, title: external['title'].to_s, medium: external['medium'].to_s,
+        entries << { kind: :external, id: external['id'], title: external['title'].to_s, medium: external['medium'].to_s,
                      issue: external['issue']&.to_s, url: url, language: external['language'],
                      published: published }
       end
@@ -1389,19 +1389,33 @@ class ProfileArtifactValidator
 
   # The CV section's entries as plain records, for a projection outside the CV
   # (issue #183): the same selection, with an absolute address. Nothing here
-  # selects on its own; cv_publication_entries decides what qualifies.
+  # selects on its own; cv_publication_entries decides what qualifies. source
+  # is the stable identity of the entry (#187): the article's ID, or the 'id'
+  # of an external contribution, nil when it has none. summary is the
+  # article's summary in its language; an external contribution has none.
   def cv_publication_records(artifacts, language:, today: Date.today)
     cv_publication_entries(artifacts, language: language, today: today).map do |entry|
       if entry[:kind] == :article
         article = entry[:article]
-        { title: article.metadata['title'].to_s, publisher: CV_PUBLICATIONS_SITE_NAME,
+        summary = article.metadata["summary_#{artifact_language(article)}"]
+        { source: article.metadata['id'].to_s, title: article.metadata['title'].to_s, publisher: CV_PUBLICATIONS_SITE_NAME,
           url: "#{CV_PUBLICATIONS_SITE_URL}/#{cv_article_output_path(article)}",
-          published: cv_published_date(article), language: artifact_language(article) }
+          published: cv_published_date(article), language: artifact_language(article),
+          summary: blank?(summary) ? nil : summary.to_s.strip }
       else
-        { title: entry[:title], publisher: [entry[:medium], entry[:issue]].reject { |part| blank?(part) }.join(' '),
-          url: entry[:url], published: entry[:published], language: entry[:language] }
+        { source: entry[:id], title: entry[:title], publisher: [entry[:medium], entry[:issue]].reject { |part| blank?(part) }.join(' '),
+          url: entry[:url], published: entry[:published], language: entry[:language], summary: nil }
       end
     end
+  end
+
+  # Every ID a selection entry can be known by: the articles and the 'id' of
+  # each external contribution, published or not, so an assignment to an entry
+  # that left the CV selection is still recognised (#187).
+  def cv_publication_sources(artifacts)
+    articles = artifacts.select { |artifact| artifact.metadata['type'] == 'Article' }.map { |article| article.metadata['id'].to_s }
+    externals = cv_publication_selection.filter_map { |item| item['external'].is_a?(Hash) ? item['external']['id'] : nil }
+    articles + externals.map(&:to_s)
   end
 
   # Removes previously generated article listings so removed tags, skills, or
@@ -2370,7 +2384,7 @@ class ProfileArtifactValidator
       if item.key?('article')
         validate_cv_selected_article(item['article'], where, by_id, seen)
       else
-        validate_cv_external(item['external'], where, seen)
+        validate_cv_external(item['external'], where, seen, by_id)
       end
     end
   end
@@ -2401,7 +2415,7 @@ class ProfileArtifactValidator
     warnings << "#{where} selects '#{id}', which is #{status}; the CV shows it once it is published"
   end
 
-  def validate_cv_external(external, where, seen)
+  def validate_cv_external(external, where, seen, by_id = {})
     unless external.is_a?(Hash)
       errors << "#{where} 'external' must be a mapping with title, medium and url"
       return
@@ -2428,6 +2442,16 @@ class ProfileArtifactValidator
       errors << "#{where} 'external' published must be an ISO date (YYYY-MM-DD)" if parse_iso_date(external['published']).nil?
     else
       warnings << "#{where} '#{external['title']}' has no 'published' date; the CV shows it once it is officially published"
+    end
+
+    if external.key?('id')
+      id = external['id']
+      if !(id.is_a?(String) && id.match?(ARTIFACT_ID_PATTERN))
+        errors << "#{where} 'external' id must have the form of an artifact ID, such as EXT-001-it-spektrum"
+      elsif seen.key?("id:#{id}") || by_id.key?(id)
+        errors << "#{where} 'external' id '#{id}' is already taken"
+      end
+      seen["id:#{id}"] = true
     end
 
     url = external['url'].to_s.strip

@@ -70,7 +70,8 @@ module VutuvProfile
     'social_media_accounts' => { 'provider' => :string, 'url' => :url, 'verified' => :optional_boolean },
     'messengers' => { 'provider' => :string, 'contact' => :string },
     'tags' => { 'name' => :string, 'slug' => :string, 'endorsements' => :count, 'honor' => :boolean },
-    'publications' => { 'title' => :string, 'url' => :optional_url, 'published' => :optional_date }
+    'publications' => { 'title' => :string, 'url' => :optional_url, 'published' => :optional_date,
+                        'publisher' => :nullable, 'description' => :nullable }
   }.freeze
   DATE_FORMAT = /\A\d{4}(?:-(?:0[1-9]|1[0-2]))?\z/
   ID_FORMAT = /\A[A-Za-z0-9-]{1,64}\z/
@@ -109,6 +110,12 @@ module VutuvProfile
   # nil on both sides, whether vutuv holds null or an empty text (#192).
   def self.station_description(value)
     text = value.to_s.gsub("\r\n", "\n").lines.map(&:rstrip).join("\n").strip
+    text.empty? ? nil : text
+  end
+
+  # A text vutuv trims and stores as null when empty (trim_fields, e85a67d).
+  def self.text_or_nil(value)
+    text = value.to_s.strip
     text.empty? ? nil : text
   end
 
@@ -343,7 +350,9 @@ module VutuvProfile
           honor: entry['honor'] == true }
       when 'publications'
         { id: entry['id'], title: entry['title'].to_s.strip, url: entry['url'].to_s.strip,
-          published_year: year_of(entry['published']) }
+          publisher: VutuvProfile.text_or_nil(entry['publisher']),
+          published_year: year_of(entry['published']), published_month: month_of(entry['published']),
+          description: VutuvProfile.station_description(entry['description']) }
       end
     end
 
@@ -571,20 +580,52 @@ module VutuvProfile
       tags
     end
 
+    # The publications the CV selects (#187), with title, address, the
+    # publisher or medium the CV names, year and month, and the article's
+    # summary as description. Each is identified by its source, the article's
+    # ID or the 'id' of an external contribution, and assigned to its vutuv
+    # entry by vutuv_id (publications: [{source:, vutuv_id:}]). An assignment
+    # of a source that left the selection is kept, and its entry stays on
+    # vutuv; one that names no source at all is an error.
     def publications
-      records = @publications ? @publications.call(language) : cv_publications
-      records.map do |record|
-        { title: record[:title].to_s, url: record[:url].to_s, published_year: record[:published]&.year }
+      records, known = @publications ? [@publications.call(language), nil] : cv_publications
+      assigned = publication_assignments
+      entries = records.map do |record|
+        source = record[:source].to_s
+        raise Error, "publications.yaml: der externe Beitrag '#{record[:title]}' hat keine id; ohne sie lässt er sich auf vutuv nicht zuordnen." if source.empty?
+
+        published = record[:published]
+        entry = { source: source, title: record[:title].to_s, url: record[:url].to_s,
+                  publisher: VutuvProfile.text_or_nil(record[:publisher]),
+                  published_year: published&.year, published_month: published&.month,
+                  description: VutuvProfile.station_description(record[:summary]) }
+        assigned[source] ? entry.merge(vutuv_id: assigned[source]) : entry
+      end
+      unknown = assigned.keys - (known || entries.map { |entry| entry[:source] })
+      raise Error, "vutuv.yaml ordnet unbekannte Veröffentlichung(en) zu: #{unknown.join(', ')}." unless unknown.empty?
+
+      entries
+    end
+
+    def publication_assignments
+      Array(@config['publications']).to_h do |item|
+        source = item.is_a?(Hash) ? item['source'].to_s : ''
+        id = item.is_a?(Hash) ? item['vutuv_id'].to_s : ''
+        raise Error, 'vutuv.yaml: jede Zuordnung einer Veröffentlichung braucht source und vutuv_id.' if source.empty? || id.empty?
+
+        [source, id]
       end
     end
 
-    # The selection the CV shows, from the same code (issue #154).
+    # The selection the CV shows, from the same code (issue #154), and every
+    # source an entry of it can be known by.
     def cv_publications
       original = $PROGRAM_NAME
       $PROGRAM_NAME = 'vutuv-profile' # keeps the validator's command line entry from running
       load @root.join('scripts/validate-profile-metamodel.rb').to_s unless defined?(ProfileArtifactValidator)
       validator = ProfileArtifactValidator.new(root: @root, profile_dir: @root.join('src-content/profile'))
-      validator.cv_publication_records(validator.scan_artifacts, language: language)
+      artifacts = validator.scan_artifacts
+      [validator.cv_publication_records(artifacts, language: language), validator.cv_publication_sources(artifacts)]
     ensure
       $PROGRAM_NAME = original
     end
@@ -630,6 +671,7 @@ module VutuvProfile
   module Compare
     LEGAL_FORMS = %w[gmbh ag se kg co inc ltd mbh].freeze
     STATION_FIELDS = %i[title organization start_year start_month end_year end_month description].freeze
+    PUBLICATION_FIELDS = %i[title url publisher published_year published_month description].freeze
 
     module_function
 
@@ -648,8 +690,8 @@ module VutuvProfile
                             key: ->(l, r) { account_identity(l, r, :contact) },
                             fields: %i[provider contact]),
         tags: entries(local[:tags], remote[:tags], key: method(:tag_identity), fields: []),
-        publications: entries(local[:publications], remote[:publications], key: method(:url_identity),
-                                                                         fields: %i[title url published_year], equal: method(:same_link_field?))
+        publications: entries(local[:publications], remote[:publications], key: method(:publication_identity),
+                                                                         fields: PUBLICATION_FIELDS, equal: method(:same_link_field?))
       }
     end
 
@@ -796,6 +838,19 @@ module VutuvProfile
       false
     end
 
+    # A publication without an assignment is proven by its address alone, as a
+    # link is; a changed address proves no new entry, so the same title under
+    # another address (case and surrounding space aside, as vutuv's own
+    # Publication.dedup_key has it) is only likely, and so is an address that
+    # only resembles it. Either is to clarify and assigned by vutuv_id (#187).
+    def publication_identity(local, remote)
+      by_url = url_identity(local, remote)
+      return by_url if by_url
+
+      title = ->(entry) { entry[:title].to_s.strip.downcase }
+      !title.call(local).empty? && title.call(local) == title.call(remote) ? :candidate : nil
+    end
+
     def same_link_field?(field, ours, theirs)
       return url_key(ours) == url_key(theirs) && !url_key(ours).nil? if field == :url
 
@@ -842,6 +897,7 @@ module VutuvProfile
     def summary(entry)
       entry = station_summary(entry) if entry.key?(:start_year)
       entry = tag_summary(entry) if entry.key?(:endorsements)
+      entry = publication_summary(entry) if entry.key?(:published_year)
       entry.reject { |key, _| %i[id vutuv_id verified].include?(key) }.values.compact.map(&:to_s).reject(&:empty?).join(' | ')
             .then { |text| text.empty? ? '(leer)' : text }
             .then { |text| entry[:id] ? "#{text} [#{entry[:id]}]" : text }
@@ -856,6 +912,15 @@ module VutuvProfile
     def tag_summary(entry)
       { id: entry[:id], name: entry[:name], endorsements: "#{entry[:endorsements]} Endorsement(s)",
         honor: entry[:honor] ? 'Honor-Tag' : nil }
+    end
+
+    # A publication reads with its date and, in the sources, the source it is
+    # assigned by; the description is too long for a line and shows as a
+    # difference only.
+    def publication_summary(entry)
+      published = entry[:published_month] ? format('%<y>d-%<m>02d', y: entry[:published_year], m: entry[:published_month]) : entry[:published_year]
+      { id: entry[:id], title: entry[:title], publisher: entry[:publisher], published: published, url: entry[:url],
+        source: entry[:source] && "Quelle #{entry[:source]}" }
     end
 
     def station_summary(entry)

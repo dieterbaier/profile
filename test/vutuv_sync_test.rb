@@ -109,6 +109,11 @@ class VutuvSyncTest < Minitest::Test
         @sections['tags'] << { 'id' => id, 'name' => name, 'slug' => VutuvProfile::TagName.slug(name), 'endorsements' => 0, 'honor' => false }
       in ['DELETE', %r{\A/me/tags/(.+)\z}]
         @sections['tags'].delete(find('tags', path))
+      # vutuv answers a publication's date as YYYY or YYYY-MM.
+      in ['POST', '/me/publications']
+        @sections['publications'] << publication({ 'id' => id, 'authors' => nil, 'published' => nil }, body)
+      in ['PATCH', %r{\A/me/publications/(.+)\z}]
+        publication(find('publications', path), body)
       end
     end
 
@@ -120,6 +125,15 @@ class VutuvSyncTest < Minitest::Test
         month = body.key?("#{side}_month") ? body["#{side}_month"] : month
         entry[side] = year && [year, month && format('%02d', month.to_i)].compact.join('-')
       end
+      entry
+    end
+
+    def publication(entry, body)
+      %w[title publisher url description].each { |field| entry[field] = body[field] if body.key?(field) }
+      year, month = entry['published'].to_s.split('-')
+      year = body.key?('published_year') ? body['published_year']&.to_s : year
+      month = body.key?('published_month') ? body['published_month'] : month
+      entry['published'] = year && [year, month && format('%02d', month.to_i)].compact.join('-')
       entry
     end
 
@@ -144,7 +158,8 @@ class VutuvSyncTest < Minitest::Test
       social_media_accounts: [{ provider: 'GitHub', handle: 'erika', url: 'https://github.com/erika', vutuv_id: 's1' }],
       messengers: [{ provider: 'Threema', contact: 'ERIKA123' }],
       tags: [{ name: 'Domain Driven Design' }],
-      publications: [{ title: 'Ein Artikel', url: 'https://erika.example/a.html', published_year: 2026 }]
+      publications: [{ source: 'ART-101-ein-artikel', title: 'Ein Artikel', url: 'https://erika.example/a.html', publisher: 'erika.example',
+                       published_year: 2026, published_month: 2, description: 'Worum es geht.' }]
     }
   end
 
@@ -164,7 +179,7 @@ class VutuvSyncTest < Minitest::Test
       'social_media_accounts' => [{ 'id' => 's1', 'provider' => 'GitHub', 'url' => 'https://github.com/erika-alt' }],
       'messengers' => [{ 'id' => 'm1', 'provider' => 'Threema', 'contact' => 'ERIKA123' }],
       'tags' => [{ 'id' => 't1', 'name' => 'Domain Driven Design', 'slug' => 'domain_driven_design', 'endorsements' => 0, 'honor' => false }],
-      'publications' => []
+      'publications' => [remote_publication('p1')]
     }.merge(overrides)
   end
 
@@ -178,6 +193,12 @@ class VutuvSyncTest < Minitest::Test
   end
 
   def planned(plan) = plan.ops.map { |op| [op.method, op.path, op.body] }
+
+  # The vutuv entry of the source publication in @local, with what differs.
+  def remote_publication(id, **fields)
+    { 'id' => id, 'title' => 'Ein Artikel', 'authors' => nil, 'publisher' => 'erika.example', 'published' => '2026-02',
+      'url' => 'https://erika.example/a.html', 'description' => 'Worum es geht.' }.merge(fields.transform_keys(&:to_s))
+  end
 
   def test_a_plan_without_apply_writes_nothing
     # Given: a vutuv stub whose headline, link and network account differ from the sources
@@ -353,6 +374,8 @@ class VutuvSyncTest < Minitest::Test
     # Given: a request with a field the allowlist does not name, a value longer than vutuv accepts, and a tag name vutuv would store otherwise or refuse
     op = ->(body, method: 'POST', path: '/me/links') { VutuvProfile::Sync::Op.new(method: method, path: path, body: body) }
     plan = ->(*ops) { VutuvProfile::Sync::Plan.new(ops: ops, open: [], untouched: []) }
+    publication = { 'title' => 'Ein Artikel', 'url' => 'https://erika.example/a.html', 'publisher' => nil, 'published_year' => 2026,
+                    'published_month' => 2, 'description' => nil }
     cases = {
       'announce_to_followers?' => plan.call(op.call({ 'value' => 'https://erika.example', 'announce_to_followers?' => 'true' })),
       'länger als 45 Zeichen' => plan.call(op.call({ 'value' => 'https://erika.example', 'description' => 'x' * 46 })),
@@ -360,6 +383,13 @@ class VutuvSyncTest < Minitest::Test
                                                                  path: '/me/social_media_accounts')),
       'nicht in der Allowlist' => plan.call(op.call({ 'value' => 'x' }, method: 'POST', path: '/me/qualifications')),
       'name ist nicht in der Form, die vutuv speichert' => plan.call(op.call({ 'name' => '#REST API' }, path: '/me/tags')),
+      'POST /me/publications mit nicht erlaubten Feldern announce_to_followers?' =>
+        plan.call(op.call(publication.merge('announce_to_followers?' => false), path: '/me/publications')),
+      'published_month ist kein Monat von 1 bis 12' => plan.call(op.call(publication.merge('published_month' => 13), path: '/me/publications')),
+      'ein Monat ohne Jahr' => plan.call(op.call({ 'published_year' => nil, 'published_month' => 2 }.then { |body| body.except('published_year') },
+                                                 method: 'PATCH', path: '/me/publications/p1')),
+      'published_year ist kein Jahr zwischen 1900' => plan.call(op.call(publication.merge('published_year' => 1899), path: '/me/publications')),
+      'url ist keine absolute http(s)-Adresse' => plan.call(op.call(publication.merge('url' => 'erika.example/a.html'), path: '/me/publications')),
       'name ergibt einen Slug länger als 51 Zeichen' => plan.call(op.call({ 'name' => 'Architektur ' * 5 }.transform_values(&:strip), path: '/me/tags'))
     }
 
@@ -374,7 +404,8 @@ class VutuvSyncTest < Minitest::Test
 
     # And: every field the allowlist names has a rule, so no field reaches vutuv unchecked
     rules = VutuvProfile::Sync::ALLOWED.flat_map { |_, _, fields| fields.values }
-    assert(rules.all? { |kind, max| %i[year year_or_null null tag_name].include?(kind) || (%i[text text_or_null].include?(kind) && max.is_a?(Integer)) })
+    assert(rules.all? { |kind, max| %i[year year_or_null null tag_name published_year month_or_null].include?(kind) ||
+           (%i[text text_or_null address].include?(kind) && max.is_a?(Integer)) })
   end
 
   def test_a_refused_write_stops_the_run_and_plans_the_rest_again
@@ -1048,4 +1079,78 @@ class VutuvSyncTest < Minitest::Test
     assert_empty client.writes
   end
 
+  # --- publications (#187) ------------------------------------------------------
+
+  def test_a_selected_publication_is_created_and_a_second_run_changes_nothing
+    # Given: a publication of the CV selection vutuv does not have
+    client = StubVutuv.new(me: me, sections: sections('publications' => []))
+
+    # When: the profile is planned with apply, and again
+    sync(client, apply: true)
+    second = sync(client, apply: true)
+
+    # Then: it is created with title, address, publisher, year, month and description, and no follower is told
+    assert_equal [['POST', '/me/publications', { 'title' => 'Ein Artikel', 'url' => 'https://erika.example/a.html', 'publisher' => 'erika.example',
+                                                 'published_year' => 2026, 'published_month' => 2, 'description' => 'Worum es geht.' }]],
+                 client.writes.select { |_, path, _| path.include?('publications') }
+    refute(client.writes.any? { |_, _, body| body.key?('announce_to_followers?') })
+
+    # And: the next run sends nothing
+    assert second.converged?
+    assert_equal 1, client.writes.count { |_, path, _| path.include?('publications') }
+  end
+
+  def test_an_assigned_publication_with_a_changed_address_and_title_is_patched
+    # Given: a publication assigned by vutuv_id whose address and title changed in the sources
+    @local[:publications] = [@local[:publications].first.merge(title: 'Ein neuer Titel', url: 'https://erika.example/neu.html', vutuv_id: 'p1')]
+    client = StubVutuv.new(me: me, sections: sections)
+
+    # When: the profile is planned with apply
+    after = sync(client, apply: true)
+
+    # Then: exactly that entry is patched with the fields that differ, and nothing is created
+    assert_equal [['PATCH', '/me/publications/p1', { 'title' => 'Ein neuer Titel', 'url' => 'https://erika.example/neu.html' }]],
+                 client.writes.select { |_, path, _| path.include?('publications') }
+    assert after.converged?
+  end
+
+  def test_a_changed_address_without_an_assignment_is_clarified_not_created
+    # Given: a publication whose address changed in the sources, without an assignment, under its title on vutuv
+    @local[:publications] = [@local[:publications].first.merge(url: 'https://erika.example/neu.html')]
+    client = StubVutuv.new(me: me, sections: sections)
+
+    # When: the profile is planned with apply
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
+
+    # Then: nothing is created or patched, and the entry is to clarify
+    refute(client.writes.any? { |_, path, _| path.include?('publications') })
+    assert_includes error.message, 'Nicht vollständig abgeglichen: 1'
+    assert_includes File.read(@plan), 'Veröffentlichungen: Kandidat, Zuordnung zu klären'
+  end
+
+  def test_a_publication_several_entries_could_be_is_not_written
+    # Given: two vutuv entries under the address of one source publication
+    client = StubVutuv.new(me: me, sections: sections('publications' => [remote_publication('p1', title: 'Alt'), remote_publication('p2', title: 'Älter')]))
+
+    # When: the profile is planned with apply
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
+
+    # Then: neither is patched, nothing is created, and the entry is ambiguous
+    refute(client.writes.any? { |_, path, _| path.include?('publications') })
+    assert_includes error.message, 'Nicht vollständig abgeglichen: 1'
+    assert_includes File.read(@plan), 'Veröffentlichungen: mehrdeutig'
+  end
+
+  def test_a_publication_that_left_the_cv_selection_stays_on_vutuv
+    # Given: a vutuv entry of a publication the CV no longer selects
+    gone = remote_publication('p9', title: 'Ein älterer Artikel', url: 'https://erika.example/alt.html', published: '2025-05')
+    client = StubVutuv.new(me: me, sections: sections('publications' => [remote_publication('p1'), gone]))
+
+    # When: the profile is planned with apply
+    sync(client, apply: true)
+
+    # Then: it is neither deleted nor changed, and the plan names it as only on vutuv
+    refute(client.writes.any? { |_, path, _| path.include?('publications') })
+    assert_includes File.read(@plan), 'Veröffentlichungen: vutuv `Ein älterer Artikel | erika.example | 2025-05 | https://erika.example/alt.html [p9]`'
+  end
 end

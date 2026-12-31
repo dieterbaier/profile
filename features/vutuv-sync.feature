@@ -1,5 +1,5 @@
 # Living documentation for writing the headline, the links, the network
-# accounts, the messengers, the stations and the tags of the vutuv.de profile
+# accounts, the messengers, the stations, the tags and the publications of the vutuv.de profile
 # from the public profile sources.
 #
 # Bridged to: test/vutuv_sync_test.rb (classic Minitest, no native BDD runner
@@ -9,10 +9,10 @@
 #
 # The profile sources are leading; vutuv is a one-way projection of them,
 # triggered by hand (ADR-014). Every run reads fresh and plans from that read;
-# only -Papply writes. Issues #184, #185, #186 and #192, parent #181, quality scenarios QS-007 and
+# only -Papply writes. Issues #184, #185, #186, #187 and #192, parent #181, quality scenarios QS-007 and
 # QS-008. The tests run against a stub, never against vutuv.
 
-Feature: The vutuv headline, links, network accounts, messengers, stations and tags follow the profile sources
+Feature: The vutuv headline, links, network accounts, messengers, stations, tags and publications follow the profile sources
   As the owner of the profile
   I want to bring the headline, the links, the network accounts, the messengers and the stations on vutuv in line with my sources
   So that the smallest writing step runs with every safeguard before structured sections follow
@@ -245,3 +245,29 @@ Feature: The vutuv headline, links, network accounts, messengers, stations and t
     Given released tags, and a skills matrix that yields no tag
     When the profile is planned with apply
     Then the run stops before anything is sent
+
+  Scenario: A selected publication is created and a second run changes nothing
+    Given a publication of the CV selection vutuv does not have
+    When the profile is planned with apply, and again
+    Then it is created with title, address, publisher, year, month and description, and no follower is told
+    And the next run sends nothing
+
+  Scenario: An assigned publication with a changed address and title is patched
+    Given a publication assigned by vutuv_id whose address and title changed in the sources
+    When the profile is planned with apply
+    Then exactly that entry is patched with the fields that differ, and nothing is created
+
+  Scenario: A changed address without an assignment is clarified not created
+    Given a publication whose address changed in the sources, without an assignment, under its title on vutuv
+    When the profile is planned with apply
+    Then nothing is created or patched, and the entry is to clarify
+
+  Scenario: A publication several entries could be is not written
+    Given two vutuv entries under the address of one source publication
+    When the profile is planned with apply
+    Then neither is patched, nothing is created, and the entry is ambiguous
+
+  Scenario: A publication that left the CV selection stays on vutuv
+    Given a vutuv entry of a publication the CV no longer selects
+    When the profile is planned with apply
+    Then it is neither deleted nor changed, and the plan names it as only on vutuv

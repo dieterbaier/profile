@@ -74,3 +74,10 @@ and a release to clarify or a name vutuv would refuse stops the run before the
 first write. No plan leaves more tags than vutuv allows. The measure covers
 what the profile API shows: endorsements vutuv does not count as visible, and
 aliases in vutuv's catalog, are outside it.
+
+With https://github.com/dieterbaier/profile/issues/187[#187] the publications
+of the CV selection are written. The selection is the CV's own, drafts and
+translations included in the test; a changed address proves no new entry, so
+only an entry assigned by `vutuv_id` is patched when address or title
+change, and a publication that left the selection stays on vutuv, visible as
+only there.

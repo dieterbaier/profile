@@ -303,18 +303,25 @@ class ProfileCvPublicationsTest < Minitest::Test
   end
 
   def test_an_invalid_selection_is_reported_by_validation
-    # Given: a selection with an unknown article ID and an external entry without a URL
+    # Given: a selection with an unknown article ID, an external entry without a URL, and external ids that are malformed or taken
+    external = { 'title' => 'Mit Link', 'medium' => 'IT-SPEKTRUM', 'url' => 'https://medium.example/beitrag' }
     selection = [
       { 'article' => 'ART-999-missing' },
-      { 'external' => { 'title' => 'Ohne Link', 'medium' => 'IT-SPEKTRUM' } }
+      { 'external' => { 'title' => 'Ohne Link', 'medium' => 'IT-SPEKTRUM' } },
+      { 'external' => external.merge('id' => 'beitrag eins') },
+      { 'external' => external.merge('id' => 'EXT-001-beitrag', 'url' => 'https://medium.example/a') },
+      { 'external' => external.merge('id' => 'EXT-001-beitrag', 'url' => 'https://medium.example/b') }
     ]
 
     with_profile(selection: selection, valid: false) do |validator, _artifacts, _root|
       # When: the profile metadata is validated (done while building the tree)
 
-      # Then: validation reports both entries
+      # Then: validation reports each of these entries
       assert(validator.errors.any? { |error| error.include?("entry 1 references unknown artifact 'ART-999-missing'") })
       assert(validator.errors.any? { |error| error.include?("entry 2 'external' is missing 'url'") })
+      assert(validator.errors.any? { |error| error.include?("entry 3 'external' id must have the form of an artifact ID") })
+      refute(validator.errors.any? { |error| error.include?('entry 4') })
+      assert(validator.errors.any? { |error| error.include?("entry 5 'external' id 'EXT-001-beitrag' is already taken") })
     end
   end
 
