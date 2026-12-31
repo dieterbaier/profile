@@ -347,3 +347,22 @@ gewertet, weil die Annahme beim Owner liegt. Nach der Arbeitsvereinbarung vom
 
 Der Faden lebt über das geschlossene Epic hinaus. Auslöser ist die nächste
 Änderung an der Projektion, oder eine Durchsicht, die die Annahme festhält.
+
+=== vutuv in einem halben Jahr wieder fragen (2026-12-31)
+
+Stefan Wintermeyer hat am 31. Dezember auf die Frage aus #198 geantwortet:
+heute kein Interesse an einem Abgleichwerkzeug im Projekt, weil es für normale
+Nutzer zu technisch ist und die Datenstruktur von vutuv sich noch bewegt. Die
+Idee gefalle ihm, ich solle in einem halben Jahr wieder fragen. Ein eigener
+Service stehe mir frei. Gibt es ihn, will er überlegen, ob er ihn verlinkt.
+Den baue ich vorerst nicht, weil der Wartungsaufwand gegen eine Datenstruktur,
+die sich noch bewegt, zu hoch wäre.
+
+Der Faden lebt neben #198 und nicht darin. #198 hält die Frage, ob die
+Projektion herausgelöst wird. Hier steht nur, wann und mit welchem Stand die
+Nachfrage kommt. Bis dahin zählt für die Nachfrage, wie stark sich die API v2
+bewegt hat: Jede Änderung an Feldregeln, die die Projektion nachziehen muss,
+ist ein Beleg für seine Einschätzung.
+
+Auslöser ist Ende Juni 2027. Früher, wenn ein eigener Service entsteht, denn
+dann ist die Nachricht an ihn ohnehin fällig.

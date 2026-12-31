@@ -61,3 +61,22 @@ wegen der fehlenden Kategorien ab, und die Meldung geht mit dem Wert hinaus.
 Seit `cf34e89` erscheint dann nur die Diagnose des Gates.
 
 Der Tag ist geschlossen.
+
+=== Nachtrag: Die Frage an vutuv war für heute zu früh
+
+Zu #198 hatte ich Stefan Wintermeyer gefragt, ob vutuv Interesse an einem
+Werkzeug hat, das ein Profil aus einer eigenen, strukturierten Quelle per API v2
+abgleicht. Er hat noch am 31. Dezember geantwortet: Heute nicht. Für normale
+Nutzer sei das zu technisch, und die Datenstruktur von vutuv sei noch zu sehr in
+Bewegung. Die Idee gefalle ihm, ich solle in einem halben Jahr wieder fragen.
+Baue ich einen eigenen Service, will er überlegen, ob er ihn sinnvoll verlinken
+kann.
+
+Plausibel war die Frage, weil die Projektion aus #181 seit diesem Tag gegen die
+echte API v2 lief und ein Plan nach dem Apply leer war. Ihre Feldregeln hatte
+ich allerdings selbst aus dem vutuv-Quellcode bei `e85a67d` ableiten müssen,
+und #198 nennt die junge API schon als Argument dagegen. Dass dasselbe auch für die
+Seite des Maintainers gilt, hat erst die Antwort gezeigt. Einen eigenen
+Service baue ich vorerst nicht: Solange sich die Datenstruktur bewegt, wäre der
+Wartungsaufwand zu hoch. Die Zusammenfassung steht als Kommentar in #198, der
+Termin für die Nachfrage in den offenen Fäden.
