@@ -449,6 +449,28 @@ class VutuvSyncTest < Minitest::Test
     assert_includes text, 'übereinstimmend: Quelle `https://erika.example/kontakt | Kontakt` · vutuv `https://erika.example/kontakt | Kontakt [n1]`'
   end
 
+  def test_an_apply_that_stops_before_reading_leaves_no_old_report
+    # Given: a report of an earlier run and a configuration that is missing
+    report = File.join(@dir, 'report.md')
+    run = lambda do |apply|
+      File.write(report, "veralteter Bericht\n")
+      assert_raises(VutuvProfile::Error) do
+        VutuvProfile.sync_run(root: ROOT, config_path: File.join(@dir, 'fehlt.yaml'), plan_path: @plan, env: PRIVACY_ENV,
+                              apply: apply, report: report)
+      end
+    end
+
+    # When: the profile is planned with apply, and without
+    error = run.call(true)
+    applied = File.exist?(report)
+    run.call(false)
+
+    # Then: the apply stops on the configuration and has removed the report, a plan leaves it alone
+    assert_includes error.message, 'fehlt.yaml fehlt'
+    refute applied, 'an apply leaves no old report'
+    assert_equal "veralteter Bericht\n", File.read(report)
+  end
+
   def test_a_failed_apply_still_writes_the_report
     # Given: a report of an earlier run and a vutuv stub that refuses the second write
     report = File.join(@dir, 'report.md')
@@ -1177,6 +1199,20 @@ class VutuvSyncTest < Minitest::Test
     refute(client.writes.any? { |_, path, _| path.include?('publications') })
     assert_includes error.message, 'Nicht vollständig abgeglichen: 1'
     assert_includes File.read(@plan), 'Veröffentlichungen: mehrdeutig'
+  end
+
+  def test_an_entry_assigned_to_a_publication_that_left_the_selection_is_not_taken_over
+    # Given: the entry p1 still assigned to a source the CV no longer selects, and a new publication under its address
+    @local[:publications] = [@local[:publications].first.merge(source: 'ART-102-neu', title: 'Ein neuer Artikel', taken: ['p1'])]
+    client = StubVutuv.new(me: me, sections: sections)
+
+    # When: the profile is planned with apply
+    error = assert_raises(VutuvProfile::Error) { sync(client, apply: true) }
+
+    # Then: p1 is neither patched nor is a second entry created, and the new publication is to clarify
+    refute(client.writes.any? { |_, path, _| path.include?('publications') })
+    assert_includes error.message, 'Nicht vollständig abgeglichen: 1'
+    assert_includes File.read(@plan), 'Veröffentlichungen: Kandidat, Zuordnung zu klären'
   end
 
   def test_a_publication_that_left_the_cv_selection_stays_on_vutuv

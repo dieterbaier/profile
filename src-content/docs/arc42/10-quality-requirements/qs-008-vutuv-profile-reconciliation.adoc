@@ -80,4 +80,7 @@ of the CV selection are written. The selection is the CV's own, drafts and
 translations included in the test; a changed address proves no new entry, so
 only an entry assigned by `vutuv_id` is patched when address or title
 change, and a publication that left the selection stays on vutuv, visible as
-only there.
+only there, no other publication taking its entry over. The tests against
+the real sources check that assignments are consistent, never that they are
+complete: a new station or publication is not yet on vutuv, and the build of
+the website never waits for the projection.

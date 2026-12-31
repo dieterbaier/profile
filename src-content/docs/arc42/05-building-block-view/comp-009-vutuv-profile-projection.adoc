@@ -77,7 +77,12 @@ It owns:
   and an article's summary as description, authors left empty (owner
   decisions, #187), each identified by its source, the article's ID or the
   `id` of an external contribution, and assigned to its vutuv entry by
-  `vutuv_id`; an assignment of a source that left the selection is kept;
+  `vutuv_id`; an external contribution without `id` is matched by its address
+  only, and a new entry needs no assignment, so nothing on vutuv is a
+  precondition of the CV or the website; an assignment of a source that left
+  the selection is kept, and its entry is then taken: another publication
+  that matches it is a candidate; a source assigned twice, or an entry
+  assigned to two sources, also for the stations, fails;
 * comparing by meaning and reporting per section what matches, what is new,
   what changed, what is only on vutuv, what is ambiguous, and what is only a
   candidate: a likeness that is not a proven identity is never reported as a

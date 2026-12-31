@@ -474,6 +474,9 @@ module VutuvProfile
     env = env.reject { |name, _| name == (apply ? 'VUTUV_TOKEN' : 'VUTUV_WRITE_TOKEN') }
     plan_path = Pathname.new(plan_path)
     plan_path.delete if plan_path.file?
+    # An apply removes the report of an earlier run before anything can fail,
+    # the configuration included, so none outlives the state it showed.
+    Pathname.new(report).then { |path| path.delete if path.file? } if apply && report
     config = load_config(config_path)
     client_class = apply ? WriteClient : ReadOnlyClient
     client = client_class.production(api_base: config.fetch('api_base')) { Token.fetch(env, config, write: apply) }
@@ -611,6 +614,8 @@ if $PROGRAM_NAME == __FILE__
     parser.on('--report FILE') { |value| options[:report] = value }
   end.parse!
 
+  # An apply leaves no report of an earlier run, whatever stops it.
+  File.delete(options[:report]) if options[:apply] && options[:report] && File.file?(options[:report])
   begin
     abort(usage) unless command == 'plan'
     env = PrivateContactData.env_with_file(ENV, options[:env_file])

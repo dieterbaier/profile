@@ -105,8 +105,8 @@ Feature: The vutuv profile is reconciled with the profile sources without writin
     When they are read for vutuv, the CV selection replaced by one publication and its assignments left out
     Then the headline is the profile slogan, every station has years only, and a publication keeps its source, title, address, publisher, year, month and summary
     And a station without a description file has none, as the owner decided for "Lass uns lesen"
-    And every station is identified by its directory and assigned to the vutuv entry the owner confirmed
-    And every publication of the real CV selection is assigned to its vutuv entry by vutuv_id
+    And every station is identified by its directory, and an assignment names one vutuv entry, a station assigned twice fails; a new station needs none
+    And the real CV selection is read with the real assignments, each naming one vutuv entry; a new publication needs none
     And LinkedIn is the one network account, code forges are website links, Threema is a messenger
     And a timeframe that holds no years fails rather than being guessed
     And a description file that is named but missing fails rather than becoming no description
@@ -129,4 +129,7 @@ Feature: The vutuv profile is reconciled with the profile sources without writin
     When the publications are read for vutuv through the CV's own selection
     Then they are what the German CV lists: the German variant once, no draft
     And each is identified by its source and carries the CV's publisher or medium, year and month, and an article its summary
-    And an assignment of a source outside the selection is kept, one of an unknown source and an external contribution without id fail
+    And one publication assigned, the newly selected one without an assignment, is read as it is, without anything on vutuv
+    And an assignment of a source outside the selection is kept, and its entry is taken for every other publication
+    And an unknown source, a source assigned twice and an entry assigned twice fail
+    And an external contribution without an id is still read, by its address only and without a source
